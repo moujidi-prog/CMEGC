@@ -66,15 +66,15 @@
           <i data-lucide="layers" class="w-4 h-4 text-white"></i>
         </div>
         <div class="min-w-0">
-          <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">SLGC3705 • Port Dakhla</h1>
-          <p class="hidden sm:block text-[11px] text-slate-300 truncate">UMP • FSO Oujda — Géologie de l'Ingénieur I (LPEGC S3)</p>
+          <h1 id="header-exam-title" class="text-sm sm:text-base font-extrabold tracking-tight truncate">CMEGC — Correction IA</h1>
+          <p id="header-exam-sub" class="hidden sm:block text-[11px] text-slate-300 truncate">Plateforme générale d'appel, scan et correction d'examens manuscrits</p>
         </div>
       </div>
 
       <!-- Badge Session Cloud -->
       <button onclick="openSyncModal()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold transition shrink-0">
         <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-        <span id="sync-label" class="truncate max-w-[110px] sm:max-w-[160px]">SLGC3705-2026</span>
+        <span id="sync-label" class="truncate max-w-[110px] sm:max-w-[160px]">EXAM-2026</span>
       </button>
     </div>
 
@@ -328,6 +328,9 @@
           </select>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="addStudentManual()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> + Étudiant
+          </button>
           <button onclick="exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
             <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Export CSV Excel
           </button>
@@ -367,14 +370,21 @@
 
     <!-- ================= ONGLET 3 : BARÈME & CORRIGÉ ================= -->
     <section id="tab-rubric" class="hidden space-y-4">
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-base font-extrabold text-slate-900">Barème officiel & Corrigé type</h2>
-          <p class="text-xs text-slate-500">Total actuel : <strong id="rubric-total-pts" class="text-emerald-700">20</strong> points</p>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Configuration de l'examen & Barème</h2>
+            <p class="text-xs text-slate-500">Total actuel : <strong id="rubric-total-pts" class="text-emerald-700">20</strong> points</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button onclick="addRubricQuestion()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-bold text-white transition">+ Question</button>
+            <button onclick="resetRubric()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition">Réinitialiser</button>
+            <button onclick="saveRubric()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white transition">Enregistrer</button>
+          </div>
         </div>
-        <div class="flex items-center gap-2">
-          <button onclick="resetRubric()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition">Réinitialiser</button>
-          <button onclick="saveRubric()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white transition">Enregistrer & Synchroniser</button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
+          <input id="input-exam-title" type="text" placeholder="Titre de l'examen (ex: Mathématiques — S3)" oninput="updateExamMeta()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input id="input-exam-sub" type="text" placeholder="Classe / Filière / Établissement" oninput="updateExamMeta()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
       </div>
       <div id="rubric-list" class="space-y-3"></div>
@@ -523,25 +533,25 @@
     const DEFAULT_RUBRIC = [
       { id: "Q1.1", title: "Figures sédimentaires éoliennes & sens du vent", max: 0.75, answer: "Rides éoliennes asymétriques (vent de la pente douce vers la pente raide) et stratifications obliques des dunes (plongement dans le sens du vent)." },
       { id: "Q1.2", title: "Pont sur pieux vs digue pleine & génie civil port", max: 1.25, answer: "Le viaduc sur pieux laisse passer la dérive littorale (N→S) sans ensablement ni érosion au sud. Port implanté au large en eau profonde (-16 à -18 m), protégé par des digues à talus avec blocs béton (Accropode)." },
-      { id: "Q1.3", title: "S1 (figures de charge), S2 (litage convoluté) & fondations", max: 1.0, answer: "Schémas corrects (lobes de sable vers le bas / flammes argileuses vers le haut ; plis aigus vers le haut). Fondations profondes sur pieux ancrés dans le substratum dur." },
-      { id: "Q1.4", title: "Sebkha d'Imlili : évaporation, ordre & risques", max: 1.0, answer: "Ordre bord→centre : Carbonates (calcite) → Sulfates (gypse) → Chlorures (halite). Risques : dissolution/effondrement (halite), gonflement (anhydrite) et attaque chimique du béton (sulfates)." },
-      { id: "Q2.1", title: "Calculs normalisés Q, F, L à 100%", max: 1.5, answer: "E1: Q=17.6%, F=57.4%, L=25.0% (total 68). E2: Q=94.4%, F=3.4%, L=2.2% (total 89). E3: Q=28.2%, F=33.3%, L=38.5% (total 39)." },
-      { id: "Q2.2", title: "Diagramme de Dott & noms exacts", max: 1.0, answer: "Matrice >15% = Wacke, <15% = Arénite. E1 = Wacke arkosique, E2 = Sub-arkose, E3 = Wacke lithique." },
-      { id: "Q2.3", title: "Comparaison maturité des 3 grès", max: 1.0, answer: "E2 mature (riche en quartz, 2% matrice), E1 immature (39% feldspaths, 18% matrice), E3 très immature (51% matrice)." },
-      { id: "Q2.4", title: "Différence matrice et ciment", max: 0.5, answer: "Matrice = boue fine (argile/silt) déposée avec les grains. Ciment = précipitation minérale postérieure (silice/calcite) qui consolide la roche." },
-      { id: "Q2.5", title: "Classement amont → aval & justification", max: 1.0, answer: "E3 (amont) → E1 → E2 (aval). Le transport élimine la boue/matrice et les minéraux fragiles, ne laissant que le quartz résistant." },
-      { id: "Q2.6", title: "Choix du grès pour béton des digues", max: 1.0, answer: "E2 car très riche en quartz dur (84%), très peu d'argile (2%) et bien cimenté (8%)." },
-      { id: "Q3.1", title: "Transport au point A (280 cm/s)", max: 1.0, answer: "Toutes particules transportées. Galets en charge de fond (roulent/glissent), argiles/silts en suspension." },
-      { id: "Q3.2", title: "Processus après forte pluie sur pentes sableuses", max: 0.5, answer: "Érosion et ruissellement arrachant le sable vers l'oued." },
-      { id: "Q3.3", title: "Vitesse dans la lagune (C → D)", max: 1.0, answer: "La vitesse diminue fortement car l'eau s'étale dans la lagune large et plate et perd son énergie." },
-      { id: "Q3.4", title: "Facteurs contrôlant la vitesse au point B", max: 1.0, answer: "Pente, débit, largeur/profondeur du chenal, rugosité du fond (au moins 3)." },
-      { id: "Q3.5", title: "Type d'écoulement & dépôt des argiles", max: 1.5, answer: "Turbulent entre A et C, laminaire entre C et D. Les argiles se déposent le plus loin (vers D) et résistent à l'érosion par cohésion." },
-      { id: "Q4.1", title: "Direction côte, vent sans dérive & dérive N→S", max: 1.5, answer: "Côte N-S (N0°). Vent d'Ouest→Est = pas de dérive. Houle oblique du NW = dérive en dents de scie vers le Sud." },
-      { id: "Q4.2", title: "Schéma comparatif digue pleine vs pont sur pieux", max: 1.5, answer: "Digue pleine : accumulation de sable au Nord + érosion au Sud. Pont sur pieux : transit libre du sable sans blocage." },
-      { id: "Q4.3", title: "Marées vive-eau / morte-eau & calculs (D1, D2, P, λ)", max: 2.0, answer: "Définitions vive-eau/morte-eau (0.5). Calculs de déplacement horizontal de la ligne de rivage, profondeur limite P et longueur d'onde λ = 2P." }
+    // ================== 1. DONNÉES PAR DÉFAUT (GÉNÉRAL & CONFIDENTIEL) ==================
+    const DEFAULT_EXAM_META = {
+      title: "CMEGC — Correction IA",
+      sub: "Plateforme générale d'appel, scan et correction d'examens manuscrits"
+    };
+
+    const DEFAULT_STUDENTS = [
+      { apogee: "001", nom: "EXEMPLE", prenom: "Étudiant 1", decision: "", insc: "I" }
+    ];
+
+    const DEFAULT_RUBRIC = [
+      { id: "Q1", title: "Question 1", max: 5, answer: "Indiquez ici les éléments de réponse attendus pour la question 1." },
+      { id: "Q2", title: "Question 2", max: 5, answer: "Indiquez ici les éléments de réponse attendus pour la question 2." },
+      { id: "Q3", title: "Question 3", max: 5, answer: "Indiquez ici les éléments de réponse attendus pour la question 3." },
+      { id: "Q4", title: "Question 4", max: 5, answer: "Indiquez ici les éléments de réponse attendus pour la question 4." }
     ];
 
     // ================== 2. ÉTAT GLOBAL ==================
+    let examMeta = { ...DEFAULT_EXAM_META };
     let students = [...DEFAULT_STUDENTS];
     let rubric = JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
     let records = {}; // apogee -> { status, totalScore, maxScore, questions, pages, stamps, updatedAt, synced }
@@ -642,8 +652,10 @@
         records[r.apogee] = r;
       });
       const savedMeta = await idbGet('meta', sessionCode);
+      if (savedMeta?.examMeta) examMeta = savedMeta.examMeta;
       if (savedMeta?.rubric) rubric = savedMeta.rubric;
       if (savedMeta?.students) students = savedMeta.students;
+      applyExamMetaUI();
       await loadDraftForCurrentStudent();
       await updateOfflineDraftsBanner();
       await updatePendingQueueBadge();
@@ -1223,7 +1235,7 @@
 
       try {
         const rubricText = rubric.map(r => `${r.id} (/${r.max} pts) — ${r.title} : ${r.answer}`).join('\n');
-        const prompt = `Tu es un correcteur universitaire en Géologie de l'Ingénieur. Analyse ces photos de copie d'examen manuscrite selon le barème officiel ci-dessous.\n\nBARÈME :\n${rubricText}\n\nRetourne UNIQUEMENT un JSON strict avec la structure :\n{\n  "questions": [\n    { "id": "Q1.1", "score": 0.75, "max": 0.75, "transcription": "résumé court", "comment": "justification courte" }\n  ]\n}`;
+        const prompt = `Tu es un correcteur universitaire expert. Analyse ces photos de copie d'examen manuscrite ("${examMeta.title}") selon le barème officiel ci-dessous.\n\nBARÈME :\n${rubricText}\n\nRetourne UNIQUEMENT un JSON strict avec la structure :\n{\n  "questions": [\n    { "id": "${rubric[0]?.id || 'Q1'}", "score": 1, "max": ${rubric[0]?.max || 5}, "transcription": "résumé court", "comment": "justification courte" }\n  ]\n}`;
 
         const parts = [{ text: prompt }];
         for (const dataUrl of scannedPages) {
@@ -1546,9 +1558,9 @@
       const pdf = new jsPDF('p', 'mm', 'a4');
       pdf.setFontSize(14);
       pdf.setTextColor(15, 23, 42);
-      pdf.text(`SLGC3705 — Géologie de l'Ingénieur I (Port Dakhla)`, 14, 16);
+      pdf.text(`${examMeta.title || 'Correction IA'}`, 14, 16);
       pdf.setFontSize(11);
-      pdf.text(`Étudiant : ${st ? st.nom + ' ' + st.prenom : apogee} (Apogée : ${apogee})`, 14, 24);
+      pdf.text(`Étudiant : ${st ? st.nom + ' ' + st.prenom : apogee} (Code : ${apogee})`, 14, 24);
       pdf.text(`Note finale : ${Number(rec.totalScore || 0).toFixed(2)} / ${rec.maxScore || 20}`, 14, 31);
 
       let y = 42;
@@ -1598,29 +1610,84 @@
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `Notes_SLGC3705_${sessionCode}.csv`;
+      a.download = `Notes_${sessionCode}.csv`;
       a.click();
     };
 
-    window.importStudentsFile = async (file) => {
-      if (!file) return;
-      const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type: 'array' });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-      const parsed = rows.map(r => ({
-        apogee: String(r['Code Apogée'] || r['Apogée'] || r['apogee'] || '').trim(),
-        nom: String(r['Nom'] || r['nom'] || '').trim(),
-        prenom: String(r['Prénom'] || r['prenom'] || '').trim(),
-        decision: String(r['Décision'] || '').trim(),
-        insc: 'I'
-      })).filter(s => s.apogee);
-      if (parsed.length > 0) {
-        students = parsed;
-        currentApogee = students[0].apogee;
-        await idbPut('meta', { key: sessionCode, rubric, students });
-        refreshAllUI();
-        showToast(`${parsed.length} étudiants importés !`, 'success');
+    window.addStudentManual = async () => {
+      const code = prompt("Code / Numéro Apogée de l'étudiant :");
+      if (!code || !code.trim()) return;
+      const nom = prompt("Nom de l'étudiant :") || "";
+      const prenom = prompt("Prénom de l'étudiant :") || "";
+      const apogee = code.trim();
+      if (students.some(s => s.apogee === apogee)) {
+        return showToast("Cet étudiant existe déjà.", "warning");
       }
+      students.push({ apogee, nom: nom.trim().toUpperCase(), prenom: prenom.trim(), decision: "", insc: "I" });
+      currentApogee = apogee;
+      await idbPut('meta', { key: sessionCode, examMeta, rubric, students });
+      refreshAllUI();
+      showToast("Étudiant ajouté !", "success");
+    };
+    // ================== 12. BARÈME & CONFIGURATION EXAMEN ==================
+    function applyExamMetaUI() {
+      const h1 = document.getElementById('header-exam-title');
+      const sub = document.getElementById('header-exam-sub');
+      const inTitle = document.getElementById('input-exam-title');
+      const inSub = document.getElementById('input-exam-sub');
+      if (h1) h1.textContent = examMeta.title || DEFAULT_EXAM_META.title;
+      if (sub) sub.textContent = examMeta.sub || DEFAULT_EXAM_META.sub;
+      if (inTitle && document.activeElement !== inTitle) inTitle.value = examMeta.title || '';
+      if (inSub && document.activeElement !== inSub) inSub.value = examMeta.sub || '';
+    }
+
+    window.updateExamMeta = () => {
+      examMeta.title = (document.getElementById('input-exam-title')?.value || '').trim() || DEFAULT_EXAM_META.title;
+      examMeta.sub = (document.getElementById('input-exam-sub')?.value || '').trim() || DEFAULT_EXAM_META.sub;
+      applyExamMetaUI();
+    };
+
+    window.addRubricQuestion = () => {
+      const nextNum = rubric.length + 1;
+      rubric.push({ id: `Q${nextNum}`, title: `Question ${nextNum}`, max: 2, answer: "" });
+      renderRubric();
+    };
+
+    window.removeRubricQuestion = (idx) => {
+      if (rubric.length <= 1) return showToast("Gardez au moins une question.", "warning");
+      rubric.splice(idx, 1);
+      renderRubric();
+    };
+
+    window.renderRubric = () => {
+      applyExamMetaUI();
+      const list = document.getElementById('rubric-list');
+      const total = rubric.reduce((acc, r) => acc + Number(r.max || 0), 0);
+      document.getElementById('rubric-total-pts').textContent = total.toFixed(2);
+      list.innerHTML = rubric.map((r, i) => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
+          <div class="flex items-center gap-2">
+            <input type="text" value="${r.id}" onchange="rubric[${i}].id = this.value" class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs font-extrabold text-center bg-slate-50" placeholder="Q1" />
+            <input type="text" value="${r.title}" onchange="rubric[${i}].title = this.value" class="flex-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-900" placeholder="Intitulé de la question" />
+            <input type="number" step="0.25" value="${r.max}" onchange="rubric[${i}].max = Number(this.value) || 0; renderRubric();" class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold text-center" />
+            <button onclick="removeRubricQuestion(${i})" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition" title="Supprimer">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <textarea onchange="rubric[${i}].answer = this.value" rows="2" placeholder="Corrigé type / éléments de réponse attendus…" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700">${r.answer}</textarea>
+        </div>
+      `).join('');
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.saveRubric = async () => {
+      await idbPut('meta', { key: sessionCode, examMeta, rubric, students });
+      if (fbReady && auth.currentUser) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `slgc_${sessionCode}_meta`, 'main'), { examMeta, rubric, students, updatedAt: Date.now() });
+        } catch {}
+      }
+      showToast('Examen et barème enregistrés !', 'success');
     };
 
     window.exportBackupJSON = () => {
