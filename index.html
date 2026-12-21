@@ -577,6 +577,14 @@
         <input id="input-gemini-key" type="password" placeholder="AIza..." oninput="saveGeminiKey(this.value)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         <p class="text-[11px] text-slate-500">Nécessaire si vous ouvrez le fichier sur GitHub Pages ou localement.</p>
       </div>
+      <div class="space-y-1.5">
+        <label class="text-xs font-bold text-slate-700">Configuration Firebase (JSON) — Synchro temps réel</label>
+        <textarea id="input-firebase-config" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full rounded-xl border border-slate-300 px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        <button onclick="saveFirebaseConfig()" class="w-full py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+          Activer la synchro Firebase
+        </button>
+        <p class="text-[11px] text-slate-500">Indispensable sur GitHub Pages pour transférer automatiquement les copies et notes du téléphone vers le PC.</p>
+      </div>
       <div class="flex items-center gap-2">
         <button onclick="copySessionLink()" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition flex items-center justify-center gap-1.5">
           <i data-lucide="link" class="w-3.5 h-3.5"></i> Copier le lien
@@ -805,12 +813,22 @@
     }
 
     async function initFirebase() {
-      if (typeof __firebase_config === 'undefined') {
+      const savedFbCfg = localStorage.getItem('slgc_firebase_config');
+      const defaultFbCfg = JSON.stringify({
+        apiKey: "AIzaSyCalnpw9SKAUZxRgzP3vBi9SMy9vRmsgko",
+        authDomain: "cmegc-ump.firebaseapp.com",
+        projectId: "cmegc-ump",
+        storageBucket: "cmegc-ump.firebasestorage.app",
+        messagingSenderId: "885461149047",
+        appId: "1:885461149047:web:d78622d1dffe9226b82d72"
+      });
+      const rawCfg = (typeof __firebase_config !== 'undefined' && __firebase_config) ? __firebase_config : (savedFbCfg || defaultFbCfg);
+      if (!rawCfg) {
         updateSyncBadge('offline', `${sessionCode} (Local)`);
         return;
       }
       try {
-        const cfg = JSON.parse(__firebase_config);
+        const cfg = JSON.parse(rawCfg);
         app = initializeApp(cfg);
         auth = getAuth(app);
         db = getFirestore(app);
@@ -1546,6 +1564,26 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
       try { localStorage.setItem('slgc_gemini_key', (val || '').trim()); } catch {}
     };
 
+    window.saveFirebaseConfig = async () => {
+      const raw = (document.getElementById('input-firebase-config')?.value || '').trim();
+      if (!raw) {
+        localStorage.removeItem('slgc_firebase_config');
+        return showToast('Configuration Firebase effacée.', 'info');
+      }
+      try {
+        JSON.parse(raw);
+        localStorage.setItem('slgc_firebase_config', raw);
+        fbReady = false;
+        await initFirebase();
+        if (fbReady) {
+          await flushPendingQueue();
+          showToast('Firebase connecté ! Synchronisation temps réel activée.', 'success');
+        }
+      } catch (e) {
+        showToast('JSON Firebase invalide. Vérifiez les accolades et guillemets.', 'warning');
+      }
+    };
+
     window.openDetailModal = async (apogee) => {
       activeDetailApogee = apogee;
       const st = students.find(s => s.apogee === apogee);
@@ -2028,6 +2066,8 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
       document.getElementById('input-session-code').value = sessionCode;
       const keyInput = document.getElementById('input-gemini-key');
       if (keyInput) keyInput.value = localStorage.getItem('slgc_gemini_key') || '';
+      const fbInput = document.getElementById('input-firebase-config');
+      if (fbInput) fbInput.value = localStorage.getItem('slgc_firebase_config') || '';
       document.getElementById('toggle-pc-auto-open').checked = pcAutoOpen;
       document.getElementById('sync-modal').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
