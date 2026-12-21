@@ -25,6 +25,8 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- jsPDF pour export PDF annoté -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- JSZip pour export groupé des PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <!-- SheetJS pour import Excel (.xlsx) / CSV -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <style>
@@ -346,6 +348,30 @@
         </div>
       </div>
 
+      <!-- Histogramme des notes -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-600"></i>
+            <span>Répartition des notes</span>
+          </h3>
+          <span id="hist-total-label" class="text-[11px] font-semibold text-slate-500">0 copie(s)</span>
+        </div>
+        <div id="grades-histogram" class="grid grid-cols-5 gap-2 items-end h-24 pt-4"></div>
+      </div>
+
+      <!-- Histogramme en % de réponses justes par question -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
+            <i data-lucide="percent" class="w-4 h-4 text-teal-600"></i>
+            <span>% de réponses justes par question</span>
+          </h3>
+          <span class="text-[11px] font-semibold text-slate-500">Seuil de réussite : ≥ 50 % des points</span>
+        </div>
+        <div id="question-success-histogram" class="space-y-2 pt-1"></div>
+      </div>
+
       <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-wrap">
           <input id="search-table" oninput="renderGradesTable()" type="text" placeholder="Rechercher nom ou Apogée…" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
@@ -363,12 +389,8 @@
           <button onclick="exportCSV()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
             <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Export CSV Excel
           </button>
-          <label class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
-            <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importer Excel
-            <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsFile(this.files[0]); this.value='';" class="hidden" />
-          </label>
-          <button onclick="exportBackupJSON()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5 transition">
-            <i data-lucide="download" class="w-3.5 h-3.5"></i> Sauvegarde JSON
+          <button onclick="exportAllPDFZip()" id="btn-export-zip" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="archive" class="w-3.5 h-3.5"></i> Export tous PDF (.zip)
           </button>
           <label class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
             <i data-lucide="folder-up" class="w-3.5 h-3.5"></i> Importer JSON
@@ -398,6 +420,75 @@
 
     <!-- ================= ONGLET 3 : BARÈME & CORRIGÉ ================= -->
     <section id="tab-rubric" class="hidden space-y-4">
+      <!-- Panneau d'importation des fichiers de l'examen -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Fichiers de l'examen</h2>
+            <p class="text-xs text-slate-500">Importez la liste des étudiants, le sujet d'examen et le corrigé type.</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          <!-- 1. Liste des étudiants -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center gap-2 text-xs font-extrabold text-slate-800">
+                <i data-lucide="users" class="w-4 h-4 text-emerald-600"></i>
+                <span>Liste des étudiants</span>
+              </div>
+              <p id="file-students-status" class="text-[11px] text-slate-500 mt-1">Formats : .xlsx, .xls, .csv</p>
+            </div>
+            <label class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Importer Excel / CSV</span>
+              <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsFile(this.files[0]); this.value='';" class="hidden" />
+            </label>
+          </div>
+
+          <!-- 2. Sujet d'examen -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center gap-2 text-xs font-extrabold text-slate-800">
+                <i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i>
+                <span>Sujet d'examen</span>
+              </div>
+              <p id="file-exam-status" class="text-[11px] text-slate-500 mt-1 truncate">Aucun fichier importé (PDF / Image)</p>
+            </div>
+            <div class="flex gap-1.5">
+              <label class="flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>Importer le sujet</span>
+                <input type="file" accept=".pdf,image/*" onchange="importReferenceFile('exam', this.files[0]); this.value='';" class="hidden" />
+              </label>
+              <button id="btn-view-exam-file" onclick="openReferenceFile('exam')" class="hidden px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-bold transition" title="Ouvrir">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. Fichier de correction / Corrigé type -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center gap-2 text-xs font-extrabold text-slate-800">
+                <i data-lucide="file-check" class="w-4 h-4 text-indigo-600"></i>
+                <span>Fichier de correction</span>
+              </div>
+              <p id="file-correction-status" class="text-[11px] text-slate-500 mt-1 truncate">Aucun corrigé importé (PDF / Image / TXT)</p>
+            </div>
+            <div class="flex gap-1.5">
+              <label class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>Importer le corrigé</span>
+                <input type="file" accept=".pdf,image/*,.txt" onchange="importReferenceFile('correction', this.files[0]); this.value='';" class="hidden" />
+              </label>
+              <button id="btn-view-correction-file" onclick="openReferenceFile('correction')" class="hidden px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-bold transition" title="Ouvrir">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -544,6 +635,7 @@
     let students = [...DEFAULT_STUDENTS];
     let rubric = JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
     let records = {};
+    let referenceFiles = { exam: null, correction: null };
     let showNI = false;
     let currentApogee = students[0].apogee;
     let scannedPages = [];
@@ -641,7 +733,9 @@
       if (savedMeta?.examMeta) examMeta = savedMeta.examMeta;
       if (savedMeta?.rubric) rubric = savedMeta.rubric;
       if (savedMeta?.students) students = savedMeta.students;
+      if (savedMeta?.referenceFiles) referenceFiles = savedMeta.referenceFiles;
       applyExamMetaUI();
+      updateReferenceFilesUI();
       await loadDraftForCurrentStudent();
       await updateOfflineDraftsBanner();
       await updatePendingQueueBadge();
@@ -1193,36 +1287,108 @@
 
       try {
         const rubricText = rubric.map(r => `${r.id} (/${r.max} pts) — ${r.title} : ${r.answer}`).join('\n');
-        const prompt = `Tu es un correcteur universitaire expert. Analyse ces photos de copie d'examen manuscrite ("${examMeta.title}") selon le barème officiel ci-dessous.\n\nBARÈME :\n${rubricText}\n\nRetourne UNIQUEMENT un JSON strict avec la structure :\n{\n  "questions": [\n    { "id": "${rubric[0]?.id || 'Q1'}", "score": 1, "max": ${rubric[0]?.max || 5}, "transcription": "résumé court", "comment": "justification courte" }\n  ]\n}`;
+        const prompt = `Tu es un correcteur universitaire expert. Analyse ces ${scannedPages.length} photo(s) de copie d'examen manuscrite ("${examMeta.title}") selon le barème officiel ci-dessous.
+
+BARÈME :
+${rubricText}
+
+Pour chaque question, indique aussi où se trouve la réponse sur la copie (pageIndex à partir de 0, et coordonnées approximatives x et y en pourcentage 0-100 en face de la réponse de l'étudiant) pour placer automatiquement un tampon V (juste) ou O (faux).
+
+Retourne UNIQUEMENT un JSON strict avec la structure :
+{
+  "questions": [
+    {
+      "id": "${rubric[0]?.id || 'Q1'}",
+      "score": 1,
+      "max": ${rubric[0]?.max || 5},
+      "transcription": "résumé court",
+      "comment": "justification courte",
+      "pageIndex": 0,
+      "stampX": 88,
+      "stampY": 25
+    }
+  ]
+}`;
 
         const parts = [{ text: prompt }];
-        for (const dataUrl of scannedPages) {
-          const [meta, base64Data] = dataUrl.split(',');
-          const mimeType = (meta && meta.match(/data:(.*?);/)) ? meta.match(/data:(.*?);/)[1] : 'image/jpeg';
-          if (base64Data) parts.push({ inlineData: { mimeType, data: base64Data } });
+
+        // Joindre le fichier de correction s'il s'agit d'une image ou d'un texte
+        if (referenceFiles?.correction?.dataUrl) {
+          const cType = referenceFiles.correction.type || '';
+          const base64Data = referenceFiles.correction.dataUrl.split(',')[1];
+          if (cType.startsWith('image/') && base64Data) {
+            parts.push({ text: 'CORRIGÉ TYPE (IMAGE) :' });
+            parts.push({ inlineData: { mimeType: cType, data: base64Data } });
+          } else if (cType === 'text/plain' && base64Data) {
+            try {
+              const decodedText = decodeURIComponent(escape(atob(base64Data)));
+              parts.push({ text: `CORRIGÉ TYPE (TEXTE) :\n${decodedText}` });
+            } catch {}
+          }
         }
 
-        const apiKey = (localStorage.getItem('slgc_gemini_key') || "").trim();
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const res = await fetch(apiUrl, {
+        // Joindre les photos de la copie scannée
+        scannedPages.forEach((dataUrl, i) => {
+          const b64 = dataUrl.split(',')[1];
+          if (b64) {
+            parts.push({ text: `Page ${i + 1} de la copie :` });
+            parts.push({ inlineData: { mimeType: 'image/jpeg', data: b64 } });
+          }
+        });
+
+        const apiKey = (localStorage.getItem('slgc_gemini_key') || '').trim();
+        if (!apiKey) {
+          throw new Error("Clé API Gemini manquante. Cliquez sur le badge de session en haut à droite pour l'ajouter.");
+        }
+
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const resp = await fetch(apiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ role: 'user', parts }],
-            generationConfig: { responseMimeType: 'application/json' }
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
           })
         });
 
-        const json = await res.json();
-        if (!res.ok) throw new Error(json?.error?.message || `Erreur API (${res.status}). Vérifiez la clé API Gemini.`);
-        const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) throw new Error("Réponse IA vide. Réessayez ou vérifiez la connexion.");
+        if (!resp.ok) {
+          const errText = await resp.text();
+          throw new Error(`Erreur API Gemini (${resp.status}) : ${errText.slice(0, 120)}`);
+        }
+
+        const apiJson = await resp.json();
+        const rawText = apiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
         const parsed = JSON.parse(rawText);
 
-        const questions = rubric.map(r => {
+        const questions = rubric.map((r, idx) => {
           const found = (parsed.questions || []).find(q => q.id === r.id);
           const score = found ? Math.max(0, Math.min(r.max, Number(found.score) || 0)) : 0;
-          return { id: r.id, title: r.title, max: r.max, score, transcription: found?.transcription || '', comment: found?.comment || '' };
+          const pageIndex = (typeof found?.pageIndex === 'number' && found.pageIndex >= 0 && found.pageIndex < scannedPages.length) ? found.pageIndex : 0;
+          const stampX = (typeof found?.stampX === 'number') ? Math.max(5, Math.min(95, found.stampX)) : 88;
+          const stampY = (typeof found?.stampY === 'number') ? Math.max(5, Math.min(95, found.stampY)) : Math.min(90, 18 + idx * 14);
+          return {
+            id: r.id,
+            title: r.title,
+            max: r.max,
+            score,
+            transcription: found?.transcription || '',
+            comment: found?.comment || '',
+            pageIndex,
+            stampX,
+            stampY
+          };
+        });
+
+        // Placement automatique des tampons V (gras vert) et O (gras rouge) en face de chaque réponse
+        const autoStamps = {};
+        questions.forEach(q => {
+          const pIdx = q.pageIndex || 0;
+          autoStamps[pIdx] = autoStamps[pIdx] || [];
+          autoStamps[pIdx].push({
+            x: q.stampX,
+            y: q.stampY,
+            type: q.score >= q.max * 0.5 ? 'V' : 'O'
+          });
         });
 
         const totalScore = Number(questions.reduce((acc, q) => acc + q.score, 0).toFixed(2));
@@ -1234,7 +1400,7 @@
           maxScore,
           questions,
           pages: [...scannedPages],
-          stamps: {}
+          stamps: autoStamps
         });
 
         await saveDraftPages(currentApogee, []);
@@ -1269,6 +1435,61 @@
         document.getElementById('class-avg').textContent = '—';
         document.getElementById('class-minmax').textContent = '—';
         document.getElementById('class-pass').textContent = '—';
+      }
+
+      // Mise à jour de l'histogramme des notes
+      const histEl = document.getElementById('grades-histogram');
+      const histLbl = document.getElementById('hist-total-label');
+      if (histEl && histLbl) {
+        histLbl.textContent = `${gradedScores.length} copie(s)`;
+        const buckets = [
+          { label: '< 5', count: gradedScores.filter(s => s < 5).length, color: 'bg-rose-500' },
+          { label: '5 - 10', count: gradedScores.filter(s => s >= 5 && s < 10).length, color: 'bg-amber-500' },
+          { label: '10 - 12', count: gradedScores.filter(s => s >= 10 && s < 12).length, color: 'bg-yellow-500' },
+          { label: '12 - 15', count: gradedScores.filter(s => s >= 12 && s < 15).length, color: 'bg-teal-500' },
+          { label: '≥ 15', count: gradedScores.filter(s => s >= 15).length, color: 'bg-emerald-600' }
+        ];
+        const maxCnt = Math.max(1, ...buckets.map(b => b.count));
+        histEl.innerHTML = buckets.map(b => {
+          const pct = Math.max(b.count > 0 ? 12 : 4, Math.round((b.count / maxCnt) * 100));
+          return `
+            <div class="flex flex-col items-center justify-end h-full gap-1">
+              <span class="text-[11px] font-extrabold text-slate-700">${b.count}</span>
+              <div class="w-full max-w-[44px] ${b.color} rounded-t-lg transition-all duration-300" style="height:${pct}%"></div>
+              <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">${b.label}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Mise à jour de l'histogramme en % de réponses justes par question
+      const qHistEl = document.getElementById('question-success-histogram');
+      if (qHistEl) {
+        const gradedRecs = vis.map(s => records[s.apogee]).filter(r => r?.status === 'graded');
+        if (gradedRecs.length === 0) {
+          qHistEl.innerHTML = '<p class="text-xs text-slate-400 italic">Corrigez au moins une copie pour afficher les pourcentages de réussite par question.</p>';
+        } else {
+          qHistEl.innerHTML = rubric.map(r => {
+            const totalForQ = gradedRecs.length;
+            const correctForQ = gradedRecs.filter(rec => {
+              const qObj = (rec.questions || []).find(q => q.id === r.id);
+              return qObj && qObj.score >= (qObj.max || r.max) * 0.5;
+            }).length;
+            const pct = totalForQ > 0 ? Math.round((correctForQ / totalForQ) * 100) : 0;
+            const barColor = pct >= 70 ? 'bg-emerald-600' : pct >= 50 ? 'bg-teal-500' : pct >= 30 ? 'bg-amber-500' : 'bg-rose-500';
+            return `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px] font-bold">
+                  <span class="text-slate-700 truncate">${r.id} — ${r.title}</span>
+                  <span class="text-slate-900 shrink-0 ml-2">${pct} % <span class="text-slate-400 font-semibold">(${correctForQ}/${totalForQ})</span></span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width:${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
       }
 
       const filtered = vis.filter(s => {
@@ -1532,6 +1753,78 @@
       showToast('PDF annoté téléchargé !', 'success');
     };
 
+    window.exportAllPDFZip = async () => {
+      if (typeof JSZip === 'undefined') return showToast('Librairie JSZip non chargée.', 'warning');
+      const gradedStudents = students.filter(s => records[s.apogee]?.status === 'graded');
+      if (gradedStudents.length === 0) return showToast('Aucune copie corrigée à exporter.', 'warning');
+
+      const btn = document.getElementById('btn-export-zip');
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>Création du ZIP…</span>'; }
+
+      try {
+        const zip = new JSZip();
+        const { jsPDF } = window.jspdf;
+
+        for (const st of gradedStudents) {
+          const apogee = st.apogee;
+          const rec = records[apogee];
+          const pdf = new jsPDF('p', 'mm', 'a4');
+          pdf.setFontSize(14);
+          pdf.setTextColor(15, 23, 42);
+          pdf.text(`${examMeta.title || 'Correction IA'}`, 14, 16);
+          pdf.setFontSize(11);
+          pdf.text(`Étudiant : ${st.nom} ${st.prenom} (Code : ${apogee})`, 14, 24);
+          pdf.text(`Note finale : ${Number(rec.totalScore || 0).toFixed(2)} / ${rec.maxScore || 20}`, 14, 31);
+
+          let y = 42;
+          (rec.questions || []).forEach(q => {
+            if (y > 275) { pdf.addPage(); y = 16; }
+            const isV = q.score >= q.max * 0.5;
+            pdf.setFontSize(10);
+            pdf.setFont(undefined, 'bold');
+            if (isV) pdf.setTextColor(22, 163, 74); else pdf.setTextColor(220, 38, 38);
+            pdf.text(isV ? 'V' : 'O', 14, y);
+            pdf.setFont(undefined, 'normal');
+            pdf.setTextColor(30, 41, 59);
+            pdf.text(`${q.id} (${q.score}/${q.max}) : ${q.comment || ''}`.slice(0, 92), 20, y);
+            y += 7;
+          });
+
+          const pages = await fetchPagesFromCloudIfNeeded(apogee);
+          const stampsByPage = rec.stamps || {};
+          for (let i = 0; i < pages.length; i++) {
+            const annotated = await renderAnnotatedPageDataUrl(pages[i], stampsByPage[i] || []);
+            pdf.addPage();
+            pdf.setFontSize(9);
+            pdf.setTextColor(100, 116, 139);
+            pdf.text(`Copie de ${st.nom} ${st.prenom} — Page ${i + 1}`, 10, 8);
+            const ratio = Math.min(190 / annotated.width, 272 / annotated.height);
+            const drawW = annotated.width * ratio;
+            const drawH = annotated.height * ratio;
+            pdf.addImage(annotated.dataUrl, 'JPEG', (210 - drawW) / 2, 12, drawW, drawH, undefined, 'FAST');
+          }
+
+          zip.file(`Copie_${apogee}_${st.nom}.pdf`, pdf.output('blob'));
+        }
+
+        const content = await zip.generateAsync({ type: 'blob' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(content);
+        a.download = `Copies_Corrigees_${sessionCode}.zip`;
+        a.click();
+        showToast(`${gradedStudents.length} PDF exportés dans le fichier ZIP !`, 'success');
+      } catch (e) {
+        console.debug('exportAllPDFZip error:', e);
+        showToast("Erreur lors de la création de l'archive ZIP.", 'warning');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="archive" class="w-3.5 h-3.5"></i> Export tous PDF (.zip)';
+          if (window.lucide) lucide.createIcons();
+        }
+      }
+    };
+
     window.exportCSV = () => {
       const header = ['Code Apogée', 'Nom', 'Prénom', 'Inscription', 'Statut', 'Note /20'];
       const rows = students.map(s => {
@@ -1576,11 +1869,68 @@
       if (imported.length > 0) {
         students = imported;
         currentApogee = students[0].apogee;
-        await idbPut('meta', { key: sessionCode, examMeta, rubric, students });
+        await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+        updateReferenceFilesUI();
         refreshAllUI();
         showToast(`${imported.length} étudiants importés depuis Excel !`, 'success');
       } else {
         showToast("Aucun étudiant reconnu dans ce fichier.", "warning");
+      }
+    };
+
+    function updateReferenceFilesUI() {
+      const stEl = document.getElementById('file-students-status');
+      if (stEl) stEl.textContent = `${students.length} étudiant(s) chargé(s)`;
+
+      const examStatus = document.getElementById('file-exam-status');
+      const examBtn = document.getElementById('btn-view-exam-file');
+      if (examStatus && examBtn) {
+        if (referenceFiles?.exam?.name) {
+          examStatus.textContent = referenceFiles.exam.name;
+          examBtn.classList.remove('hidden');
+        } else {
+          examStatus.textContent = 'Aucun fichier importé (PDF / Image)';
+          examBtn.classList.add('hidden');
+        }
+      }
+
+      const corrStatus = document.getElementById('file-correction-status');
+      const corrBtn = document.getElementById('btn-view-correction-file');
+      if (corrStatus && corrBtn) {
+        if (referenceFiles?.correction?.name) {
+          corrStatus.textContent = referenceFiles.correction.name;
+          corrBtn.classList.remove('hidden');
+        } else {
+          corrStatus.textContent = 'Aucun corrigé importé (PDF / Image / TXT)';
+          corrBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    window.importReferenceFile = async (kind, file) => {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        referenceFiles[kind] = { name: file.name, type: file.type, dataUrl: e.target.result, updatedAt: Date.now() };
+        await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+        updateReferenceFilesUI();
+        showToast(`${kind === 'exam' ? 'Sujet d\'examen' : 'Fichier de correction'} importé : ${file.name}`, 'success');
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.openReferenceFile = (kind) => {
+      const f = referenceFiles?.[kind];
+      if (!f?.dataUrl) return;
+      const win = window.open();
+      if (win) {
+        if ((f.type || '').startsWith('image/')) {
+          win.document.write(`<title>${f.name}</title><body style="margin:0;background:#0f172a;display:flex;justify-content:center;align-items:center;min-height:100vh;"><img src="${f.dataUrl}" style="max-width:100%;max-height:100vh;" /></body>`);
+        } else {
+          win.document.write(`<title>${f.name}</title><iframe src="${f.dataUrl}" style="width:100%;height:100vh;border:0;"></iframe>`);
+        }
+      } else {
+        showToast('Autorisez les fenêtres contextuelles pour ouvrir le fichier.', 'warning');
       }
     };
 
@@ -1638,6 +1988,7 @@
 
     window.renderRubric = () => {
       applyExamMetaUI();
+      updateReferenceFilesUI();
       const list = document.getElementById('rubric-list');
       const total = rubric.reduce((acc, r) => acc + Number(r.max || 0), 0);
       document.getElementById('rubric-total-pts').textContent = total.toFixed(2);
@@ -1658,7 +2009,7 @@
     };
 
     window.saveRubric = async () => {
-      await idbPut('meta', { key: sessionCode, examMeta, rubric, students });
+      await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
       if (fbReady && auth.currentUser) {
         try {
           await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `slgc_${sessionCode}_meta`, 'main'), { examMeta, rubric, students, updatedAt: Date.now() });
