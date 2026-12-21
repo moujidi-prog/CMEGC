@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Appel, Scan IA & Sync PC — Géologie de l'Ingénieur I (SLGC3705)</title>
+  <title>CMEGC — Appel, Scan & Correction IA (UMP)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -58,13 +58,56 @@
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col">
 
-  <!-- EN-TÊTE COMPACTE (non sticky sur mobile pour libérer la vision scanner) -->
+  <!-- ÉCRAN DE CONNEXION ENSEIGNANT (@ump.ac.ma) -->
+  <div id="auth-gate" class="fixed inset-0 z-[100] bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 sm:p-7 shadow-2xl space-y-5">
+      <div class="text-center space-y-2">
+        <img
+          src="Logo%20LEGC.PNG"
+          alt="Logo LEGC"
+          class="h-24 w-24 mx-auto object-contain rounded-full"
+          onerror="this.onerror=null; this.src='https://placehold.co/160x160/009900/FFFFFF?text=LEGC';"
+        />
+        <h2 class="text-xl font-extrabold text-slate-900">Espace Enseignant — UMP</h2>
+        <p class="text-xs text-slate-500">Accès réservé au corps enseignant du domaine <strong class="text-emerald-700">@ump.ac.ma</strong></p>
+      </div>
+
+      <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+        <button id="auth-tab-login" onclick="setAuthMode('login')" class="flex-1 py-2 rounded-lg bg-white text-slate-900 shadow-sm transition">Connexion</button>
+        <button id="auth-tab-register" onclick="setAuthMode('register')" class="flex-1 py-2 rounded-lg text-slate-500 hover:text-slate-800 transition">Créer un compte</button>
+      </div>
+
+      <form onsubmit="handleTeacherAuth(event)" class="space-y-3.5">
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-slate-700">Email académique</label>
+          <input id="auth-email" type="email" required placeholder="prenom.nom@ump.ac.ma" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-slate-700">Mot de passe</label>
+          <input id="auth-password" type="password" required minlength="6" placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <p id="auth-error" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+        <button id="auth-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm shadow-md transition">
+          Se connecter
+        </button>
+      </form>
+
+      <p class="text-[11px] text-center text-slate-400 leading-relaxed">
+        Authentification sécurisée pour les enseignants de l'Université Mohammed Premier d'Oujda.
+      </p>
+    </div>
+  </div>
+
+  <!-- EN-TÊTE COMPACTE -->
   <header class="bg-slate-900 text-white shadow-md md:sticky md:top-0 z-40">
     <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shrink-0">
-          <i data-lucide="layers" class="w-4 h-4 text-white"></i>
-        </div>
+        <img
+          src="Logo%20LEGC.PNG"
+          alt="Logo LEGC"
+          class="w-9 h-9 rounded-full bg-white object-contain p-0.5 shrink-0"
+          onerror="this.onerror=null; this.src='https://placehold.co/64x64/009900/FFFFFF?text=LEGC';"
+        />
         <div class="min-w-0">
           <h1 id="header-exam-title" class="text-sm sm:text-base font-extrabold tracking-tight truncate">CMEGC — Correction IA</h1>
           <p id="header-exam-sub" class="hidden sm:block text-[11px] text-slate-300 truncate">Plateforme générale d'appel, scan et correction d'examens manuscrits</p>
@@ -121,7 +164,6 @@
 
       <!-- Barre de progression & brouillons hors-ligne -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-4">
-        <!-- Bannière des copies photographiées hors-ligne -->
         <div id="offline-drafts-bar" class="hidden mb-3 p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 text-xs font-bold text-indigo-900">
             <i data-lucide="layers" class="w-4 h-4 text-indigo-600 shrink-0"></i>
@@ -133,7 +175,6 @@
           </button>
         </div>
 
-        <!-- File d'attente de sync Cloud -->
         <div id="pending-sync-bar" class="hidden mb-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 text-xs font-bold text-amber-900">
             <i data-lucide="cloud-off" class="w-4 h-4 text-amber-600 shrink-0"></i>
@@ -151,7 +192,7 @@
           </div>
           <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
             <input type="checkbox" id="toggle-show-ni" onchange="toggleShowNI(this.checked)" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
-            <span>Afficher les 3 non-inscrits (NI)</span>
+            <span>Afficher les non-inscrits (NI)</span>
           </label>
         </div>
         <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
@@ -165,21 +206,18 @@
         <!-- Carte Étudiant Actif -->
         <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between space-y-4">
           <div class="space-y-3">
-            <!-- Navigation rapide -->
             <div class="flex items-center justify-between gap-2">
               <button onclick="navigateStudent(-1)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 flex items-center gap-1 transition">
                 <i data-lucide="chevron-left" class="w-4 h-4"></i> Préc.
               </button>
-              <span id="student-position-label" class="text-xs font-bold text-slate-500">1 / 29</span>
+              <span id="student-position-label" class="text-xs font-bold text-slate-500">1 / 1</span>
               <button onclick="navigateStudent(1)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 flex items-center gap-1 transition">
                 Suiv. <i data-lucide="chevron-right" class="w-4 h-4"></i>
               </button>
             </div>
 
-            <!-- Liste déroulante de sélection rapide -->
             <select id="student-select" onchange="selectStudentByApogee(this.value)" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
 
-            <!-- Fiche de l'étudiant -->
             <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 text-white space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <span id="card-apogee" class="px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-mono font-bold">Apogée : —</span>
@@ -187,13 +225,12 @@
               </div>
               <h2 id="card-fullname" class="text-xl sm:text-2xl font-extrabold tracking-tight">—</h2>
               <div class="flex items-center gap-2 flex-wrap text-xs text-slate-300">
-                <span id="card-inscription" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-semibold">SLGC3705 : I</span>
+                <span id="card-inscription" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-semibold">I</span>
                 <span id="card-decision" class="hidden px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 font-semibold"></span>
                 <span id="card-score-pill" class="hidden px-2 py-0.5 rounded bg-white text-slate-900 font-extrabold"></span>
               </div>
             </div>
 
-            <!-- Boutons d'appel -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button onclick="markPresentAndOpenCamera()" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
                 <i data-lucide="camera" class="w-4 h-4"></i>
@@ -210,7 +247,6 @@
             </button>
           </div>
 
-          <!-- Dernier résultat pour cet étudiant (si déjà corrigé) -->
           <div id="active-student-result" class="hidden border-t border-slate-200 pt-3 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="text-xs font-bold text-slate-600">Dernière correction</span>
@@ -243,7 +279,6 @@
             </div>
           </div>
 
-          <!-- Flux vidéo caméra -->
           <div id="camera-container" class="relative w-full aspect-[3/4] sm:aspect-[4/3] bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center">
             <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
             <div id="camera-frame" class="hidden absolute inset-4 border-2 border-dashed border-emerald-400/80 rounded-xl pointer-events-none"></div>
@@ -255,7 +290,6 @@
           </div>
           <canvas id="capture-canvas" class="hidden"></canvas>
 
-          <!-- Bouton Capturer + Fallback natif -->
           <div class="mt-3 space-y-2">
             <button id="btn-capture" onclick="capturePage()" disabled class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-sm transition flex items-center justify-center gap-2 disabled:cursor-not-allowed">
               <i data-lucide="aperture" class="w-4 h-4"></i>
@@ -270,7 +304,6 @@
             </div>
           </div>
 
-          <!-- Galerie des pages scannées -->
           <div id="preview-wrapper" class="hidden mt-4 pt-3 border-t border-slate-200">
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-bold text-slate-700">Pages scannées (<span id="preview-count">0 page(s)</span>)</span>
@@ -279,13 +312,11 @@
             <div id="image-previews" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
           </div>
 
-          <!-- Bouton Terminer & corriger -->
           <button id="btn-finish-analyze" onclick="finishAndAnalyze()" disabled class="mt-4 w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:from-slate-300 disabled:to-slate-300 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 disabled:cursor-not-allowed">
             <i data-lucide="sparkles" class="w-4 h-4"></i>
             <span>Terminer et corriger la copie</span>
           </button>
 
-          <!-- Bouton Sauvegarder hors-ligne & Étudiant suivant -->
           <button id="btn-save-offline-next" onclick="saveOfflineAndNext()" disabled class="mt-2 w-full py-2.5 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 disabled:bg-slate-100 disabled:text-slate-400 text-indigo-800 border border-indigo-200 disabled:border-slate-200 font-bold text-xs transition flex items-center justify-center gap-2 disabled:cursor-not-allowed">
             <i data-lucide="wifi-off" class="w-3.5 h-3.5"></i>
             <span>Garder les photos (hors-ligne) & Étudiant suivant →</span>
@@ -296,7 +327,6 @@
 
     <!-- ================= ONGLET 2 : TABLEAU DES NOTES ================= -->
     <section id="tab-table" class="hidden space-y-4">
-      <!-- Stats de classe -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
           <p class="text-[11px] font-bold text-slate-500 uppercase">Moyenne</p>
@@ -316,7 +346,6 @@
         </div>
       </div>
 
-      <!-- Barre d'outils Export / Import -->
       <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-wrap">
           <input id="search-table" oninput="renderGradesTable()" type="text" placeholder="Rechercher nom ou Apogée…" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
@@ -344,11 +373,10 @@
           <label class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
             <i data-lucide="folder-up" class="w-3.5 h-3.5"></i> Importer JSON
             <input type="file" accept=".json" onchange="importBackupJSON(this.files[0]); this.value='';" class="hidden" />
-          </button>
+          </label>
         </div>
       </div>
 
-      <!-- Tableau -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
@@ -392,7 +420,7 @@
 
   </main>
 
-  <!-- MODAL DE VÉRIFICATION CÔTE-À-CÔTE (Copie + Tampons V/O + Notes) -->
+  <!-- MODAL DE VÉRIFICATION CÔTE-À-CÔTE -->
   <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm p-2 sm:p-4 flex items-center justify-center">
     <div class="bg-white rounded-2xl w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-4 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
@@ -415,7 +443,6 @@
       </div>
 
       <div class="flex-1 overflow-y-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- Colonne gauche : Copie scannée avec tampons V/O interactifs -->
         <div class="lg:col-span-6 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-100 p-2 rounded-xl">
             <div class="flex items-center gap-1.5">
@@ -429,7 +456,6 @@
           <div id="detail-pages-container" class="space-y-3"></div>
         </div>
 
-        <!-- Colonne droite : Grille de correction détaillée -->
         <div class="lg:col-span-6 space-y-3">
           <div id="detail-vo-summary" class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold"></div>
           <div id="detail-questions-list" class="space-y-2.5"></div>
@@ -458,7 +484,7 @@
       <div class="space-y-1.5">
         <label class="text-xs font-bold text-slate-700">Clé API Gemini (optionnel en aperçu)</label>
         <input id="input-gemini-key" type="password" placeholder="AIza..." oninput="saveGeminiKey(this.value)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        <p class="text-[11px] text-slate-500">Nécessaire si vous ouvrez le fichier HTML localement sur téléphone.</p>
+        <p class="text-[11px] text-slate-500">Nécessaire si vous ouvrez le fichier sur GitHub Pages ou localement.</p>
       </div>
       <div class="flex items-center gap-2">
         <button onclick="copySessionLink()" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition flex items-center justify-center gap-1.5">
@@ -472,6 +498,10 @@
         <input type="checkbox" id="toggle-pc-auto-open" onchange="pcAutoOpen = this.checked" class="rounded border-slate-300 text-emerald-600" />
         <span>Afficher auto les résultats reçus (mode PC)</span>
       </label>
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+        <span id="sync-user-email" class="font-semibold text-slate-600 truncate max-w-[200px]">—</span>
+        <button onclick="logoutTeacher()" class="font-bold text-rose-600 hover:underline">Déconnexion</button>
+      </div>
       <button onclick="closeSyncModal()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Fermer</button>
     </div>
   </div>
@@ -488,52 +518,12 @@
     </div>
   </div>
 
-  <!-- SCRIPT PRINCIPAL (ES MODULE + FIREBASE + INDEXEDDB + GEMINI VISION) -->
+  <!-- SCRIPT PRINCIPAL -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // ================== 1. DONNÉES PRÉ-CHARGÉES ==================
-    const DEFAULT_STUDENTS = [
-      { apogee: "2614408", nom: "AIT AMMAR", prenom: "MOUAD", decision: "", insc: "I" },
-      { apogee: "2514904", nom: "AZZOUZ", prenom: "HODAYFA", decision: "", insc: "I" },
-      { apogee: "2614654", nom: "AZZOUZI", prenom: "OUALID", decision: "", insc: "I" },
-      { apogee: "2614401", nom: "BELLAFKIH", prenom: "MERYEME", decision: "", insc: "I" },
-      { apogee: "2614656", nom: "BENAZZA", prenom: "HOURIA", decision: "", insc: "I" },
-      { apogee: "2517945", nom: "DERRAR", prenom: "YOUSSEF", decision: "NV (2025/2026)", insc: "NI" },
-      { apogee: "2613895", nom: "EL ABDELLAOUI", prenom: "SALMA", decision: "", insc: "I" },
-      { apogee: "2209341", nom: "EL FRAANI", prenom: "DOUAE", decision: "", insc: "I" },
-      { apogee: "2411314", nom: "EL HAOULI", prenom: "ANASE", decision: "", insc: "I" },
-      { apogee: "2411963", nom: "EL HILALI", prenom: "ABIR", decision: "", insc: "I" },
-      { apogee: "2517962", nom: "EL HOUARI", prenom: "DOHA", decision: "NV (2025/2026)", insc: "NI" },
-      { apogee: "2407839", nom: "EL-MAGTOUFI", prenom: "MOHAMED AMINE", decision: "", insc: "I" },
-      { apogee: "2006502", nom: "FARDAG", prenom: "KAOUTHAR", decision: "", insc: "I" },
-      { apogee: "2409774", nom: "FETTOUCHE", prenom: "SALOUA", decision: "", insc: "I" },
-      { apogee: "2614619", nom: "FRANCIS", prenom: "PAITE JOSEPH KONDE", decision: "", insc: "I" },
-      { apogee: "2408593", nom: "GASMI", prenom: "DOUAE", decision: "", insc: "I" },
-      { apogee: "2411014", nom: "GOURRISSE", prenom: "LOUBNA", decision: "", insc: "I" },
-      { apogee: "2418142", nom: "HAMAKOWA", prenom: "HELLEN", decision: "", insc: "I" },
-      { apogee: "2419256", nom: "IRAKOZE", prenom: "LEWIS", decision: "", insc: "I" },
-      { apogee: "2517865", nom: "LACHKAR", prenom: "WISSAL", decision: "", insc: "I" },
-      { apogee: "2401236", nom: "MAGHO", prenom: "FATIMA ZAHRA", decision: "", insc: "I" },
-      { apogee: "2401285", nom: "MELSA", prenom: "AYA", decision: "", insc: "I" },
-      { apogee: "2419163", nom: "NIYIDUKIZA", prenom: "GORDIEN", decision: "", insc: "I" },
-      { apogee: "2517935", nom: "NOUAR", prenom: "MARWA", decision: "", insc: "I" },
-      { apogee: "2614397", nom: "QORCHI", prenom: "ABDELMOULA", decision: "", insc: "I" },
-      { apogee: "2517938", nom: "RAMDANI", prenom: "KACEM", decision: "", insc: "I" },
-      { apogee: "2000488", nom: "RHIYOURHI", prenom: "FATIMA-ZAHRA", decision: "", insc: "I" },
-      { apogee: "2311352", nom: "SADEK", prenom: "AMINE", decision: "NV (2025/2026)", insc: "NI" },
-      { apogee: "2613885", nom: "SALI", prenom: "NADA", decision: "", insc: "I" },
-      { apogee: "2411879", nom: "SELLAME", prenom: "ISRAE", decision: "", insc: "I" },
-      { apogee: "2614405", nom: "TALIB", prenom: "IMANE", decision: "", insc: "I" },
-      { apogee: "2614407", nom: "TAZI", prenom: "AYOUB", decision: "", insc: "I" }
-    ];
-
-    const DEFAULT_RUBRIC = [
-      { id: "Q1.1", title: "Figures sédimentaires éoliennes & sens du vent", max: 0.75, answer: "Rides éoliennes asymétriques (vent de la pente douce vers la pente raide) et stratifications obliques des dunes (plongement dans le sens du vent)." },
-      { id: "Q1.2", title: "Pont sur pieux vs digue pleine & génie civil port", max: 1.25, answer: "Le viaduc sur pieux laisse passer la dérive littorale (N→S) sans ensablement ni érosion au sud. Port implanté au large en eau profonde (-16 à -18 m), protégé par des digues à talus avec blocs béton (Accropode)." },
-    // ================== 1. DONNÉES PAR DÉFAUT (GÉNÉRAL & CONFIDENTIEL) ==================
     const DEFAULT_EXAM_META = {
       title: "CMEGC — Correction IA",
       sub: "Plateforme générale d'appel, scan et correction d'examens manuscrits"
@@ -550,27 +540,24 @@
       { id: "Q4", title: "Question 4", max: 5, answer: "Indiquez ici les éléments de réponse attendus pour la question 4." }
     ];
 
-    // ================== 2. ÉTAT GLOBAL ==================
     let examMeta = { ...DEFAULT_EXAM_META };
     let students = [...DEFAULT_STUDENTS];
     let rubric = JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
-    let records = {}; // apogee -> { status, totalScore, maxScore, questions, pages, stamps, updatedAt, synced }
+    let records = {};
     let showNI = false;
     let currentApogee = students[0].apogee;
-    let scannedPages = []; // array of dataURLs
+    let scannedPages = [];
     let cameraStream = null;
     let activeDetailApogee = null;
     let currentStampTool = 'V';
     let showStamps = true;
     let pcAutoOpen = window.innerWidth >= 1024;
-    let sessionCode = new URLSearchParams(window.location.search).get('session') || 'SLGC3705-2026';
+    let sessionCode = new URLSearchParams(window.location.search).get('session') || 'EXAM-2026';
 
-    // Firebase
     let app = null, db = null, auth = null, fbReady = false;
     let unsubRecords = null, unsubMeta = null;
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'slgc3705-dakhla-app';
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'cmegc-ump-app';
 
-    // ================== 3. INDEXEDDB ==================
     const DB_NAME = 'DakhlaExamGraderDB';
     const DB_VERSION = 1;
     let idbPromise = null;
@@ -640,7 +627,6 @@
       } catch { return false; }
     }
 
-    // ================== 4. SAUVEGARDE / BROUILLONS HORS-LIGNE ==================
     async function saveRecordLocal(apogee, rec) {
       records[apogee] = rec;
       await idbPut('records', { key: `${sessionCode}_${apogee}`, sessionCode, apogee, ...rec });
@@ -664,11 +650,8 @@
 
     async function saveDraftPages(apogee, pages) {
       const key = `${sessionCode}_${apogee}`;
-      if (!pages || pages.length === 0) {
-        await idbDelete('drafts', key);
-      } else {
-        await idbPut('drafts', { key, sessionCode, apogee, pages, updatedAt: Date.now() });
-      }
+      if (!pages || pages.length === 0) await idbDelete('drafts', key);
+      else await idbPut('drafts', { key, sessionCode, apogee, pages, updatedAt: Date.now() });
       await updateOfflineDraftsBanner();
     }
 
@@ -715,15 +698,12 @@
       } catch {}
     }
 
-    // ================== 5. FIREBASE SYNC CLOUD ==================
     function updateSyncBadge(state, label) {
       const dot = document.getElementById('sync-dot');
       const lbl = document.getElementById('sync-label');
       const mod = document.getElementById('sync-modal-status');
       if (lbl) lbl.textContent = label || sessionCode;
-      if (dot) {
-        dot.className = 'w-2 h-2 rounded-full ' + (state === 'online' ? 'bg-emerald-400' : state === 'offline' ? 'bg-rose-400' : 'bg-amber-400');
-      }
+      if (dot) dot.className = 'w-2 h-2 rounded-full ' + (state === 'online' ? 'bg-emerald-400' : state === 'offline' ? 'bg-rose-400' : 'bg-amber-400');
       if (mod) {
         mod.textContent = state === 'online' ? 'Connecté' : state === 'offline' ? 'Hors ligne' : 'Connexion…';
         mod.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold ' + (state === 'online' ? 'bg-emerald-100 text-emerald-800' : state === 'offline' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800');
@@ -740,11 +720,8 @@
         app = initializeApp(cfg);
         auth = getAuth(app);
         db = getFirestore(app);
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
+        else await signInAnonymously(auth);
         fbReady = true;
         updateSyncBadge('online', sessionCode);
         attachCloudListeners();
@@ -785,6 +762,7 @@
       unsubMeta = onSnapshot(metaDoc, (snap) => {
         if (snap.exists()) {
           const m = snap.data();
+          if (m.examMeta) examMeta = m.examMeta;
           if (Array.isArray(m.rubric) && m.rubric.length > 0) {
             rubric = m.rubric;
             renderRubric();
@@ -793,6 +771,7 @@
             students = m.students;
             refreshAllUI();
           }
+          applyExamMetaUI();
         }
       }, (err) => console.debug('onSnapshot meta error', err));
     }
@@ -805,7 +784,7 @@
 
     async function cloudSaveRecord(apogee, rec) {
       const payload = { ...rec, apogee, sourceDevice: getDeviceId(), updatedAt: Date.now() };
-      const { pages, ...metaOnly } = payload; // sépare les images pour éviter >1Mo par document
+      const { pages, ...metaOnly } = payload;
       await saveRecordLocal(apogee, payload);
       if (!fbReady || !auth.currentUser || !navigator.onLine) {
         await idbPut('pendingSync', { key: `${sessionCode}_${apogee}`, sessionCode, apogee, updatedAt: payload.updatedAt });
@@ -876,12 +855,9 @@
         btn.onclick = () => { banner.classList.add('hidden'); openDetailModal(apogee); };
         banner.classList.remove('hidden');
       }
-      if (pcAutoOpen) {
-        openDetailModal(apogee);
-      }
+      if (pcAutoOpen) openDetailModal(apogee);
     }
 
-    // ================== 6. NAVIGATION & UI ==================
     function getVisibleStudents() {
       return showNI ? students : students.filter(s => s.insc === 'I');
     }
@@ -890,11 +866,8 @@
       ['scan', 'table', 'rubric'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== name);
         const btn = document.getElementById(`tab-btn-${t}`);
-        if (t === name) {
-          btn.className = 'tab-btn flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition';
-        } else {
-          btn.className = 'tab-btn flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition';
-        }
+        if (t === name) btn.className = 'tab-btn flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition';
+        else btn.className = 'tab-btn flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition';
       });
       if (name === 'table') renderGradesTable();
       if (name === 'rubric') renderRubric();
@@ -904,9 +877,7 @@
     window.toggleShowNI = (checked) => {
       showNI = checked;
       const vis = getVisibleStudents();
-      if (!vis.some(s => s.apogee === currentApogee) && vis.length > 0) {
-        currentApogee = vis[0].apogee;
-      }
+      if (!vis.some(s => s.apogee === currentApogee) && vis.length > 0) currentApogee = vis[0].apogee;
       refreshAllUI();
     };
 
@@ -918,6 +889,7 @@
 
     window.navigateStudent = async (delta) => {
       const vis = getVisibleStudents();
+      if (!vis.length) return;
       const idx = vis.findIndex(s => s.apogee === currentApogee);
       const nextIdx = (idx + delta + vis.length) % vis.length;
       currentApogee = vis[nextIdx].apogee;
@@ -970,7 +942,7 @@
       document.getElementById('student-position-label').textContent = `${idx + 1} / ${vis.length}`;
       document.getElementById('card-apogee').textContent = `Apogée : ${st.apogee}`;
       document.getElementById('card-fullname').textContent = `${st.nom} ${st.prenom}`;
-      document.getElementById('card-inscription').textContent = `SLGC3705 : ${st.insc}`;
+      document.getElementById('card-inscription').textContent = `Statut : ${st.insc}`;
 
       const decEl = document.getElementById('card-decision');
       if (st.decision) { decEl.textContent = st.decision; decEl.classList.remove('hidden'); }
@@ -1002,7 +974,6 @@
         resBox.classList.add('hidden');
       }
 
-      // Stats
       const graded = vis.filter(s => records[s.apogee]?.status === 'graded').length;
       const absent = vis.filter(s => records[s.apogee]?.status === 'absent').length;
       const pending = Math.max(0, vis.length - graded - absent);
@@ -1017,7 +988,6 @@
       if (!document.getElementById('tab-table').classList.contains('hidden')) renderGradesTable();
     }
 
-    // ================== 7. CAMÉRA & CAPTURE MULTI-PAGES ==================
     async function startCamera(deviceId = null) {
       stopCamera();
       try {
@@ -1054,10 +1024,7 @@
       if (lbl) lbl.textContent = 'Démarrer caméra';
     }
 
-    window.toggleCamera = () => {
-      if (cameraStream) stopCamera();
-      else startCamera();
-    };
+    window.toggleCamera = () => { if (cameraStream) stopCamera(); else startCamera(); };
 
     async function populateCameraList() {
       try {
@@ -1099,8 +1066,7 @@
       flash.classList.add('flash-overlay');
       setTimeout(() => { flash.classList.add('hidden'); flash.classList.remove('flash-overlay'); }, 300);
 
-      const dataUrl = compressDataUrl(video);
-      scannedPages.push(dataUrl);
+      scannedPages.push(compressDataUrl(video));
       await saveDraftPages(currentApogee, scannedPages);
       renderScannedPreviews();
     };
@@ -1185,7 +1151,6 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    // ================== 8. MODE HORS-LIGNE & CORRECTION IA GEMINI ==================
     window.saveOfflineAndNext = async () => {
       if (scannedPages.length === 0) return;
       stopCamera();
@@ -1195,9 +1160,7 @@
     };
 
     window.processAllOfflineDrafts = async () => {
-      if (!navigator.onLine) {
-        return showToast('Toujours hors ligne : attendez le retour de la connexion.', 'warning');
-      }
+      if (!navigator.onLine) return showToast('Toujours hors ligne : attendez le retour de la connexion.', 'warning');
       const all = await idbGetAll('drafts');
       const drafts = all.filter(x => x.sessionCode === sessionCode && Array.isArray(x.pages) && x.pages.length > 0);
       if (drafts.length === 0) return;
@@ -1211,12 +1174,7 @@
         scannedPages = draft.pages;
         renderScannedPreviews();
         refreshAllUI();
-        try {
-          await finishAndAnalyze();
-          okCount++;
-        } catch (err) {
-          console.debug('Erreur traitement brouillon:', draft.apogee, err);
-        }
+        try { await finishAndAnalyze(); okCount++; } catch (err) { console.debug('Erreur brouillon:', draft.apogee, err); }
       }
       await updateOfflineDraftsBanner();
       if (btn) {
@@ -1241,9 +1199,7 @@
         for (const dataUrl of scannedPages) {
           const [meta, base64Data] = dataUrl.split(',');
           const mimeType = (meta && meta.match(/data:(.*?);/)) ? meta.match(/data:(.*?);/)[1] : 'image/jpeg';
-          if (base64Data) {
-            parts.push({ inlineData: { mimeType, data: base64Data } });
-          }
+          if (base64Data) parts.push({ inlineData: { mimeType, data: base64Data } });
         }
 
         const apiKey = (localStorage.getItem('slgc_gemini_key') || "").trim();
@@ -1258,13 +1214,9 @@
         });
 
         const json = await res.json();
-        if (!res.ok) {
-          throw new Error(json?.error?.message || `Erreur API (${res.status}). Vérifiez la clé API Gemini.`);
-        }
+        if (!res.ok) throw new Error(json?.error?.message || `Erreur API (${res.status}). Vérifiez la clé API Gemini.`);
         const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) {
-          throw new Error("Réponse IA vide. Réessayez ou vérifiez la connexion.");
-        }
+        if (!rawText) throw new Error("Réponse IA vide. Réessayez ou vérifiez la connexion.");
         const parsed = JSON.parse(rawText);
 
         const questions = rubric.map(r => {
@@ -1299,7 +1251,6 @@
       }
     };
 
-    // ================== 9. TABLEAU DES NOTES ==================
     window.renderGradesTable = () => {
       const q = (document.getElementById('search-table')?.value || '').toLowerCase().trim();
       const filter = document.getElementById('filter-status')?.value || 'all';
@@ -1324,8 +1275,7 @@
         const matchText = !q || `${s.nom} ${s.prenom} ${s.apogee}`.toLowerCase().includes(q);
         const r = records[s.apogee];
         const st = r?.status || 'pending';
-        const matchStatus = filter === 'all' || st === filter;
-        return matchText && matchStatus;
+        return matchText && (filter === 'all' || st === filter);
       });
 
       const tbody = document.getElementById('grades-tbody');
@@ -1356,24 +1306,17 @@
       }).join('');
     };
 
-    // ================== 10. MODAL VÉRIFICATION & TAMPONS V / O ==================
-    window.openActiveStudentDetail = () => {
-      if (currentApogee) openDetailModal(currentApogee);
-    };
+    window.openActiveStudentDetail = () => { if (currentApogee) openDetailModal(currentApogee); };
 
     window.regradeStudentCopy = async (targetApogee = null) => {
       const apogee = targetApogee || currentApogee;
       if (!apogee) return;
       const pages = await fetchPagesFromCloudIfNeeded(apogee);
-      if (!pages || pages.length === 0) {
-        return showToast("Aucune photo trouvée pour cette copie.", "warning");
-      }
+      if (!pages || pages.length === 0) return showToast("Aucune photo trouvée pour cette copie.", "warning");
       currentApogee = apogee;
       scannedPages = [...pages];
       renderScannedPreviews();
-      if (!document.getElementById('detail-modal').classList.contains('hidden')) {
-        closeDetailModal();
-      }
+      if (!document.getElementById('detail-modal').classList.contains('hidden')) closeDetailModal();
       showToast("Relance de la correction IA sur les photos sauvegardées…", "info");
       await finishAndAnalyze();
     };
@@ -1387,7 +1330,7 @@
       const st = students.find(s => s.apogee === apogee);
       const rec = records[apogee] || { status: 'pending', totalScore: 0, maxScore: 20, questions: [], stamps: {} };
       document.getElementById('detail-student-name').textContent = st ? `${st.nom} ${st.prenom}` : apogee;
-      document.getElementById('detail-student-meta').textContent = `Apogée : ${apogee} • SLGC3705`;
+      document.getElementById('detail-student-meta').textContent = `Apogée : ${apogee} • ${examMeta.title}`;
       document.getElementById('detail-score-badge').textContent = `${Number(rec.totalScore || 0).toFixed(2)} / ${rec.maxScore || 20}`;
       document.getElementById('detail-modal').classList.remove('hidden');
 
@@ -1501,7 +1444,6 @@
       refreshAllUI();
     };
 
-    // ================== 11. EXPORT PDF / CSV / EXCEL / JSON ==================
     async function renderAnnotatedPageDataUrl(imgUrl, pageStamps = []) {
       return new Promise((resolve) => {
         const img = new Image();
@@ -1539,11 +1481,7 @@
             });
           }
 
-          resolve({
-            dataUrl: canvas.toDataURL('image/jpeg', 0.85),
-            width: canvas.width,
-            height: canvas.height
-          });
+          resolve({ dataUrl: canvas.toDataURL('image/jpeg', 0.85), width: canvas.width, height: canvas.height });
         };
         img.onerror = () => resolve({ dataUrl: imgUrl, width: 190, height: 260 });
         img.src = imgUrl;
@@ -1569,10 +1507,8 @@
         const isV = q.score >= q.max * 0.5;
         pdf.setFontSize(10);
         pdf.setFont(undefined, 'bold');
-        if (isV) pdf.setTextColor(22, 163, 74);
-        else pdf.setTextColor(220, 38, 38);
+        if (isV) pdf.setTextColor(22, 163, 74); else pdf.setTextColor(220, 38, 38);
         pdf.text(isV ? 'V' : 'O', 14, y);
-
         pdf.setFont(undefined, 'normal');
         pdf.setTextColor(30, 41, 59);
         pdf.text(`${q.id} (${q.score}/${q.max}) : ${q.comment || ''}`.slice(0, 92), 20, y);
@@ -1587,14 +1523,10 @@
         pdf.setFontSize(9);
         pdf.setTextColor(100, 116, 139);
         pdf.text(`Copie de ${st ? st.nom + ' ' + st.prenom : apogee} — Page ${i + 1}`, 10, 8);
-
-        const maxW = 190;
-        const maxH = 272;
-        const ratio = Math.min(maxW / annotated.width, maxH / annotated.height);
+        const ratio = Math.min(190 / annotated.width, 272 / annotated.height);
         const drawW = annotated.width * ratio;
         const drawH = annotated.height * ratio;
-        const x = (210 - drawW) / 2;
-        pdf.addImage(annotated.dataUrl, 'JPEG', x, 12, drawW, drawH, undefined, 'FAST');
+        pdf.addImage(annotated.dataUrl, 'JPEG', (210 - drawW) / 2, 12, drawW, drawH, undefined, 'FAST');
       }
       pdf.save(`Copie_${apogee}_annotee.pdf`);
       showToast('PDF annoté téléchargé !', 'success');
@@ -1620,16 +1552,61 @@
       const nom = prompt("Nom de l'étudiant :") || "";
       const prenom = prompt("Prénom de l'étudiant :") || "";
       const apogee = code.trim();
-      if (students.some(s => s.apogee === apogee)) {
-        return showToast("Cet étudiant existe déjà.", "warning");
-      }
+      if (students.some(s => s.apogee === apogee)) return showToast("Cet étudiant existe déjà.", "warning");
       students.push({ apogee, nom: nom.trim().toUpperCase(), prenom: prenom.trim(), decision: "", insc: "I" });
       currentApogee = apogee;
       await idbPut('meta', { key: sessionCode, examMeta, rubric, students });
       refreshAllUI();
       showToast("Étudiant ajouté !", "success");
     };
-    // ================== 12. BARÈME & CONFIGURATION EXAMEN ==================
+
+    window.importStudentsFile = async (file) => {
+      if (!file) return;
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      const imported = [];
+      rows.forEach(r => {
+        const keys = Object.keys(r);
+        const apogee = String(r[keys.find(k => /apog|code|cne|id/i.test(k)) || keys[0]] || '').trim();
+        const nom = String(r[keys.find(k => /nom/i.test(k)) || keys[1]] || '').trim();
+        const prenom = String(r[keys.find(k => /pr[ée]nom/i.test(k)) || keys[2]] || '').trim();
+        if (apogee && nom) imported.push({ apogee, nom: nom.toUpperCase(), prenom, decision: '', insc: 'I' });
+      });
+      if (imported.length > 0) {
+        students = imported;
+        currentApogee = students[0].apogee;
+        await idbPut('meta', { key: sessionCode, examMeta, rubric, students });
+        refreshAllUI();
+        showToast(`${imported.length} étudiants importés depuis Excel !`, 'success');
+      } else {
+        showToast("Aucun étudiant reconnu dans ce fichier.", "warning");
+      }
+    };
+
+    window.exportBackupJSON = () => {
+      const data = { sessionCode, examMeta, students, rubric, records, exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Sauvegarde_${sessionCode}.json`;
+      a.click();
+    };
+
+    window.importBackupJSON = async (file) => {
+      if (!file) return;
+      const data = JSON.parse(await file.text());
+      if (data.examMeta) examMeta = data.examMeta;
+      if (data.students) students = data.students;
+      if (data.rubric) rubric = data.rubric;
+      if (data.records) {
+        for (const [apogee, rec] of Object.entries(data.records)) await saveRecordLocal(apogee, rec);
+      }
+      applyExamMetaUI();
+      refreshAllUI();
+      showToast('Sauvegarde restaurée !', 'success');
+    };
+
     function applyExamMetaUI() {
       const h1 = document.getElementById('header-exam-title');
       const sub = document.getElementById('header-exam-sub');
@@ -1690,63 +1667,12 @@
       showToast('Examen et barème enregistrés !', 'success');
     };
 
-    window.exportBackupJSON = () => {
-      const data = { sessionCode, students, rubric, records, exportedAt: new Date().toISOString() };
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Sauvegarde_${sessionCode}.json`;
-      a.click();
-    };
-
-    window.importBackupJSON = async (file) => {
-      if (!file) return;
-      const txt = await file.text();
-      const data = JSON.parse(txt);
-      if (data.students) students = data.students;
-      if (data.rubric) rubric = data.rubric;
-      if (data.records) {
-        for (const [apogee, rec] of Object.entries(data.records)) {
-          await saveRecordLocal(apogee, rec);
-        }
-      }
-      refreshAllUI();
-      showToast('Sauvegarde restaurée !', 'success');
-    };
-
-    // ================== 12. BARÈME ==================
-    window.renderRubric = () => {
-      const list = document.getElementById('rubric-list');
-      const total = rubric.reduce((acc, r) => acc + Number(r.max || 0), 0);
-      document.getElementById('rubric-total-pts').textContent = total.toFixed(2);
-      list.innerHTML = rubric.map((r, i) => `
-        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-slate-900">${r.id} — ${r.title}</span>
-            <input type="number" step="0.25" value="${r.max}" onchange="rubric[${i}].max = Number(this.value) || 0; renderRubric();" class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold text-center" />
-          </div>
-          <textarea onchange="rubric[${i}].answer = this.value" rows="2" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700">${r.answer}</textarea>
-        </div>
-      `).join('');
-    };
-
-    window.saveRubric = async () => {
-      await idbPut('meta', { key: sessionCode, rubric, students });
-      if (fbReady && auth.currentUser) {
-        try {
-          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `slgc_${sessionCode}_meta`, 'main'), { rubric, students, updatedAt: Date.now() });
-        } catch {}
-      }
-      showToast('Barème enregistré et synchronisé !', 'success');
-    };
-
     window.resetRubric = () => {
       rubric = JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
       renderRubric();
       showToast('Barème par défaut restauré.', 'info');
     };
 
-    // ================== 13. MODAL SESSION & UTILITAIRES ==================
     window.openSyncModal = () => {
       document.getElementById('input-session-code').value = sessionCode;
       const keyInput = document.getElementById('input-gemini-key');
@@ -1793,14 +1719,98 @@
     window.addEventListener('online', () => {
       updateSyncBadge(fbReady ? 'online' : 'connecting', sessionCode);
       if (!fbReady) initFirebase();
-      setTimeout(() => {
-        flushPendingQueue();
-        updateOfflineDraftsBanner();
-      }, 1200);
+      setTimeout(() => { flushPendingQueue(); updateOfflineDraftsBanner(); }, 1200);
     });
     window.addEventListener('offline', () => updateSyncBadge('offline', `${sessionCode} (Hors ligne)`));
 
-    // ================== 14. INITIALISATION ==================
+    // AUTHENTIFICATION ENSEIGNANT (@ump.ac.ma)
+    let authMode = 'login';
+    const TEACHER_ACCOUNTS_KEY = 'ump_teacher_accounts_v1';
+    const ACTIVE_TEACHER_KEY = 'ump_active_teacher_v1';
+
+    async function hashPassword(pwd) {
+      const data = new TextEncoder().encode(pwd + '_ump_salt_2026');
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    window.setAuthMode = (mode) => {
+      authMode = mode;
+      document.getElementById('auth-error').classList.add('hidden');
+      const btnLogin = document.getElementById('auth-tab-login');
+      const btnReg = document.getElementById('auth-tab-register');
+      const submit = document.getElementById('auth-submit-btn');
+      if (mode === 'login') {
+        btnLogin.className = 'flex-1 py-2 rounded-lg bg-white text-slate-900 shadow-sm transition';
+        btnReg.className = 'flex-1 py-2 rounded-lg text-slate-500 hover:text-slate-800 transition';
+        submit.textContent = 'Se connecter';
+      } else {
+        btnReg.className = 'flex-1 py-2 rounded-lg bg-white text-slate-900 shadow-sm transition';
+        btnLogin.className = 'flex-1 py-2 rounded-lg text-slate-500 hover:text-slate-800 transition';
+        submit.textContent = 'Créer mon compte @ump.ac.ma';
+      }
+    };
+
+    window.handleTeacherAuth = async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('auth-error');
+      errEl.classList.add('hidden');
+      const email = (document.getElementById('auth-email').value || '').trim().toLowerCase();
+      const pwd = document.getElementById('auth-password').value || '';
+
+      if (!email.endsWith('@ump.ac.ma')) {
+        errEl.textContent = "Accès refusé : utilisez obligatoirement votre adresse académique @ump.ac.ma.";
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (pwd.length < 6) {
+        errEl.textContent = "Le mot de passe doit contenir au moins 6 caractères.";
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const pwdHash = await hashPassword(pwd);
+      const accounts = JSON.parse(localStorage.getItem(TEACHER_ACCOUNTS_KEY) || '{}');
+
+      if (authMode === 'register') {
+        if (accounts[email]) {
+          errEl.textContent = "Un compte existe déjà avec cet email. Passez sur « Connexion ».";
+          errEl.classList.remove('hidden');
+          return;
+        }
+        accounts[email] = { email, pwdHash, createdAt: Date.now() };
+        localStorage.setItem(TEACHER_ACCOUNTS_KEY, JSON.stringify(accounts));
+      } else {
+        if (!accounts[email] || accounts[email].pwdHash !== pwdHash) {
+          errEl.textContent = "Email ou mot de passe incorrect. (Créez d'abord un compte si c'est votre première visite.)";
+          errEl.classList.remove('hidden');
+          return;
+        }
+      }
+
+      localStorage.setItem(ACTIVE_TEACHER_KEY, email);
+      unlockAppForTeacher(email);
+    };
+
+    function unlockAppForTeacher(email) {
+      document.getElementById('auth-gate').classList.add('hidden');
+      const mailSpan = document.getElementById('sync-user-email');
+      if (mailSpan) mailSpan.textContent = email;
+      showToast(`Bienvenue ${email}`, 'success');
+    }
+
+    window.logoutTeacher = () => {
+      localStorage.removeItem(ACTIVE_TEACHER_KEY);
+      document.getElementById('sync-modal').classList.add('hidden');
+      document.getElementById('auth-gate').classList.remove('hidden');
+      document.getElementById('auth-password').value = '';
+    };
+
+    // INITIALISATION
+    const activeTeacher = localStorage.getItem(ACTIVE_TEACHER_KEY);
+    if (activeTeacher && activeTeacher.endsWith('@ump.ac.ma')) {
+      unlockAppForTeacher(activeTeacher);
+    }
     await loadLocalData();
     refreshAllUI();
     initFirebase();
