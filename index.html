@@ -323,6 +323,11 @@
             <i data-lucide="wifi-off" class="w-3.5 h-3.5"></i>
             <span>Garder les photos (hors-ligne) & Étudiant suivant →</span>
           </button>
+
+          <button id="btn-send-pc-only" onclick="sendPagesToPC()" disabled class="mt-2 w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2 disabled:cursor-not-allowed">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>Envoyer les copies au PC (sans corriger)</span>
+          </button>
         </div>
       </div>
     </section>
@@ -1367,17 +1372,20 @@
       const grid = document.getElementById('image-previews');
       const btn = document.getElementById('btn-finish-analyze');
       const btnOffline = document.getElementById('btn-save-offline-next');
+      const btnSendPC = document.getElementById('btn-send-pc-only');
       document.getElementById('next-page-num').textContent = `Page ${scannedPages.length + 1}`;
       if (scannedPages.length === 0) {
         wrap.classList.add('hidden');
         btn.disabled = true;
         if (btnOffline) btnOffline.disabled = true;
+        if (btnSendPC) btnSendPC.disabled = true;
         grid.innerHTML = '';
         return;
       }
       wrap.classList.remove('hidden');
       btn.disabled = false;
       if (btnOffline) btnOffline.disabled = false;
+      if (btnSendPC) btnSendPC.disabled = false;
       document.getElementById('preview-count').textContent = `${scannedPages.length} page(s)`;
       grid.innerHTML = scannedPages.map((url, i) => `
         <div class="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[3/4] group">
@@ -1397,6 +1405,26 @@
       stopCamera();
       await saveDraftPages(currentApogee, scannedPages);
       showToast(`Photos sauvegardées (${scannedPages.length} p.) ! Passage à l'étudiant suivant.`, 'success');
+      await goNextPending();
+    };
+
+    window.sendPagesToPC = async () => {
+      if (scannedPages.length === 0) return;
+      stopCamera();
+      const rec = {
+        status: 'pending',
+        totalScore: 0,
+        maxScore: rubric.reduce((acc, r) => acc + Number(r.max || 0), 0) || 20,
+        questions: [],
+        pages: [...scannedPages],
+        stamps: {}
+      };
+      await cloudSaveRecord(currentApogee, rec);
+      await saveDraftPages(currentApogee, []);
+      scannedPages = [];
+      renderScannedPreviews();
+      refreshAllUI();
+      showToast(`Copie (${rec.pages.length} p.) envoyée au PC !`, 'success');
       await goNextPending();
     };
 
