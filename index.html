@@ -310,6 +310,34 @@
             </div>
           </div>
 
+          <!-- Mode Correction par Question (Few-Shot) -->
+          <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <label for="scan-target-question" class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="target" class="w-3.5 h-3.5 text-indigo-600"></i>
+                <span>Mode de correction</span>
+              </label>
+              <select id="scan-target-question" onchange="updateTargetQuestionUI()" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="ALL">Toutes les questions (Copie complète)</option>
+              </select>
+            </div>
+            <div id="teacher-example-wrap" class="hidden space-y-1">
+              <label for="teacher-example-input" class="text-[11px] font-bold text-indigo-800">Exemple de correction du professeur (optionnel — Few-Shot)</label>
+              <textarea id="teacher-example-input" rows="2" placeholder="Ex : L'étudiant a bien cité la formule mais s'est trompé d'unité → 3.5/5." oninput="saveTeacherExample(this.value)" class="w-full rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+              <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer transition">
+                  <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                  <span>Scanner / Importer ma copie modèle</span>
+                  <input type="file" accept="image/*" capture="environment" onchange="handleTeacherExampleImage(this.files[0]); this.value='';" class="hidden" />
+                </label>
+                <button id="btn-clear-example-img" type="button" onclick="clearTeacherExampleImage()" class="hidden text-[11px] font-bold text-rose-600 hover:underline">Supprimer l'image modèle</button>
+              </div>
+              <div id="teacher-example-img-preview" class="hidden pt-1">
+                <img id="teacher-example-img-el" src="" alt="Modèle corrigé par le professeur" class="max-h-36 rounded-lg border border-indigo-200 object-contain bg-white" />
+              </div>
+            </div>
+          </div>
+
           <div id="preview-wrapper" class="hidden mt-4 pt-3 border-t border-slate-200">
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-bold text-slate-700">Pages scannées (<span id="preview-count">0 page(s)</span>)</span>
@@ -730,6 +758,9 @@
     let currentStampTool = 'V';
     let showStamps = true;
     let pcAutoOpen = window.innerWidth >= 1024;
+    let targetQuestionId = 'ALL';
+    let teacherExamples = {};
+    let teacherExampleImages = {};
     let sessionCode = (new URLSearchParams(window.location.search).get('session') || localStorage.getItem('slgc_session_code') || 'EXAM-2026').trim().toUpperCase();
 
     let app = null, db = null, auth = null, fbReady = false;
@@ -1182,6 +1213,12 @@
 
     function refreshAllUI() {
       const vis = getVisibleStudents();
+      const targetSel = document.getElementById('scan-target-question');
+      if (targetSel) {
+        const prev = targetQuestionId || 'ALL';
+        targetSel.innerHTML = `<option value="ALL" ${prev === 'ALL' ? 'selected' : ''}>Toutes les questions (Copie complète)</option>` +
+          rubric.map(r => `<option value="${r.id}" ${prev === r.id ? 'selected' : ''}>Uniquement ${r.id} — ${r.title} (/${r.max} pts)</option>`).join('');
+      }
       const sel = document.getElementById('student-select');
       if (sel) {
         sel.innerHTML = vis.map(s => {
@@ -1409,6 +1446,65 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    window.updateTargetQuestionUI = () => {
+      const sel = document.getElementById('scan-target-question');
+      targetQuestionId = sel ? sel.value : 'ALL';
+      const wrap = document.getElementById('teacher-example-wrap');
+      const input = document.getElementById('teacher-example-input');
+      if (wrap && input) {
+        if (targetQuestionId === 'ALL') {
+          wrap.classList.add('hidden');
+        } else {
+          wrap.classList.remove('hidden');
+          input.value = teacherExamples[targetQuestionId] || localStorage.getItem(`slgc_ex_${sessionCode}_${targetQuestionId}`) || '';
+          const imgData = teacherExampleImages[targetQuestionId] || localStorage.getItem(`slgc_ex_img_${sessionCode}_${targetQuestionId}`) || '';
+          const prevWrap = document.getElementById('teacher-example-img-preview');
+          const prevEl = document.getElementById('teacher-example-img-el');
+          const clearBtn = document.getElementById('btn-clear-example-img');
+          if (imgData && prevWrap && prevEl) {
+            prevEl.src = imgData;
+            prevWrap.classList.remove('hidden');
+            if (clearBtn) clearBtn.classList.remove('hidden');
+          } else if (prevWrap) {
+            prevWrap.classList.add('hidden');
+            if (clearBtn) clearBtn.classList.add('hidden');
+          }
+        }
+      }
+    };
+
+    window.saveTeacherExample = (val) => {
+      if (targetQuestionId && targetQuestionId !== 'ALL') {
+        teacherExamples[targetQuestionId] = val;
+        try { localStorage.setItem(`slgc_ex_${sessionCode}_${targetQuestionId}`, val); } catch {}
+      }
+    };
+
+    window.handleTeacherExampleImage = async (file) => {
+      if (!file || !targetQuestionId || targetQuestionId === 'ALL') return;
+      const dataUrl = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => resolve(compressDataUrl(img, 1200, 0.72));
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+      teacherExampleImages[targetQuestionId] = dataUrl;
+      try { localStorage.setItem(`slgc_ex_img_${sessionCode}_${targetQuestionId}`, dataUrl); } catch {}
+      updateTargetQuestionUI();
+      showToast(`Copie modèle enregistrée pour ${targetQuestionId} !`, 'success');
+    };
+
+    window.clearTeacherExampleImage = () => {
+      if (!targetQuestionId || targetQuestionId === 'ALL') return;
+      delete teacherExampleImages[targetQuestionId];
+      try { localStorage.removeItem(`slgc_ex_img_${sessionCode}_${targetQuestionId}`); } catch {}
+      updateTargetQuestionUI();
+      showToast('Image modèle supprimée.', 'info');
+    };
+
     window.saveOfflineAndNext = async () => {
       if (scannedPages.length === 0) return;
       stopCamera();
@@ -1470,22 +1566,26 @@
       overlay.classList.remove('hidden');
 
       try {
-        const rubricText = rubric.map(r => `- ${r.id} (${r.title}, /${r.max} pts) : ${r.answer || 'Non précisé'}`).join('\n');
+        const isSingle = targetQuestionId && targetQuestionId !== 'ALL';
+        const targetRubric = isSingle ? rubric.filter(r => r.id === targetQuestionId) : rubric;
+        const rubricText = targetRubric.map(r => `- ${r.id} (${r.title}, /${r.max} pts) : ${r.answer || 'Non précisé'}`).join('\n');
+        const exText = isSingle ? (teacherExamples[targetQuestionId] || localStorage.getItem(`slgc_ex_${sessionCode}_${targetQuestionId}`) || '').trim() : '';
+        const exampleBlock = exText ? `\n\nEXEMPLE DE CORRECTION DU PROFESSEUR (aligne ta sévérité et tes critères sur cet exemple) :\n${exText}\n` : '';
         const prompt = `Tu es un correcteur universitaire rigoureux et bienveillant. Corrige la copie manuscrite ci-jointe selon le barème suivant :
 
-${rubricText}
+${rubricText}${exampleBlock}
 
 Pour chaque question :
-- Sois juste et conforme au barème : si la réponse de l'étudiant contient les idées clés attendues, attribue la note maximale (${rubric[0]?.max || 5}/${rubric[0]?.max || 5}) sans pénalité inutile.
+- Sois juste et conforme au barème : si la réponse de l'étudiant contient les idées clés attendues, attribue la note maximale (${targetRubric[0]?.max || 5}/${targetRubric[0]?.max || 5}) sans pénalité inutile.
 - Si la question comporte des sous-questions (ex: III-1, III-2, III-3, a, b, c...), retourne un tampon V (juste) ou O (faux) pour CHAQUE sous-question dans le tableau "stamps", avec sa pageIndex (à partir de 0) et ses coordonnées approximatives x et y en pourcentage (0-100) en face de la ligne de réponse.
 
 Retourne UNIQUEMENT un JSON strict avec la structure :
 {
   "questions": [
     {
-      "id": "${rubric[0]?.id || 'Q1'}",
-      "score": ${rubric[0]?.max || 5},
-      "max": ${rubric[0]?.max || 5},
+      "id": "${targetRubric[0]?.id || 'Q1'}",
+      "score": ${targetRubric[0]?.max || 5},
+      "max": ${targetRubric[0]?.max || 5},
       "transcription": "résumé court",
       "comment": "justification courte",
       "pageIndex": 0,
@@ -1506,13 +1606,21 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
           const cType = referenceFiles.correction.type || '';
           const base64Data = referenceFiles.correction.dataUrl.split(',')[1];
           if (cType.startsWith('image/') && base64Data) {
-            parts.push({ text: 'CORRIGÉ TYPE (IMAGE) :' });
+            parts.push({ text: 'FICHIER DE CORRECTION (RÉFÉRENCE) :' });
             parts.push({ inlineData: { mimeType: cType, data: base64Data } });
           } else if (cType === 'text/plain' && base64Data) {
-            try {
-              const decodedText = decodeURIComponent(escape(atob(base64Data)));
-              parts.push({ text: `CORRIGÉ TYPE (TEXTE) :\n${decodedText}` });
-            } catch {}
+            const decodedText = decodeURIComponent(escape(atob(base64Data)));
+            parts.push({ text: `FICHIER DE CORRECTION (TEXTE) :\n${decodedText}` });
+          }
+        }
+
+        // Joindre l'image modèle corrigée par le professeur si présente (Few-Shot visuel)
+        if (isSingle) {
+          const exImg = teacherExampleImages[targetQuestionId] || localStorage.getItem(`slgc_ex_img_${sessionCode}_${targetQuestionId}`) || '';
+          const exB64 = exImg.split(',')[1];
+          if (exB64) {
+            parts.push({ text: `MODÈLE VISUEL CORRIGÉ PAR LE PROFESSEUR POUR ${targetQuestionId} (aligne ta notation sur cet exemple) :` });
+            parts.push({ inlineData: { mimeType: 'image/jpeg', data: exB64 } });
           }
         }
 
@@ -1557,16 +1665,25 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
         const rawText = apiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
         const parsed = JSON.parse(rawText);
 
+        const prevRec = records[currentApogee] || { questions: [], pages: [], stamps: {} };
+        const existingPages = Array.isArray(prevRec.pages) ? [...prevRec.pages] : [];
+        const pageOffset = isSingle ? existingPages.length : 0;
+
         const questions = rubric.map((r, idx) => {
+          const prevQ = (prevRec.questions || []).find(q => q.id === r.id);
+          if (isSingle && r.id !== targetQuestionId) {
+            return prevQ || { id: r.id, title: r.title, max: r.max, score: 0, transcription: '', comment: '', pageIndex: 0, stampX: 88, stampY: 18 + idx * 14, stamps: [] };
+          }
           const found = (parsed.questions || []).find(q => q.id === r.id);
           const score = found ? Math.max(0, Math.min(r.max, Number(found.score) || 0)) : 0;
-          const pageIndex = (typeof found?.pageIndex === 'number' && found.pageIndex >= 0 && found.pageIndex < scannedPages.length) ? found.pageIndex : 0;
+          const relPage = (typeof found?.pageIndex === 'number' && found.pageIndex >= 0 && found.pageIndex < scannedPages.length) ? found.pageIndex : 0;
+          const pageIndex = pageOffset + relPage;
           const stampX = (typeof found?.stampX === 'number') ? Math.max(5, Math.min(95, found.stampX)) : 88;
           const stampY = (typeof found?.stampY === 'number') ? Math.max(5, Math.min(95, found.stampY)) : Math.min(90, 18 + idx * 14);
           const subStamps = Array.isArray(found?.stamps) ? found.stamps.map(sp => ({
             label: sp.label || '',
             type: sp.type === 'O' ? 'O' : 'V',
-            pageIndex: (typeof sp.pageIndex === 'number' && sp.pageIndex >= 0 && sp.pageIndex < scannedPages.length) ? sp.pageIndex : pageIndex,
+            pageIndex: pageOffset + ((typeof sp.pageIndex === 'number' && sp.pageIndex >= 0 && sp.pageIndex < scannedPages.length) ? sp.pageIndex : relPage),
             x: (typeof sp.x === 'number') ? Math.max(5, Math.min(95, sp.x)) : 88,
             y: (typeof sp.y === 'number') ? Math.max(5, Math.min(95, sp.y)) : stampY
           })) : [];
@@ -1585,8 +1702,8 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
         });
 
         // Placement automatique des tampons V (gras vert) et O (gras rouge) en face de chaque sous-question
-        const autoStamps = {};
-        questions.forEach(q => {
+        const autoStamps = isSingle ? JSON.parse(JSON.stringify(prevRec.stamps || {})) : {};
+        questions.filter(q => !isSingle || q.id === targetQuestionId).forEach(q => {
           if (Array.isArray(q.stamps) && q.stamps.length > 0) {
             q.stamps.forEach(sp => {
               const pIdx = sp.pageIndex || 0;
@@ -1610,13 +1727,14 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
 
         const totalScore = Number(questions.reduce((acc, q) => acc + q.score, 0).toFixed(2));
         const maxScore = Number(rubric.reduce((acc, r) => acc + r.max, 0).toFixed(2));
+        const mergedPages = isSingle ? [...existingPages, ...scannedPages] : [...scannedPages];
 
         await cloudSaveRecord(currentApogee, {
           status: 'graded',
           totalScore,
           maxScore,
           questions,
-          pages: [...scannedPages],
+          pages: mergedPages,
           stamps: autoStamps
         });
 
@@ -1624,7 +1742,7 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
         scannedPages = [];
         renderScannedPreviews();
         refreshAllUI();
-        showToast(`Copie corrigée : ${totalScore} / ${maxScore}`, 'success');
+        showToast(isSingle ? `${targetQuestionId} corrigée — Nouveau total : ${totalScore} / ${maxScore}` : `Copie corrigée : ${totalScore} / ${maxScore}`, 'success');
       } catch (err) {
         console.debug('finishAndAnalyze error:', err);
         showToast(err?.message || 'Erreur de connexion IA. Vos photos sont sauvegardées hors-ligne.', 'warning');
@@ -1978,16 +2096,17 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
 
       let y = 42;
       (rec.questions || []).forEach(q => {
-        if (y > 275) { pdf.addPage(); y = 16; }
         const isV = q.score >= q.max * 0.5;
+        const lines = pdf.splitTextToSize(`${q.id} (${q.score}/${q.max}) : ${q.comment || ''}`, 175);
+        if (y + lines.length * 5.5 > 278) { pdf.addPage(); y = 16; }
         pdf.setFontSize(10);
         pdf.setFont(undefined, 'bold');
         if (isV) pdf.setTextColor(22, 163, 74); else pdf.setTextColor(220, 38, 38);
         pdf.text(isV ? 'V' : 'O', 14, y);
         pdf.setFont(undefined, 'normal');
         pdf.setTextColor(30, 41, 59);
-        pdf.text(`${q.id} (${q.score}/${q.max}) : ${q.comment || ''}`.slice(0, 92), 20, y);
-        y += 7;
+        pdf.text(lines, 20, y);
+        y += Math.max(7, lines.length * 5.5 + 2.5);
       });
 
       const pages = await fetchPagesFromCloudIfNeeded(apogee);
@@ -2032,16 +2151,17 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
 
           let y = 42;
           (rec.questions || []).forEach(q => {
-            if (y > 275) { pdf.addPage(); y = 16; }
             const isV = q.score >= q.max * 0.5;
+            const lines = pdf.splitTextToSize(`${q.id} (${q.score}/${q.max}) : ${q.comment || ''}`, 175);
+            if (y + lines.length * 5.5 > 278) { pdf.addPage(); y = 16; }
             pdf.setFontSize(10);
             pdf.setFont(undefined, 'bold');
             if (isV) pdf.setTextColor(22, 163, 74); else pdf.setTextColor(220, 38, 38);
             pdf.text(isV ? 'V' : 'O', 14, y);
             pdf.setFont(undefined, 'normal');
             pdf.setTextColor(30, 41, 59);
-            pdf.text(`${q.id} (${q.score}/${q.max}) : ${q.comment || ''}`.slice(0, 92), 20, y);
-            y += 7;
+            pdf.text(lines, 20, y);
+            y += Math.max(7, lines.length * 5.5 + 2.5);
           });
 
           const pages = await fetchPagesFromCloudIfNeeded(apogee);
@@ -2349,7 +2469,10 @@ Retourne UNIQUEMENT un JSON strict avec la structure suivante :
             <td class="px-3 py-2 font-bold text-slate-900">${s.nom}</td>
             <td class="px-3 py-2 text-slate-700">${s.prenom}</td>
             <td class="px-3 py-2 text-center">${status}</td>
-            <td class="px-3 py-2 text-right">
+            <td class="px-3 py-2 text-right whitespace-nowrap space-x-1">
+              <button onclick="editStudentApogee('${s.apogee}', ${students.indexOf(s)})" class="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition" title="Modifier le code Apogée">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
               <button onclick="deleteStudentFromList('${s.apogee}')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition" title="Supprimer cet étudiant">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
@@ -2358,6 +2481,40 @@ Retourne UNIQUEMENT un JSON strict avec la structure suivante :
         `;
       }).join('');
       if (window.lucide) lucide.createIcons();
+    };
+
+    window.editStudentApogee = async (oldApogee, studentIdx) => {
+      const st = (typeof studentIdx === 'number' && students[studentIdx]) ? students[studentIdx] : students.find(s => s.apogee === oldApogee);
+      if (!st) return;
+      const newCodeRaw = prompt(`Nouveau code Apogée pour ${st.nom} ${st.prenom} :`, oldApogee);
+      if (newCodeRaw === null) return;
+      const newApogee = newCodeRaw.trim();
+      if (!newApogee) return showToast("Le code Apogée ne peut pas être vide.", "warning");
+      if (newApogee === oldApogee) return;
+      if (students.some((s, i) => i !== students.indexOf(st) && s.apogee === newApogee)) {
+        return showToast(`Le code ${newApogee} est déjà utilisé par un autre étudiant.`, "warning");
+      }
+
+      st.apogee = newApogee;
+      if (currentApogee === oldApogee) currentApogee = newApogee;
+
+      const hadOtherWithOld = students.some(s => s.apogee === oldApogee);
+      if (records[oldApogee] && !hadOtherWithOld) {
+        const rec = { ...records[oldApogee], apogee: newApogee };
+        await saveRecordLocal(newApogee, rec);
+        delete records[oldApogee];
+        await idbDelete('records', `${sessionCode}_${oldApogee}`);
+        if (fbReady && auth.currentUser) {
+          await cloudSaveRecord(newApogee, rec);
+        }
+      }
+
+      await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+      await pushMetaToCloud();
+      updateReferenceFilesUI();
+      refreshAllUI();
+      renderStudentsModalTable();
+      showToast(`Code Apogée modifié : ${oldApogee} → ${newApogee}`, "success");
     };
 
     window.deleteStudentFromList = async (apogee) => {
