@@ -1465,26 +1465,31 @@
       overlay.classList.remove('hidden');
 
       try {
-        const rubricText = rubric.map(r => `${r.id} (/${r.max} pts) — ${r.title} : ${r.answer}`).join('\n');
-        const prompt = `Tu es un correcteur universitaire expert. Analyse ces ${scannedPages.length} photo(s) de copie d'examen manuscrite ("${examMeta.title}") selon le barème officiel ci-dessous.
+        const rubricText = rubric.map(r => `- ${r.id} (${r.title}, /${r.max} pts) : ${r.answer || 'Non précisé'}`).join('\n');
+        const prompt = `Tu es un correcteur universitaire rigoureux et bienveillant. Corrige la copie manuscrite ci-jointe selon le barème suivant :
 
-BARÈME :
 ${rubricText}
 
-Pour chaque question, indique aussi où se trouve la réponse sur la copie (pageIndex à partir de 0, et coordonnées approximatives x et y en pourcentage 0-100 en face de la réponse de l'étudiant) pour placer automatiquement un tampon V (juste) ou O (faux).
+Pour chaque question :
+- Sois juste et conforme au barème : si la réponse de l'étudiant contient les idées clés attendues, attribue la note maximale (${rubric[0]?.max || 5}/${rubric[0]?.max || 5}) sans pénalité inutile.
+- Si la question comporte des sous-questions (ex: III-1, III-2, III-3, a, b, c...), retourne un tampon V (juste) ou O (faux) pour CHAQUE sous-question dans le tableau "stamps", avec sa pageIndex (à partir de 0) et ses coordonnées approximatives x et y en pourcentage (0-100) en face de la ligne de réponse.
 
 Retourne UNIQUEMENT un JSON strict avec la structure :
 {
   "questions": [
     {
       "id": "${rubric[0]?.id || 'Q1'}",
-      "score": 1,
+      "score": ${rubric[0]?.max || 5},
       "max": ${rubric[0]?.max || 5},
       "transcription": "résumé court",
       "comment": "justification courte",
       "pageIndex": 0,
       "stampX": 88,
-      "stampY": 25
+      "stampY": 25,
+      "stamps": [
+        { "label": "III-1", "type": "V", "pageIndex": 0, "x": 88, "y": 25 },
+        { "label": "III-2", "type": "V", "pageIndex": 0, "x": 88, "y": 42 }
+      ]
     }
   ]
 }`;
@@ -1545,6 +1550,13 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
           const pageIndex = (typeof found?.pageIndex === 'number' && found.pageIndex >= 0 && found.pageIndex < scannedPages.length) ? found.pageIndex : 0;
           const stampX = (typeof found?.stampX === 'number') ? Math.max(5, Math.min(95, found.stampX)) : 88;
           const stampY = (typeof found?.stampY === 'number') ? Math.max(5, Math.min(95, found.stampY)) : Math.min(90, 18 + idx * 14);
+          const subStamps = Array.isArray(found?.stamps) ? found.stamps.map(sp => ({
+            label: sp.label || '',
+            type: sp.type === 'O' ? 'O' : 'V',
+            pageIndex: (typeof sp.pageIndex === 'number' && sp.pageIndex >= 0 && sp.pageIndex < scannedPages.length) ? sp.pageIndex : pageIndex,
+            x: (typeof sp.x === 'number') ? Math.max(5, Math.min(95, sp.x)) : 88,
+            y: (typeof sp.y === 'number') ? Math.max(5, Math.min(95, sp.y)) : stampY
+          })) : [];
           return {
             id: r.id,
             title: r.title,
@@ -1554,20 +1566,33 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
             comment: found?.comment || '',
             pageIndex,
             stampX,
-            stampY
+            stampY,
+            stamps: subStamps
           };
         });
 
-        // Placement automatique des tampons V (gras vert) et O (gras rouge) en face de chaque réponse
+        // Placement automatique des tampons V (gras vert) et O (gras rouge) en face de chaque sous-question
         const autoStamps = {};
         questions.forEach(q => {
-          const pIdx = q.pageIndex || 0;
-          autoStamps[pIdx] = autoStamps[pIdx] || [];
-          autoStamps[pIdx].push({
-            x: q.stampX,
-            y: q.stampY,
-            type: q.score >= q.max * 0.5 ? 'V' : 'O'
-          });
+          if (Array.isArray(q.stamps) && q.stamps.length > 0) {
+            q.stamps.forEach(sp => {
+              const pIdx = sp.pageIndex || 0;
+              autoStamps[pIdx] = autoStamps[pIdx] || [];
+              autoStamps[pIdx].push({
+                x: sp.x,
+                y: sp.y,
+                type: sp.type
+              });
+            });
+          } else {
+            const pIdx = q.pageIndex || 0;
+            autoStamps[pIdx] = autoStamps[pIdx] || [];
+            autoStamps[pIdx].push({
+              x: q.stampX,
+              y: q.stampY,
+              type: q.score >= q.max * 0.5 ? 'V' : 'O'
+            });
+          }
         });
 
         const totalScore = Number(questions.reduce((acc, q) => acc + q.score, 0).toFixed(2));
