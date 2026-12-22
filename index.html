@@ -556,11 +556,16 @@
   </div>
 
   <!-- MODAL SYNCHRONISATION TÉLÉPHONE ↔ PC -->
-  <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm p-4 flex items-center justify-center">
-    <div class="bg-white rounded-2xl w-full max-w-md p-5 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-slate-900">Synchronisation Téléphone ↔ PC</h3>
-        <span id="sync-modal-status" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Connexion…</span>
+  <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm p-3 sm:p-4 flex items-center justify-center overflow-y-auto">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-4 sm:p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-2 sticky top-0 bg-white pb-2 border-b border-slate-100">
+        <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Synchronisation Téléphone ↔ PC</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="sync-modal-status" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Connexion…</span>
+          <button onclick="closeSyncModal()" class="p-1 rounded-lg hover:bg-slate-100 text-slate-600 transition" title="Fermer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">
         Saisissez le même <strong>Code de session</strong> sur votre téléphone et sur votre PC pour partager en direct l'appel, les notes, les tampons <strong>V/O</strong> et les pages scannées.
@@ -652,7 +657,7 @@
     let currentStampTool = 'V';
     let showStamps = true;
     let pcAutoOpen = window.innerWidth >= 1024;
-    let sessionCode = new URLSearchParams(window.location.search).get('session') || 'EXAM-2026';
+    let sessionCode = (new URLSearchParams(window.location.search).get('session') || localStorage.getItem('slgc_session_code') || 'EXAM-2026').trim().toUpperCase();
 
     let app = null, db = null, auth = null, fbReady = false;
     let unsubRecords = null, unsubMeta = null;
@@ -2078,11 +2083,18 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
       const code = (document.getElementById('input-session-code').value || '').trim().toUpperCase();
       if (!code) return;
       sessionCode = code;
+      try {
+        localStorage.setItem('slgc_session_code', sessionCode);
+        const url = new URL(window.location.href);
+        url.searchParams.set('session', sessionCode);
+        window.history.replaceState({}, '', url.toString());
+      } catch {}
       records = {};
       await loadLocalData();
       if (fbReady) attachCloudListeners();
       updateSyncBadge(fbReady ? 'online' : 'offline', sessionCode);
       refreshAllUI();
+      closeSyncModal();
       showToast(`Connecté à la session ${sessionCode}`, 'success');
     };
 
