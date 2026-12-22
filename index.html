@@ -2371,19 +2371,53 @@ Retourne UNIQUEMENT un JSON strict avec la structure suivante :
       const total = rubric.reduce((acc, r) => acc + Number(r.max || 0), 0);
       document.getElementById('rubric-total-pts').textContent = total.toFixed(2);
       list.innerHTML = rubric.map((r, i) => `
-        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2" data-rubric-idx="${i}">
           <div class="flex items-center gap-2">
-            <input type="text" value="${r.id}" onchange="rubric[${i}].id = this.value" class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs font-extrabold text-center bg-slate-50" placeholder="Q1" />
-            <input type="text" value="${r.title}" onchange="rubric[${i}].title = this.value" class="flex-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-900" placeholder="Intitulé de la question" />
-            <input type="number" step="0.25" value="${r.max}" onchange="rubric[${i}].max = Number(this.value) || 0; renderRubric();" class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold text-center" />
+            <input type="text" data-field="id" value="${(r.id || '').replace(/"/g, '&quot;')}" oninput="rubric[${i}].id = this.value" class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs font-extrabold text-center bg-slate-50" placeholder="Q1" />
+            <input type="text" data-field="title" value="${(r.title || '').replace(/"/g, '&quot;')}" oninput="rubric[${i}].title = this.value" class="flex-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-900" placeholder="Intitulé de la question" />
+            <input type="number" step="0.25" data-field="max" value="${r.max}" oninput="rubric[${i}].max = Number(this.value) || 0; updateRubricTotalUI();" class="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold text-center" />
             <button onclick="removeRubricQuestion(${i})" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition" title="Supprimer">
               <i data-lucide="trash-2" class="w-4 h-4"></i>
             </button>
           </div>
-          <textarea onchange="rubric[${i}].answer = this.value" rows="2" placeholder="Corrigé type / éléments de réponse attendus…" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700">${r.answer}</textarea>
+          <textarea data-field="answer" oninput="rubric[${i}].answer = this.value" rows="2" placeholder="Corrigé type / éléments de réponse attendus…" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700">${r.answer || ''}</textarea>
         </div>
       `).join('');
       if (window.lucide) lucide.createIcons();
+    };
+
+    function updateRubricTotalUI() {
+      const total = rubric.reduce((acc, r) => acc + Number(r.max || 0), 0);
+      const el = document.getElementById('rubric-total-pts');
+      if (el) el.textContent = total.toFixed(2);
+    }
+
+    function syncRubricFromDOM() {
+      const list = document.getElementById('rubric-list');
+      if (!list) return;
+      const cards = list.querySelectorAll('[data-rubric-idx]');
+      cards.forEach((card, i) => {
+        if (!rubric[i]) return;
+        const idEl = card.querySelector('[data-field="id"]');
+        const titleEl = card.querySelector('[data-field="title"]');
+        const maxEl = card.querySelector('[data-field="max"]');
+        const ansEl = card.querySelector('[data-field="answer"]');
+        if (idEl) rubric[i].id = idEl.value;
+        if (titleEl) rubric[i].title = titleEl.value;
+        if (maxEl) rubric[i].max = Number(maxEl.value) || 0;
+        if (ansEl) rubric[i].answer = ansEl.value;
+      });
+      updateRubricTotalUI();
+    }
+
+    window.saveRubric = async () => {
+      syncRubricFromDOM();
+      updateExamMeta();
+      await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+      await pushMetaToCloud();
+      if (referenceFiles.exam) await pushReferenceFileToCloud('exam', referenceFiles.exam);
+      if (referenceFiles.correction) await pushReferenceFileToCloud('correction', referenceFiles.correction);
+      showToast('Examen, barème et fichiers enregistrés et synchronisés !', 'success');
     };
 
     window.saveRubric = async () => {
