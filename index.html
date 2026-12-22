@@ -569,7 +569,12 @@
               <button id="tool-stamp-o" onclick="setStampTool('O')" class="px-2.5 py-1 rounded-lg text-xs font-black bg-white text-rose-600 border border-rose-200">O</button>
               <button id="tool-stamp-off" onclick="setStampTool(null)" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-600 border border-slate-300">Désactivé</button>
             </div>
-            <button onclick="toggleShowStamps()" id="btn-toggle-stamps" class="text-xs font-bold text-slate-700 hover:underline">Masquer tampons</button>
+            <div class="flex items-center gap-2">
+              <button onclick="addMorePagesToStudent()" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1 transition">
+                <i data-lucide="camera" class="w-3.5 h-3.5"></i> + Ajouter des pages
+              </button>
+              <button onclick="toggleShowStamps()" id="btn-toggle-stamps" class="text-xs font-bold text-slate-700 hover:underline">Masquer tampons</button>
+            </div>
           </div>
           <div id="detail-pages-container" class="space-y-3"></div>
         </div>
@@ -1752,6 +1757,21 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
       if (!document.getElementById('detail-modal').classList.contains('hidden')) closeDetailModal();
       showToast("Relance de la correction IA sur les photos sauvegardées…", "info");
       await finishAndAnalyze();
+    };
+
+    window.addMorePagesToStudent = async (targetApogee = null) => {
+      const apogee = targetApogee || activeDetailApogee || currentApogee;
+      if (!apogee) return;
+      const existingPages = await fetchPagesFromCloudIfNeeded(apogee);
+      currentApogee = apogee;
+      scannedPages = Array.isArray(existingPages) ? [...existingPages] : [];
+      await saveDraftPages(apogee, scannedPages);
+      if (!document.getElementById('detail-modal').classList.contains('hidden')) closeDetailModal();
+      switchTab('scan');
+      renderScannedPreviews();
+      refreshAllUI();
+      showToast(`${scannedPages.length} page(s) chargée(s) — capturez les pages manquantes.`, 'info');
+      await startCamera();
     };
 
     window.saveGeminiKey = (val) => {
