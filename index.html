@@ -2054,6 +2054,97 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
       showToast(`${type === 'exam' ? "Sujet d'examen" : 'Fichier de correction'} vidé.`, 'info');
     };
 
+    window.extractRubricFromCorrection = async () => {
+      const f = referenceFiles?.correction;
+      if (!f?.dataUrl) {
+        return showToast("Importez d'abord un fichier de correction (PDF, image ou texte).", "warning");
+      }
+      const apiKey = (localStorage.getItem('slgc_gemini_key') || '').trim();
+      if (!apiKey) {
+        openSyncModal();
+        return showToast("Renseignez d'abord votre clé API Gemini dans la fenêtre de session.", "warning");
+      }
+
+      const overlay = document.getElementById('loading-overlay');
+      const lTitle = document.getElementById('loading-title');
+      const lSub = document.getElementById('loading-subtitle');
+      if (lTitle) lTitle.textContent = "Extraction du barème avec l'IA…";
+      if (lSub) lSub.textContent = "Lecture du corrigé type et remplissage automatique des questions.";
+      if (overlay) overlay.classList.remove('hidden');
+
+      try {
+        const prompt = `Tu es un assistant pédagogique universitaire. Analyse ce fichier de corrigé d'examen et extrais-en le barème complet et structuré.
+Retourne UNIQUEMENT un JSON strict avec la structure suivante :
+{
+  "title": "Titre de l'examen (si visible)",
+  "sub": "Filière / Semestre / Date (si visible)",
+  "questions": [
+    {
+      "id": "Q1",
+      "title": "Intitulé court de la question",
+      "max": 5,
+      "answer": "Éléments de réponse attendus complets et précis"
+    }
+  ]
+}`;
+
+        const parts = [{ text: prompt }];
+        const cType = f.type || (f.name?.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+        const base64Data = f.dataUrl.split(',')[1];
+
+        if (cType === 'text/plain' && base64Data) {
+          const decodedText = decodeURIComponent(escape(atob(base64Data)));
+          parts.push({ text: `CONTENU DU CORRIGÉ :\n${decodedText}` });
+        } else if (base64Data) {
+          parts.push({ inlineData: { mimeType: cType, data: base64Data } });
+        } else {
+          throw new Error("Impossible de lire le contenu du fichier de correction.");
+        }
+
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const resp = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+          })
+        });
+
+        if (!resp.ok) {
+          const errText = await resp.text();
+          throw new Error(`Erreur API Gemini (${resp.status}) : ${errText.slice(0, 120)}`);
+        }
+
+        const apiJson = await resp.json();
+        const rawText = apiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const parsed = JSON.parse(rawText);
+
+        if (Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+          if (parsed.title && parsed.title.trim()) examMeta.title = parsed.title.trim();
+          if (parsed.sub && parsed.sub.trim()) examMeta.sub = parsed.sub.trim();
+          rubric = parsed.questions.map((q, i) => ({
+            id: q.id || `Q${i + 1}`,
+            title: q.title || `Question ${i + 1}`,
+            max: Number(q.max) || 0,
+            answer: q.answer || ''
+          }));
+          renderRubric();
+          await saveRubric();
+          showToast(`${rubric.length} question(s) extraites et enregistrées !`, 'success');
+        } else {
+          showToast("Aucune question détectée dans ce fichier.", "warning");
+        }
+      } catch (err) {
+        console.debug('extractRubricFromCorrection error:', err);
+        showToast(err?.message || "Erreur lors de l'extraction du barème.", "warning");
+      } finally {
+        if (overlay) overlay.classList.add('hidden');
+        if (lTitle) lTitle.textContent = "Analyse IA en cours…";
+        if (lSub) lSub.textContent = "Lecture de l'écriture manuscrite et application du barème.";
+      }
+    };
+
     window.clearStudentsList = async () => {
       students = [];
       currentApogee = '';
