@@ -2420,14 +2420,6 @@ Retourne UNIQUEMENT un JSON strict avec la structure suivante :
       showToast('Examen, barème et fichiers enregistrés et synchronisés !', 'success');
     };
 
-    window.saveRubric = async () => {
-      await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
-      await pushMetaToCloud();
-      if (referenceFiles.exam) await pushReferenceFileToCloud('exam', referenceFiles.exam);
-      if (referenceFiles.correction) await pushReferenceFileToCloud('correction', referenceFiles.correction);
-      showToast('Examen, barème et fichiers synchronisés !', 'success');
-    };
-
     window.resetRubric = () => {
       rubric = JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
       renderRubric();
