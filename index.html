@@ -75,18 +75,22 @@
       </div>
 
       <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
-        <button id="auth-tab-login" onclick="setAuthMode('login')" class="flex-1 py-2 rounded-lg bg-white text-slate-900 shadow-sm transition">Connexion</button>
-        <button id="auth-tab-register" onclick="setAuthMode('register')" class="flex-1 py-2 rounded-lg text-slate-500 hover:text-slate-800 transition">Créer un compte</button>
+        <button id="auth-tab-login" type="button" onclick="setAuthMode('login')" class="flex-1 py-2 rounded-lg bg-white text-slate-900 shadow-sm transition">
+          Connexion
+        </button>
+        <button id="auth-tab-register" type="button" onclick="setAuthMode('register')" class="flex-1 py-2 rounded-lg text-slate-500 hover:text-slate-800 transition">
+          Créer un compte
+        </button>
       </div>
 
-      <form onsubmit="handleTeacherAuth(event)" class="space-y-3.5">
+      <form onsubmit="handleTeacherAuth(event)" class="space-y-3.5" autocomplete="off">
         <div class="space-y-1">
           <label class="text-xs font-bold text-slate-700">Email académique</label>
-          <input id="auth-email" type="email" required placeholder="prenom.nom@ump.ac.ma" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input id="auth-email" name="ump_teacher_email" type="email" required autocomplete="off" placeholder="prenom.nom@ump.ac.ma" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
         <div class="space-y-1">
           <label class="text-xs font-bold text-slate-700">Mot de passe</label>
-          <input id="auth-password" type="password" required minlength="6" placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input id="auth-password" name="ump_teacher_password" type="password" required minlength="6" autocomplete="new-password" placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
         <p id="auth-error" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
         <button id="auth-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm shadow-md transition">
@@ -596,7 +600,7 @@
       <div class="space-y-2">
         <label class="text-xs font-bold text-slate-700">Code de session</label>
         <div class="flex gap-2">
-          <input id="input-session-code" type="text" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input id="input-session-code" name="cmegc_session_code" type="text" autocomplete="off" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono font-bold uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
           <button onclick="applySessionCode()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">Rejoindre</button>
         </div>
       </div>
@@ -1902,6 +1906,8 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
         img.onerror = () => resolve({ dataUrl: imgUrl, width: 190, height: 260 });
         img.src = imgUrl;
       });
+    }
+
     window.exportStudentPDF = async (targetApogee = null) => {
       const apogee = targetApogee || activeDetailApogee || currentApogee;
       if (!apogee) return showToast('Aucun étudiant sélectionné.', 'warning');
