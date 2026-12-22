@@ -719,7 +719,7 @@
     let sessionCode = (new URLSearchParams(window.location.search).get('session') || localStorage.getItem('slgc_session_code') || 'EXAM-2026').trim().toUpperCase();
 
     let app = null, db = null, auth = null, fbReady = false;
-    let unsubRecords = null, unsubMeta = null;
+    let unsubRecords = null, unsubMeta = null, unsubRefExam = null, unsubRefCorr = null;
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'cmegc-ump-app';
 
     const DB_NAME = 'DakhlaExamGraderDB';
@@ -908,10 +908,51 @@
       }
     }
 
+    async function pushMetaToCloud() {
+      if (!fbReady || !auth.currentUser) return;
+      try {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `slgc_${sessionCode}_meta`, 'main'), {
+          examMeta,
+          rubric,
+          students,
+          updatedAt: Date.now()
+        });
+      } catch (e) {
+        console.debug('pushMetaToCloud error:', e);
+      }
+    }
+
+    async function pushReferenceFileToCloud(type, fileObj) {
+      if (!fbReady || !auth.currentUser) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', `slgc_${sessionCode}_meta`, `ref_${type}`);
+        if (!fileObj) {
+          await setDoc(ref, { empty: true, updatedAt: Date.now() });
+          return;
+        }
+        // Limite Firestore ~1 Mo par document
+        if (fileObj.dataUrl && fileObj.dataUrl.length > 900000) {
+          showToast(`Fichier ${fileObj.name} trop lourd (> 700 Ko) pour la synchro auto vers le téléphone.`, 'warning');
+          await setDoc(ref, { name: fileObj.name, type: fileObj.type || '', tooLarge: true, updatedAt: Date.now() });
+          return;
+        }
+        await setDoc(ref, {
+          name: fileObj.name,
+          type: fileObj.type || '',
+          dataUrl: fileObj.dataUrl || '',
+          updatedAt: fileObj.updatedAt || Date.now()
+        });
+      } catch (e) {
+        console.debug('pushReferenceFileToCloud error:', e);
+      }
+    }
+
     function attachCloudListeners() {
       if (!fbReady || !auth.currentUser) return;
       if (unsubRecords) unsubRecords();
       if (unsubMeta) unsubMeta();
+      if (unsubRefExam) unsubRefExam();
+      if (unsubRefCorr) unsubRefCorr();
 
       const colName = `slgc_${sessionCode}_records`;
       const recCol = collection(db, 'artifacts', appId, 'public', 'data', colName);
@@ -935,7 +976,7 @@
       }, (err) => console.debug('onSnapshot records error', err));
 
       const metaDoc = doc(db, 'artifacts', appId, 'public', 'data', `slgc_${sessionCode}_meta`, 'main');
-      unsubMeta = onSnapshot(metaDoc, (snap) => {
+      unsubMeta = onSnapshot(metaDoc, async (snap) => {
         if (snap.exists()) {
           const m = snap.data();
           if (m.examMeta) examMeta = m.examMeta;
@@ -945,11 +986,35 @@
           }
           if (Array.isArray(m.students) && m.students.length > 0) {
             students = m.students;
+            if (!students.some(s => s.apogee === currentApogee)) currentApogee = students[0].apogee;
             refreshAllUI();
           }
           applyExamMetaUI();
+          await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
         }
       }, (err) => console.debug('onSnapshot meta error', err));
+
+      const refExamDoc = doc(db, 'artifacts', appId, 'public', 'data', `slgc_${sessionCode}_meta`, 'ref_exam');
+      unsubRefExam = onSnapshot(refExamDoc, async (snap) => {
+        if (snap.exists()) {
+          const d = snap.data();
+          if (d.empty) referenceFiles.exam = null;
+          else if (d.name && d.dataUrl) referenceFiles.exam = { name: d.name, type: d.type || '', dataUrl: d.dataUrl, updatedAt: d.updatedAt || Date.now() };
+          updateReferenceFilesUI();
+          await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+        }
+      }, (err) => console.debug('onSnapshot ref_exam error', err));
+
+      const refCorrDoc = doc(db, 'artifacts', appId, 'public', 'data', `slgc_${sessionCode}_meta`, 'ref_correction');
+      unsubRefCorr = onSnapshot(refCorrDoc, async (snap) => {
+        if (snap.exists()) {
+          const d = snap.data();
+          if (d.empty) referenceFiles.correction = null;
+          else if (d.name && d.dataUrl) referenceFiles.correction = { name: d.name, type: d.type || '', dataUrl: d.dataUrl, updatedAt: d.updatedAt || Date.now() };
+          updateReferenceFilesUI();
+          await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+        }
+      }, (err) => console.debug('onSnapshot ref_correction error', err));
     }
 
     function getDeviceId() {
@@ -1950,7 +2015,8 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
       if (students.some(s => s.apogee === apogee)) return showToast("Cet étudiant existe déjà.", "warning");
       students.push({ apogee, nom: nom.trim().toUpperCase(), prenom: prenom.trim(), decision: "", insc: "I" });
       currentApogee = apogee;
-      await idbPut('meta', { key: sessionCode, examMeta, rubric, students });
+      await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+      await pushMetaToCloud();
       refreshAllUI();
       showToast("Étudiant ajouté !", "success");
     };
@@ -1972,9 +2038,10 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
         students = imported;
         currentApogee = students[0].apogee;
         await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+        await pushMetaToCloud();
         updateReferenceFilesUI();
         refreshAllUI();
-        showToast(`${imported.length} étudiants importés depuis Excel !`, 'success');
+        showToast(`${imported.length} étudiants importés et synchronisés !`, 'success');
       } else {
         showToast("Aucun étudiant reconnu dans ce fichier.", "warning");
       }
@@ -2027,10 +2094,12 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(file);
       });
-      referenceFiles[type] = { name: file.name, type: file.type || '', dataUrl, updatedAt: Date.now() };
+      const fileObj = { name: file.name, type: file.type || '', dataUrl, updatedAt: Date.now() };
+      referenceFiles[type] = fileObj;
       await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+      await pushReferenceFileToCloud(type, fileObj);
       updateReferenceFilesUI();
-      showToast(`${type === 'exam' ? "Sujet d'examen" : 'Fichier de correction'} mis à jour : ${file.name}`, 'success');
+      showToast(`${type === 'exam' ? "Sujet d'examen" : 'Fichier de correction'} mis à jour et synchronisé !`, 'success');
     };
 
     window.openReferenceFile = (type) => {
@@ -2050,6 +2119,7 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
     window.clearReferenceFile = async (type) => {
       referenceFiles[type] = null;
       await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+      await pushReferenceFileToCloud(type, null);
       updateReferenceFilesUI();
       showToast(`${type === 'exam' ? "Sujet d'examen" : 'Fichier de correction'} vidé.`, 'info');
     };
@@ -2149,6 +2219,7 @@ Retourne UNIQUEMENT un JSON strict avec la structure suivante :
       students = [];
       currentApogee = '';
       await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+      await pushMetaToCloud();
       updateReferenceFilesUI();
       refreshAllUI();
       if (!document.getElementById('students-modal').classList.contains('hidden')) renderStudentsModalTable();
@@ -2206,6 +2277,7 @@ Retourne UNIQUEMENT un JSON strict avec la structure suivante :
       students = students.filter(s => s.apogee !== apogee);
       if (currentApogee === apogee) currentApogee = students[0]?.apogee || '';
       await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+      await pushMetaToCloud();
       updateReferenceFilesUI();
       refreshAllUI();
       renderStudentsModalTable();
@@ -2288,12 +2360,10 @@ Retourne UNIQUEMENT un JSON strict avec la structure suivante :
 
     window.saveRubric = async () => {
       await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
-      if (fbReady && auth.currentUser) {
-        try {
-          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', `slgc_${sessionCode}_meta`, 'main'), { examMeta, rubric, students, updatedAt: Date.now() });
-        } catch {}
-      }
-      showToast('Examen et barème enregistrés !', 'success');
+      await pushMetaToCloud();
+      if (referenceFiles.exam) await pushReferenceFileToCloud('exam', referenceFiles.exam);
+      if (referenceFiles.correction) await pushReferenceFileToCloud('correction', referenceFiles.correction);
+      showToast('Examen, barème et fichiers synchronisés !', 'success');
     };
 
     window.resetRubric = () => {
