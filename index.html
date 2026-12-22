@@ -438,11 +438,19 @@
               </div>
               <p id="file-students-status" class="text-[11px] text-slate-500 mt-1">Formats : .xlsx, .xls, .csv</p>
             </div>
-            <label class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
-              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-              <span>Importer Excel / CSV</span>
-              <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsFile(this.files[0]); this.value='';" class="hidden" />
-            </label>
+            <div class="flex gap-1.5">
+              <label class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>Importer / Remplacer</span>
+                <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsFile(this.files[0]); this.value='';" class="hidden" />
+              </label>
+              <button id="btn-view-students" onclick="openStudentsModal()" class="px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-bold transition" title="Aperçu de la liste des étudiants">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="clearStudentsList()" class="px-2.5 py-2 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold transition" title="Vider la liste">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
           </div>
 
           <!-- 2. Sujet d'examen -->
@@ -457,11 +465,14 @@
             <div class="flex gap-1.5">
               <label class="flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
                 <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                <span>Importer le sujet</span>
+                <span>Importer / Remplacer</span>
                 <input type="file" accept=".pdf,image/*" onchange="importReferenceFile('exam', this.files[0]); this.value='';" class="hidden" />
               </label>
               <button id="btn-view-exam-file" onclick="openReferenceFile('exam')" class="hidden px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-bold transition" title="Ouvrir">
                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              </button>
+              <button id="btn-clear-exam-file" onclick="clearReferenceFile('exam')" class="hidden px-2.5 py-2 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold transition" title="Vider">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
           </div>
@@ -478,13 +489,20 @@
             <div class="flex gap-1.5">
               <label class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold text-center cursor-pointer transition flex items-center justify-center gap-1.5">
                 <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                <span>Importer le corrigé</span>
+                <span>Importer / Remplacer</span>
                 <input type="file" accept=".pdf,image/*,.txt" onchange="importReferenceFile('correction', this.files[0]); this.value='';" class="hidden" />
               </label>
               <button id="btn-view-correction-file" onclick="openReferenceFile('correction')" class="hidden px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-bold transition" title="Ouvrir">
                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
               </button>
+              <button id="btn-clear-correction-file" onclick="clearReferenceFile('correction')" class="hidden px-2.5 py-2 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold transition" title="Vider">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
             </div>
+            <button id="btn-extract-rubric" onclick="extractRubricFromCorrection()" class="hidden w-full py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Extraire le barème avec l'IA</span>
+            </button>
           </div>
         </div>
       </div>
@@ -607,6 +625,47 @@
         <button onclick="logoutTeacher()" class="font-bold text-rose-600 hover:underline">Déconnexion</button>
       </div>
       <button onclick="closeSyncModal()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Fermer</button>
+    </div>
+  </div>
+
+  <!-- MODAL APERÇU LISTE DES ÉTUDIANTS -->
+  <div id="students-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm p-2 sm:p-4 flex items-center justify-center">
+    <div class="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-2">
+            <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
+            <span>Liste des étudiants (<span id="students-modal-count">0</span>)</span>
+          </h3>
+          <p class="text-[11px] text-slate-300">Vérifiez les lignes importées, recherchez ou supprimez un étudiant.</p>
+        </div>
+        <button onclick="closeStudentsModal()" class="p-1.5 rounded-lg hover:bg-white/20 transition" title="Fermer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+        <input id="students-modal-search" type="text" oninput="renderStudentsModalTable()" placeholder="Rechercher par nom, prénom ou Code Apogée…" class="flex-1 min-w-[200px] rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <button onclick="clearStudentsList()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Vider la liste
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="sticky top-0 bg-slate-100 border-b border-slate-200 text-[11px] uppercase text-slate-600 font-bold">
+            <tr>
+              <th class="px-3 py-2.5">Code Apogée</th>
+              <th class="px-3 py-2.5">Nom</th>
+              <th class="px-3 py-2.5">Prénom</th>
+              <th class="px-3 py-2.5 text-center">Statut</th>
+              <th class="px-3 py-2.5 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="students-modal-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+      <div class="px-4 py-2.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button onclick="closeStudentsModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Fermer</button>
+      </div>
     </div>
   </div>
 
@@ -1927,54 +1986,139 @@ Retourne UNIQUEMENT un JSON strict avec la structure :
 
       const examStatus = document.getElementById('file-exam-status');
       const examBtn = document.getElementById('btn-view-exam-file');
+      const examClearBtn = document.getElementById('btn-clear-exam-file');
       if (examStatus && examBtn) {
         if (referenceFiles?.exam?.name) {
           examStatus.textContent = referenceFiles.exam.name;
           examBtn.classList.remove('hidden');
+          if (examClearBtn) examClearBtn.classList.remove('hidden');
         } else {
           examStatus.textContent = 'Aucun fichier importé (PDF / Image)';
           examBtn.classList.add('hidden');
+          if (examClearBtn) examClearBtn.classList.add('hidden');
         }
       }
 
       const corrStatus = document.getElementById('file-correction-status');
       const corrBtn = document.getElementById('btn-view-correction-file');
+      const corrClearBtn = document.getElementById('btn-clear-correction-file');
+      const extractBtn = document.getElementById('btn-extract-rubric');
       if (corrStatus && corrBtn) {
         if (referenceFiles?.correction?.name) {
           corrStatus.textContent = referenceFiles.correction.name;
           corrBtn.classList.remove('hidden');
+          if (corrClearBtn) corrClearBtn.classList.remove('hidden');
+          if (extractBtn) extractBtn.classList.remove('hidden');
         } else {
           corrStatus.textContent = 'Aucun corrigé importé (PDF / Image / TXT)';
           corrBtn.classList.add('hidden');
+          if (corrClearBtn) corrClearBtn.classList.add('hidden');
+          if (extractBtn) extractBtn.classList.add('hidden');
         }
       }
+      if (window.lucide) lucide.createIcons();
     }
 
-    window.importReferenceFile = async (kind, file) => {
+    window.importReferenceFile = async (type, file) => {
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-        referenceFiles[kind] = { name: file.name, type: file.type, dataUrl: e.target.result, updatedAt: Date.now() };
-        await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
-        updateReferenceFilesUI();
-        showToast(`${kind === 'exam' ? 'Sujet d\'examen' : 'Fichier de correction'} importé : ${file.name}`, 'success');
-      };
-      reader.readAsDataURL(file);
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      referenceFiles[type] = { name: file.name, type: file.type || '', dataUrl, updatedAt: Date.now() };
+      await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+      updateReferenceFilesUI();
+      showToast(`${type === 'exam' ? "Sujet d'examen" : 'Fichier de correction'} mis à jour : ${file.name}`, 'success');
     };
 
-    window.openReferenceFile = (kind) => {
-      const f = referenceFiles?.[kind];
-      if (!f?.dataUrl) return;
+    window.openReferenceFile = (type) => {
+      const f = referenceFiles?.[type];
+      if (!f?.dataUrl) return showToast('Aucun fichier à afficher.', 'warning');
       const win = window.open();
       if (win) {
+        win.document.title = f.name || 'Aperçu du document';
         if ((f.type || '').startsWith('image/')) {
-          win.document.write(`<title>${f.name}</title><body style="margin:0;background:#0f172a;display:flex;justify-content:center;align-items:center;min-height:100vh;"><img src="${f.dataUrl}" style="max-width:100%;max-height:100vh;" /></body>`);
+          win.document.body.innerHTML = `<img src="${f.dataUrl}" style="max-width:100%;height:auto;display:block;margin:0 auto;" />`;
         } else {
-          win.document.write(`<title>${f.name}</title><iframe src="${f.dataUrl}" style="width:100%;height:100vh;border:0;"></iframe>`);
+          win.document.body.innerHTML = `<iframe src="${f.dataUrl}" style="width:100%;height:100vh;border:0;"></iframe>`;
         }
-      } else {
-        showToast('Autorisez les fenêtres contextuelles pour ouvrir le fichier.', 'warning');
       }
+    };
+
+    window.clearReferenceFile = async (type) => {
+      referenceFiles[type] = null;
+      await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+      updateReferenceFilesUI();
+      showToast(`${type === 'exam' ? "Sujet d'examen" : 'Fichier de correction'} vidé.`, 'info');
+    };
+
+    window.clearStudentsList = async () => {
+      students = [];
+      currentApogee = '';
+      await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+      updateReferenceFilesUI();
+      refreshAllUI();
+      if (!document.getElementById('students-modal').classList.contains('hidden')) renderStudentsModalTable();
+      showToast('Liste des étudiants vidée.', 'info');
+    };
+
+    window.openStudentsModal = () => {
+      document.getElementById('students-modal').classList.remove('hidden');
+      renderStudentsModalTable();
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.closeStudentsModal = () => {
+      document.getElementById('students-modal').classList.add('hidden');
+    };
+
+    window.renderStudentsModalTable = () => {
+      const q = (document.getElementById('students-modal-search')?.value || '').toLowerCase().trim();
+      const countEl = document.getElementById('students-modal-count');
+      const tbody = document.getElementById('students-modal-tbody');
+      if (countEl) countEl.textContent = students.length;
+      if (!tbody) return;
+
+      const filtered = students.filter(s => !q || `${s.apogee} ${s.nom} ${s.prenom}`.toLowerCase().includes(q));
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400 italic">Aucun étudiant trouvé.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => {
+        const rec = records[s.apogee];
+        const status = rec?.status === 'graded'
+          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">Corrigé (${Number(rec.totalScore).toFixed(2)})</span>`
+          : rec?.status === 'absent'
+            ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px]">Absent</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">En attente</span>`;
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-3 py-2 font-mono text-slate-600">${s.apogee}</td>
+            <td class="px-3 py-2 font-bold text-slate-900">${s.nom}</td>
+            <td class="px-3 py-2 text-slate-700">${s.prenom}</td>
+            <td class="px-3 py-2 text-center">${status}</td>
+            <td class="px-3 py-2 text-right">
+              <button onclick="deleteStudentFromList('${s.apogee}')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition" title="Supprimer cet étudiant">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.deleteStudentFromList = async (apogee) => {
+      students = students.filter(s => s.apogee !== apogee);
+      if (currentApogee === apogee) currentApogee = students[0]?.apogee || '';
+      await idbPut('meta', { key: sessionCode, examMeta, rubric, students, referenceFiles });
+      updateReferenceFilesUI();
+      refreshAllUI();
+      renderStudentsModalTable();
+      showToast(`Étudiant ${apogee} supprimé de la liste.`, 'info');
     };
 
     window.exportBackupJSON = () => {
