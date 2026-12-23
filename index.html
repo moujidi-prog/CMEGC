@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CMEGC — Plateforme d'Appel, Scan & Correction IA</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Font: Inter -->
@@ -19,10 +21,10 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <!-- Mammoth.js pour lire le texte des fichiers Word (.docx) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <!-- Google Identity Services pour la connexion directe Google Drive -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     body { font-family: 'Inter', sans-serif; }
-    .stamp-v { background: rgba(16, 185, 129, 0.92); color: #fff; border: 2px solid #065f46; }
-    .stamp-o { background: rgba(239, 68, 68, 0.92); color: #fff; border: 2px solid #7f1d1d; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
   </style>
@@ -43,6 +45,12 @@
       </div>
 
       <div class="flex items-center gap-2">
+        <!-- Bouton connexion directe Google Drive -->
+        <button id="google-drive-btn" onclick="connectGoogleDrive()" class="px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-blue-600/20 text-blue-200 border-blue-400/40 hover:bg-blue-600/40">
+          <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+          <span id="google-drive-label">Connecter Drive</span>
+        </button>
+
         <!-- Bouton économie batterie Téléphone <-> PC -->
         <button id="pc-sync-btn" onclick="togglePcSync()" class="px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-emerald-500/20 text-emerald-300 border-emerald-400/40">
           <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
@@ -98,27 +106,6 @@
             Corriger tout maintenant
           </button>
         </div>
-      </div>
-
-      <!-- Zone Few-Shot (exemple corrigé par le professeur) -->
-      <div id="fewshot-panel" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-extrabold text-amber-900 flex items-center gap-2">
-            <i data-lucide="graduation-cap" class="w-4 h-4"></i>
-            Exemple de correction du professeur (Few-Shot) pour <span id="fewshot-q-label">Q1</span>
-          </h3>
-          <button onclick="clearFewShotImages()" class="text-[11px] font-bold text-amber-700 hover:underline">Effacer photos</button>
-        </div>
-        <textarea id="fewshot-text" rows="2" placeholder="Décrivez votre barème ou un exemple corrigé (ex: « Cet étudiant a eu 4/5 car il a bien expliqué... »)" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs outline-none focus:ring-2 focus:ring-amber-500"></textarea>
-        <div class="flex flex-wrap items-center gap-2">
-          <label class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5 transition">
-            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-            Scanner / Importer ma copie modèle
-            <input type="file" accept="image/*" capture="environment" multiple onchange="handleFewShotUpload(event)" class="hidden" />
-          </label>
-          <span id="fewshot-count" class="text-xs font-semibold text-amber-800">0 photo modèle</span>
-        </div>
-        <div id="fewshot-thumbs" class="flex flex-wrap gap-2"></div>
       </div>
 
       <!-- Grille principale : Étudiant à gauche | Scanner à droite -->
@@ -205,16 +192,20 @@
 
           <!-- Actions finales -->
           <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-            <button onclick="saveCurrentPagesOnly()" class="flex-1 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+            <button onclick="saveCurrentPagesOnly()" class="flex-1 min-w-[140px] py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
               Enregistrer pour plus tard
             </button>
-            <button onclick="sendCurrentCopyToPC()" class="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow transition">
+            <button onclick="sendCurrentCopyToPC()" class="flex-1 min-w-[140px] py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow transition">
               <i data-lucide="send" class="w-4 h-4"></i>
               Envoyer au PC
             </button>
-            <button onclick="finishAndAnalyze()" class="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow transition">
+            <button onclick="shareCurrentCopyToDrive()" class="flex-1 min-w-[140px] py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow transition">
+              <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+              <span id="drive-btn-label">Drive (SEDIMENTOLOGY)</span>
+            </button>
+            <button onclick="finishAndAnalyze()" class="flex-1 min-w-[160px] py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow transition">
               <i data-lucide="sparkles" class="w-4 h-4"></i>
-              Terminer et corriger la copie
+              Terminer et corriger
             </button>
           </div>
           <p id="grading-progress-text" class="hidden text-center text-xs font-bold text-indigo-700 bg-indigo-50 py-2 rounded-xl"></p>
@@ -260,17 +251,6 @@
         </div>
       </div>
 
-      <!-- % de réussite par question -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-extrabold text-slate-700 uppercase">% de réponses justes par question</h3>
-          <span class="text-xs font-semibold text-slate-500">Seuil : &ge; 50 % des points</span>
-        </div>
-        <div id="question-stats-container" class="space-y-3 text-xs text-slate-500">
-          Corrigez au moins une copie pour afficher les pourcentages de réussite.
-        </div>
-      </div>
-
       <!-- Barre d'outils & tableau des notes -->
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -297,8 +277,8 @@
                 <th class="px-3 py-2.5 rounded-l-xl">Apogée</th>
                 <th class="px-3 py-2.5">Nom & Prénom</th>
                 <th class="px-3 py-2.5">Statut</th>
-                <th class="px-3 py-2.5">Note /22</th>
-                <th class="px-3 py-2.5">V / O</th>
+                <th class="px-3 py-2.5">Note</th>
+                <th class="px-3 py-2.5">Pages</th>
                 <th class="px-3 py-2.5 rounded-r-xl text-right">Actions</th>
               </tr>
             </thead>
@@ -311,7 +291,7 @@
     <!-- ================= ONGLET 3 : BARÈME & CONFIGURATION ================= -->
     <section id="tab-rubric" class="hidden space-y-5">
 
-      <!-- Clé API Gemini -->
+      <!-- Clé API Gemini & Google Drive OAuth -->
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
         <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
           <i data-lucide="key" class="w-4 h-4 text-indigo-600"></i>
@@ -320,6 +300,16 @@
         <div class="flex flex-wrap gap-2">
           <input id="gemini-key-input" type="password" placeholder="Collez votre clé API Gemini (AIza...)" class="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
           <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Enregistrer</button>
+        </div>
+        <div class="pt-3 border-t border-slate-100 space-y-2">
+          <p class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <i data-lucide="cloud" class="w-3.5 h-3.5 text-blue-600"></i>
+            Synchronisation directe Google Drive (optionnel)
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <input id="google-client-id-input" type="text" placeholder="Client ID Google OAuth (ex: 123456...apps.googleusercontent.com)" class="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-blue-500" />
+            <button onclick="saveGoogleClientId()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Enregistrer Client ID</button>
+          </div>
         </div>
       </div>
 
@@ -350,15 +340,15 @@
               <i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i>
               Sujet d'examen & Corrigé type
             </h3>
-            <p class="text-xs text-slate-500">Importez votre sujet d'examen et/ou le corrigé (PDF ou image) pour pré-remplir Q1, Q2, Q3, Q4.</p>
+            <p class="text-xs text-slate-500">Importez votre sujet d'examen et/ou le corrigé (PDF, Word .docx ou image) pour pré-remplir le barème.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <label class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
-              Importer Examen (PDF/Img/Docx)
+              Importer Examen
               <input type="file" accept="image/*,.pdf,.docx,.txt" onchange="handleExamFileImport(event, 'exam')" class="hidden" />
             </label>
             <label class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
-              Importer Corrigé (PDF/Img/Docx)
+              Importer Corrigé
               <input type="file" accept="image/*,.pdf,.docx,.txt" onchange="handleExamFileImport(event, 'correction')" class="hidden" />
             </label>
             <button onclick="extractRubricFromCorrection()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
@@ -370,19 +360,33 @@
         <div id="reference-files-status" class="text-xs text-slate-600 flex flex-wrap gap-3"></div>
       </div>
 
-      <!-- Sauvegarde / Restauration JSON -->
+      <!-- Sauvegarde, Restauration & Google Drive -->
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 class="text-sm font-extrabold text-slate-800">Sauvegarde & Restauration de la session</h3>
-          <p class="text-xs text-slate-500">Exportez ou réimportez vos étudiants, corrigés Q1–Q4 et copies scannées en un clic.</p>
+          <h3 class="text-sm font-extrabold text-slate-800">Sauvegarde, Google Drive & Restauration</h3>
+          <p class="text-xs text-slate-500">Synchronisez ou sauvegardez toute la session (<strong id="drive-folder-hint">SEDIMENTOLOGY</strong>) pour la consulter sur PC et téléphone.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button onclick="restoreScannedCopiesFromPDFs()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Restaurer copies PDF (2)</button>
-          <button onclick="recoverOldLocalData()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Récupérer anciennes données</button>
-          <button onclick="exportSessionJSON()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Exporter JSON</button>
+          <button onclick="syncSessionWithDrive(true)" class="px-3 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            Synchroniser Drive
+          </button>
+          <button onclick="shareSessionToDrive()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5">
+            <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+            <span id="drive-session-btn-label">Sauvegarder sur Drive (SEDIMENTOLOGY)</span>
+          </button>
+          <button onclick="restoreScannedCopiesFromPDFs()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+            Restaurer copies PDF (2)
+          </button>
+          <button onclick="recoverOldLocalData()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+            Récupérer anciennes données
+          </button>
+          <button onclick="exportSessionJSON()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+            Exporter JSON
+          </button>
           <label class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
-            Importer JSON
-            <input type="file" accept=".json" onchange="importSessionJSON(event)" class="hidden" />
+            Charger JSON / Drive
+            <input type="file" accept=".json,application/json" onchange="importSessionJSON(event)" class="hidden" />
           </label>
         </div>
       </div>
@@ -439,6 +443,14 @@
             <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
             Export PDF annoté
           </button>
+          <button onclick="shareStudentPDFToDrive(detailApogee)" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+            Drive (PDF)
+          </button>
+          <button id="detail-view-pages-btn" onclick="scrollToDetailPages()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+            Visionner la copie (<span id="detail-pages-count">0</span>)
+          </button>
         </div>
 
         <!-- Résultats par question -->
@@ -463,7 +475,7 @@
         </button>
       </div>
       <p class="text-xs text-slate-600">
-        Déplacer les photos, la note, les commentaires IA et les tampons V/O de <strong id="transfer-source-name"></strong> vers :
+        Déplacer les photos, la note et les commentaires IA de <strong id="transfer-source-name"></strong> vers :
       </p>
       <select id="transfer-target-select" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-amber-500"></select>
       <div class="flex justify-end gap-2 pt-2">
@@ -473,7 +485,7 @@
     </div>
   </div>
 
-  <!-- ================= MODALE LISTE DES ÉTUDIANTS (MODIFIER APOGÉE) ================= -->
+  <!-- ================= MODALE LISTE DES ÉTUDIANTS ================= -->
   <div id="students-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
       <div class="p-5 border-b border-slate-100 flex items-center justify-between">
@@ -491,7 +503,6 @@
 
   <!-- ================= LOGIQUE JAVASCRIPT ================= -->
   <script>
-    // ---------- État global ----------
     const urlParams = new URLSearchParams(window.location.search);
     let sessionId = urlParams.get('session') || localStorage.getItem('cmegc_session') || 'SEDIMENTOLOGY';
     localStorage.setItem('cmegc_session', sessionId);
@@ -502,61 +513,51 @@
     let referenceFiles = { exam: null, correction: null };
     let currentStudentIndex = 0;
     let currentPages = [];
-    let fewShotImages = [];
     let detailApogee = null;
     let mediaStream = null;
     let pcSyncEnabled = true;
 
+    // État Google Drive (Synchronisation directe OAuth2)
+    let googleAccessToken = null;
+    let driveTokenClient = null;
+    let driveFolderId = null;
+    let driveFileId = null;
+    let driveSyncInProgress = false;
+
     const STORAGE_PREFIX = () => `cmegc_${sessionId}_`;
+    const DEFAULT_RUBRIC = () => [
+      { id: 'Q1', label: 'Question 1', max: 4, expected: '' },
+      { id: 'Q2', label: 'Question 2', max: 6, expected: '' },
+      { id: 'Q3', label: 'Question 3', max: 6, expected: '' },
+      { id: 'Q4', label: 'Question 4', max: 6, expected: '' }
+    ];
 
-    // ---------- Initialisation ----------
-    function loadLocalState() {
-      document.getElementById('session-badge').textContent = sessionId;
-      document.getElementById('gemini-key-input').value = localStorage.getItem('slgc_gemini_key') || '';
-
-      try { students = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'students')) || []; } catch { students = []; }
-      try {
-        const savedRubric = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'rubric'));
-        const backupRubric = JSON.parse(localStorage.getItem('cmegc_backup_rubric'));
-        const hasExpected = Array.isArray(savedRubric) && savedRubric.some(q => q.expected && q.expected.trim().length > 0);
-        if (hasExpected) {
-          rubric = savedRubric;
-        } else if (Array.isArray(backupRubric) && backupRubric.some(q => q.expected && q.expected.trim().length > 0)) {
-          rubric = backupRubric;
-        } else if (Array.isArray(savedRubric) && savedRubric.length > 0) {
-          rubric = savedRubric;
-        } else {
-          rubric = [
-            { id: 'Q1', label: 'Question 1', max: 4, expected: '' },
-            { id: 'Q2', label: 'Question 2', max: 6, expected: '' },
-            { id: 'Q3', label: 'Question 3', max: 6, expected: '' },
-            { id: 'Q4', label: 'Question 4', max: 6, expected: '' }
-          ];
-        }
-      } catch {
-        rubric = [
-          { id: 'Q1', label: 'Question 1', max: 4, expected: '' },
-          { id: 'Q2', label: 'Question 2', max: 6, expected: '' },
-          { id: 'Q3', label: 'Question 3', max: 6, expected: '' },
-          { id: 'Q4', label: 'Question 4', max: 6, expected: '' }
-        ];
-      }
-      try { records = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'records')) || {}; } catch { records = {}; }
-      try { referenceFiles = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'refFiles')) || { exam: null, correction: null }; } catch { referenceFiles = { exam: null, correction: null }; }
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold max-w-md text-center ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
     }
 
     function persistLocalState() {
       try {
         localStorage.setItem(STORAGE_PREFIX() + 'students', JSON.stringify(students));
         localStorage.setItem(STORAGE_PREFIX() + 'rubric', JSON.stringify(rubric));
-        // Double sauvegarde automatique si des réponses attendues sont présentes
+        localStorage.setItem(STORAGE_PREFIX() + 'records', JSON.stringify(records));
         if (Array.isArray(rubric) && rubric.some(q => q.expected && q.expected.trim().length > 0)) {
           localStorage.setItem('cmegc_backup_rubric', JSON.stringify(rubric));
         }
-        localStorage.setItem(STORAGE_PREFIX() + 'records', JSON.stringify(records));
-        localStorage.setItem(STORAGE_PREFIX() + 'refFiles', JSON.stringify(referenceFiles));
-      } catch (e) {
-        showToast('Espace local plein. Exportez vos PDF pour libérer de la mémoire.', 'warning');
+      } catch (err) {
+        console.warn('Stockage local plein ou indisponible :', err);
       }
     }
 
@@ -565,23 +566,68 @@
       persistLocalState();
     }
 
-    // ---------- Toast ----------
-    function showToast(msg, type = 'info') {
-      const container = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      const colors = {
-        success: 'bg-emerald-600 text-white',
-        error: 'bg-amber-600 text-white',
-        warning: 'bg-orange-500 text-white',
-        info: 'bg-slate-900 text-white'
-      };
-      el.className = `px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold max-w-md text-center ${colors[type] || colors.info}`;
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => el.remove(), 4000);
+    function updateSessionLabels() {
+      const badge = document.getElementById('session-badge');
+      if (badge) badge.textContent = sessionId;
+      const driveLbl = document.getElementById('drive-btn-label');
+      if (driveLbl) driveLbl.textContent = `Drive (${sessionId})`;
+      const driveSessionLbl = document.getElementById('drive-session-btn-label');
+      if (driveSessionLbl) driveSessionLbl.textContent = `Sauvegarder sur Drive (${sessionId})`;
+      const hint = document.getElementById('drive-folder-hint');
+      if (hint) hint.textContent = sessionId;
+      if (googleAccessToken) updateDriveButtonUI(true);
     }
 
-    // ---------- Navigation Onglets ----------
+    function loadLocalState() {
+      updateSessionLabels();
+      const keyInput = document.getElementById('gemini-key-input');
+      if (keyInput) keyInput.value = localStorage.getItem('slgc_gemini_key') || '';
+      const clientInput = document.getElementById('google-client-id-input');
+      if (clientInput) clientInput.value = localStorage.getItem('cmegc_google_client_id') || '';
+
+      try { students = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'students')) || []; } catch (err) { students = []; }
+      try {
+        const savedRubric = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'rubric'));
+        const backupRubric = JSON.parse(localStorage.getItem('cmegc_backup_rubric'));
+        const hasExpected = Array.isArray(savedRubric) && savedRubric.some(q => q.expected && q.expected.trim().length > 0);
+        if (hasExpected) rubric = savedRubric;
+        else if (Array.isArray(backupRubric) && backupRubric.length > 0) rubric = backupRubric;
+        else if (Array.isArray(savedRubric) && savedRubric.length > 0) rubric = savedRubric;
+        else rubric = DEFAULT_RUBRIC();
+      } catch (err) {
+        rubric = DEFAULT_RUBRIC();
+      }
+      try { records = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'records')) || {}; } catch (err) { records = {}; }
+
+      // Données de démonstration pour rendre l'aperçu immédiatement interactif si la session est vide
+      if (students.length === 0) {
+        students = [
+          { apogee: '2614408', name: 'AIT AMMAR MOUAD' },
+          { apogee: '2419163', name: 'ABO AHMED Alfred' },
+          { apogee: '2500112', name: 'EL MANSOURI SALMA' }
+        ];
+        records['2614408'] = {
+          status: 'graded', totalScore: 9.5, maxScore: 20, pages: [],
+          questions: [
+            { id: 'Q1', score: 1, max: 5, comment: 'Réponses très sommaires et incomplètes.' },
+            { id: 'Q2', score: 3, max: 5, comment: 'Pourcentages normalisés bien calculés.' },
+            { id: 'Q3', score: 3, max: 5, comment: 'Bonne compréhension globale.' },
+            { id: 'Q4', score: 2.5, max: 5, comment: 'Dérive littorale bien traitée, suite incomplète.' }
+          ]
+        };
+        records['2419163'] = {
+          status: 'graded', totalScore: 5.75, maxScore: 20, pages: [],
+          questions: [
+            { id: 'Q1', score: 0.5, max: 5, comment: 'Figures sédimentaires fausses.' },
+            { id: 'Q2', score: 0.25, max: 5, comment: 'Méthode de normalisation erronée.' },
+            { id: 'Q3', score: 5, max: 5, comment: 'Très bonne réponse.' },
+            { id: 'Q4', score: 0, max: 5, comment: 'Aucune trace de l\'exercice IV.' }
+          ]
+        };
+      }
+    }
+
+    // ---------- Navigation ----------
     window.switchTab = (tab) => {
       ['scan', 'notes', 'rubric'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
@@ -611,9 +657,9 @@
     };
 
     window.promptChangeSession = () => {
-      const next = prompt('Nom de la session d\'examen :', sessionId);
+      const next = prompt('Nom de la session d\'examen (utilisé aussi pour le dossier Google Drive) :', sessionId);
       if (next && next.trim()) {
-        sessionId = next.trim().toUpperCase();
+        sessionId = next.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_');
         localStorage.setItem('cmegc_session', sessionId);
         loadLocalState();
         refreshAllUI();
@@ -621,26 +667,12 @@
       }
     };
 
-    // ---------- Rafraîchissement global ----------
     function refreshAllUI() {
+      updateSessionLabels();
       const graded = Object.values(records).filter(r => r.status === 'graded').length;
-      const absent = Object.values(records).filter(r => r.status === 'absent').length;
-      const total = students.length;
-      const pending = Math.max(0, total - graded - absent);
-
-      const statTotal = document.getElementById('stat-total');
-      const statGraded = document.getElementById('stat-graded');
-      const statAbsent = document.getElementById('stat-absent');
-      const statPending = document.getElementById('stat-pending');
       const notesTabLabel = document.getElementById('notes-tab-label');
-
-      if (statTotal) statTotal.textContent = total;
-      if (statGraded) statGraded.textContent = graded;
-      if (statAbsent) statAbsent.textContent = absent;
-      if (statPending) statPending.textContent = pending;
       if (notesTabLabel) notesTabLabel.textContent = `Notes (${graded})`;
 
-      // Bandeau copies avec photos en attente
       const pendingBatch = Object.entries(records).filter(([_, r]) => r.pages && r.pages.length > 0 && r.status !== 'graded');
       const banner = document.getElementById('pending-batch-banner');
       if (banner) {
@@ -651,15 +683,6 @@
         } else {
           banner.classList.add('hidden');
         }
-      }
-
-      // Menu déroulant mode de correction
-      const modeSel = document.getElementById('grading-mode-select');
-      if (modeSel) {
-        const curMode = modeSel.value || 'ALL';
-        modeSel.innerHTML = `<option value="ALL">Mode : Toutes les questions (Q1→Qn)</option>` +
-          rubric.map(r => `<option value="${r.id}">Uniquement ${r.id} (${r.max} pts)</option>`).join('');
-        modeSel.value = rubric.some(r => r.id === curMode) || curMode === 'ALL' ? curMode : 'ALL';
       }
 
       renderStudentCard();
@@ -728,37 +751,6 @@
       nextStudent();
     };
 
-    // ---------- Mode Few-Shot ----------
-    window.onGradingModeChange = () => {
-      const mode = document.getElementById('grading-mode-select').value;
-      const panel = document.getElementById('fewshot-panel');
-      if (mode === 'ALL') {
-        panel.classList.add('hidden');
-      } else {
-        panel.classList.remove('hidden');
-        document.getElementById('fewshot-q-label').textContent = mode;
-      }
-    };
-
-    window.handleFewShotUpload = async (e) => {
-      const files = Array.from(e.target.files || []);
-      for (const f of files) {
-        const dataUrl = await fileToDataUrl(f);
-        fewShotImages.push(dataUrl);
-      }
-      renderFewShotThumbs();
-      e.target.value = '';
-    };
-
-    window.clearFewShotImages = () => { fewShotImages = []; renderFewShotThumbs(); };
-
-    function renderFewShotThumbs() {
-      document.getElementById('fewshot-count').textContent = `${fewShotImages.length} photo(s) modèle`;
-      document.getElementById('fewshot-thumbs').innerHTML = fewShotImages.map((src, i) =>
-        `<div class="relative w-14 h-16 rounded-lg overflow-hidden border border-amber-300"><img src="${src}" class="w-full h-full object-cover" /><button onclick="fewShotImages.splice(${i},1);renderFewShotThumbs();" class="absolute top-0 right-0 bg-rose-600 text-white text-[10px] w-4 h-4 flex items-center justify-center">×</button></div>`
-      ).join('');
-    }
-
     // ---------- Caméra & Capture ----------
     window.startCamera = async () => {
       try {
@@ -799,8 +791,7 @@
       canvas.height = video.videoHeight || 960;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-      currentPages.push(dataUrl);
+      currentPages.push(canvas.toDataURL('image/jpeg', 0.85));
       renderCapturedPages();
       showToast(`Page ${currentPages.length} capturée !`, 'success');
     };
@@ -819,109 +810,12 @@
       if (files.length === 0) return;
       try {
         for (const f of files) {
-          const dataUrl = await fileToDataUrl(f);
-          currentPages.push(dataUrl);
+          currentPages.push(await fileToDataUrl(f));
         }
         renderCapturedPages();
         showToast(`${files.length} photo(s) ajoutée(s) !`, 'success');
       } catch (err) {
-        console.error(err);
         showToast('Erreur lors de l\'import de la photo.', 'error');
-      } finally {
-        e.target.value = '';
-      }
-    };
-
-    window.saveCurrentPagesOnly = () => {
-      if (!students.length) {
-        showToast('Aucun étudiant sélectionné.', 'warning');
-        return;
-      }
-      if (currentPages.length === 0) {
-        showToast('Aucune page capturée ou importée à enregistrer.', 'warning');
-        return;
-      }
-      const st = students[currentStudentIndex];
-      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} };
-      cloudSaveRecord(st.apogee, { ...existing, pages: [...currentPages] });
-      showToast(`${currentPages.length} page(s) enregistrée(s) pour ${st.name}.`, 'success');
-      currentPages = [];
-      refreshAllUI();
-    };
-
-    window.sendCurrentCopyToPC = () => {
-      if (!students.length) {
-        showToast('Aucun étudiant sélectionné.', 'warning');
-        return;
-      }
-      const st = students[currentStudentIndex];
-      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} };
-      const pagesToSend = currentPages.length > 0 ? [...currentPages] : (existing.pages || []);
-      if (pagesToSend.length === 0) {
-        showToast('Prenez ou importez au moins une photo avant d\'envoyer au PC.', 'warning');
-        return;
-      }
-      cloudSaveRecord(st.apogee, { ...existing, pages: pagesToSend });
-      const payload = {
-        sessionId,
-        exportedAt: new Date().toISOString(),
-        students: [st],
-        rubric,
-        records: { [st.apogee]: records[st.apogee] }
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Copie_${st.apogee}_${sessionId}.json`;
-      a.click();
-      currentPages = [];
-      refreshAllUI();
-      showToast(`Fichier « Copie_${st.apogee}_${sessionId}.json » prêt ! Importez-le sur le PC (Barème → Importer JSON).`, 'success');
-    };
-
-    window.exportSessionJSON = () => {
-      const payload = {
-        sessionId,
-        exportedAt: new Date().toISOString(),
-        students,
-        rubric,
-        records
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Session_${sessionId}.json`;
-      a.click();
-      showToast('Sauvegarde JSON téléchargée !', 'success');
-    };
-
-    window.importSessionJSON = async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        const data = JSON.parse(text);
-        if (Array.isArray(data.students) && data.students.length > 0) {
-          data.students.forEach(st => {
-            if (!students.some(s => String(s.apogee) === String(st.apogee))) {
-              students.push(st);
-            }
-          });
-        }
-        if (Array.isArray(data.rubric) && data.rubric.length > 0) {
-          rubric = data.rubric;
-        }
-        if (data.records && typeof data.records === 'object') {
-          Object.entries(data.records).forEach(([apogee, rec]) => {
-            records[apogee] = rec;
-          });
-        }
-        persistLocalState();
-        refreshAllUI();
-        showToast('Session / copies importées avec succès !', 'success');
-      } catch (err) {
-        console.error(err);
-        showToast('Fichier JSON invalide.', 'error');
       } finally {
         e.target.value = '';
       }
@@ -941,32 +835,264 @@
       `).join('');
     }
 
-    // ---------- Rendu de l'onglet Barème & Clé API ----------
-    function renderRubricTab() {
-      const countEl = document.getElementById('rubric-students-count');
-      if (countEl) countEl.textContent = students.length;
+    window.saveCurrentPagesOnly = () => {
+      if (!students.length) return showToast('Aucun étudiant sélectionné.', 'warning');
+      if (currentPages.length === 0) return showToast('Aucune page capturée ou importée.', 'warning');
+      const st = students[currentStudentIndex];
+      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} };
+      cloudSaveRecord(st.apogee, { ...existing, pages: [...currentPages] });
+      showToast(`${currentPages.length} page(s) enregistrée(s) pour ${st.name}.`, 'success');
+      currentPages = [];
+      refreshAllUI();
+    };
 
-      const totalPts = rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0);
-      const totalEl = document.getElementById('rubric-total-pts');
-      if (totalEl) totalEl.textContent = Number(totalPts.toFixed(2));
+    window.sendCurrentCopyToPC = () => {
+      if (!students.length) return showToast('Aucun étudiant sélectionné.', 'warning');
+      const st = students[currentStudentIndex];
+      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} };
+      const pagesToSend = currentPages.length > 0 ? [...currentPages] : (existing.pages || []);
+      if (pagesToSend.length === 0) return showToast('Prenez ou importez au moins une photo.', 'warning');
+      cloudSaveRecord(st.apogee, { ...existing, pages: pagesToSend });
+      const fileName = `${sessionId}_Copie_${st.apogee}.json`;
+      const payload = { folder: sessionId, sessionId, exportedAt: new Date().toISOString(), students: [st], rubric, records: { [st.apogee]: records[st.apogee] } };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName;
+      a.click();
+      currentPages = [];
+      refreshAllUI();
+      showToast(`Fichier « ${fileName} » téléchargé !`, 'success');
+    };
 
-      const refStatus = document.getElementById('reference-files-status');
-      if (refStatus) {
-        const parts = [];
-        if (referenceFiles.exam?.name) parts.push(`<span>Examen : <strong class="text-blue-700">${referenceFiles.exam.name}</strong></span>`);
-        if (referenceFiles.correction?.name) parts.push(`<span>Corrigé : <strong class="text-indigo-700">${referenceFiles.correction.name}</strong></span>`);
-        refStatus.innerHTML = parts.join(' <span class="text-slate-300">|</span> ') || '<span class="text-slate-400">Aucun fichier importé.</span>';
+    window.shareCurrentCopyToDrive = async () => {
+      if (!students.length) return showToast('Aucun étudiant sélectionné.', 'warning');
+      const st = students[currentStudentIndex];
+      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} };
+      const pagesToSend = currentPages.length > 0 ? [...currentPages] : (existing.pages || []);
+      if (pagesToSend.length === 0) return showToast('Prenez ou importez au moins une photo.', 'warning');
+      cloudSaveRecord(st.apogee, { ...existing, pages: pagesToSend });
+
+      if (googleAccessToken) {
+        const ok = await pushSessionToDriveAPI();
+        if (ok) {
+          currentPages = [];
+          refreshAllUI();
+          showToast(`Copie de ${st.name} enregistrée dans Google Drive (${sessionId}) !`, 'success');
+          return;
+        }
       }
 
-      const list = document.getElementById('rubric-list');
-      if (!list) return;
-      list.innerHTML = rubric.map((q, idx) => `
+      const safeName = st.name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_-]/g, '');
+      const fileName = `${sessionId}_${st.apogee}_${safeName}.json`;
+      const payload = { folder: sessionId, sessionId, exportedAt: new Date().toISOString(), students: [st], rubric, records: { [st.apogee]: records[st.apogee] } };
+      const file = new File([JSON.stringify(payload, null, 2)], fileName, { type: 'application/json' });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ title: fileName, text: `Copie scannée — Dossier Drive : ${sessionId}`, files: [file] });
+          currentPages = [];
+          refreshAllUI();
+          return;
+        } catch (err) { if (err.name === 'AbortError') return; }
+      }
+
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = fileName;
+      a.click();
+      currentPages = [];
+      refreshAllUI();
+      showToast(`Fichier « ${fileName} » téléchargé.`, 'success');
+    };
+
+    window.shareSessionToDrive = async () => {
+      if (googleAccessToken) {
+        const ok = await pushSessionToDriveAPI();
+        if (ok) return showToast(`Session « ${sessionId} » sauvegardée dans Google Drive !`, 'success');
+      }
+      const fileName = `Session_${sessionId}.json`;
+      const payload = { folder: sessionId, sessionId, exportedAt: new Date().toISOString(), students, rubric, records };
+      const file = new File([JSON.stringify(payload, null, 2)], fileName, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ title: fileName, text: `Session complète — Dossier Drive : ${sessionId}`, files: [file] });
+          return;
+        } catch (err) { if (err.name === 'AbortError') return; }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = fileName;
+      a.click();
+      showToast(`« ${fileName} » téléchargé.`, 'success');
+    };
+
+    window.exportSessionJSON = () => {
+      const payload = { folder: sessionId, sessionId, exportedAt: new Date().toISOString(), students, rubric, records };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Session_${sessionId}.json`;
+      a.click();
+      showToast('Sauvegarde JSON téléchargée !', 'success');
+    };
+
+    window.importSessionJSON = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (Array.isArray(data.students)) {
+          data.students.forEach(st => { if (!students.some(s => String(s.apogee) === String(st.apogee))) students.push(st); });
+        }
+        if (Array.isArray(data.rubric) && data.rubric.length > 0) rubric = data.rubric;
+        if (data.records && typeof data.records === 'object') {
+          Object.entries(data.records).forEach(([apogee, rec]) => { records[apogee] = rec; });
+        }
+        persistLocalState();
+        refreshAllUI();
+        showToast('Session / copies importées avec succès !', 'success');
+      } catch (err) {
+        showToast('Fichier JSON invalide.', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    };
+
+    // ---------- Google Drive OAuth2 Direct ----------
+    window.saveGoogleClientId = () => {
+      const cid = (document.getElementById('google-client-id-input')?.value || '').trim();
+      localStorage.setItem('cmegc_google_client_id', cid);
+      showToast(cid ? 'Client ID Google enregistré !' : 'Client ID effacé.', 'success');
+    };
+
+    function updateDriveButtonUI(connected) {
+      const btn = document.getElementById('google-drive-btn');
+      const lbl = document.getElementById('google-drive-label');
+      if (!btn || !lbl) return;
+      if (connected) {
+        btn.className = 'px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-emerald-500/20 text-emerald-300 border-emerald-400/40';
+        lbl.textContent = `Drive : ${sessionId}`;
+      } else {
+        btn.className = 'px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-blue-600/20 text-blue-200 border-blue-400/40 hover:bg-blue-600/40';
+        lbl.textContent = 'Connecter Drive';
+      }
+    }
+
+    window.connectGoogleDrive = () => {
+      const clientId = (localStorage.getItem('cmegc_google_client_id') || '').trim();
+      if (!clientId) {
+        switchTab('rubric');
+        return showToast('Collez votre Client ID Google OAuth dans l\'onglet Barème.', 'warning');
+      }
+      if (!window.google?.accounts?.oauth2) return showToast('Service Google non chargé.', 'error');
+      driveTokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: async (resp) => {
+          if (resp.error) return showToast('Connexion Google Drive annulée.', 'warning');
+          googleAccessToken = resp.access_token;
+          updateDriveButtonUI(true);
+          showToast(`Connecté à Google Drive (${sessionId}) !`, 'success');
+          await syncSessionWithDrive(true);
+        }
+      });
+      driveTokenClient.requestAccessToken({ prompt: googleAccessToken ? '' : 'consent' });
+    };
+
+    async function ensureDriveSessionFolderAndFile() {
+      if (!googleAccessToken) return null;
+      const headers = { Authorization: `Bearer ${googleAccessToken}` };
+      const qFolder = encodeURIComponent(`name = '${sessionId}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+      const fData = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${qFolder}&fields=files(id,name)`, { headers })).json();
+      if (fData.files?.length > 0) {
+        driveFolderId = fData.files[0].id;
+      } else {
+        const created = await (await fetch('https://www.googleapis.com/drive/v3/files', {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: sessionId, mimeType: 'application/vnd.google-apps.folder' })
+        })).json();
+        driveFolderId = created.id;
+      }
+      const fileName = `Session_${sessionId}.json`;
+      const qFile = encodeURIComponent(`name = '${fileName}' and '${driveFolderId}' in parents and trashed = false`);
+      const rData = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${qFile}&fields=files(id,name)`, { headers })).json();
+      driveFileId = rData.files?.length > 0 ? rData.files[0].id : null;
+      return { driveFolderId, driveFileId, fileName };
+    }
+
+    async function pushSessionToDriveAPI() {
+      if (!googleAccessToken || driveSyncInProgress) return false;
+      driveSyncInProgress = true;
+      try {
+        const info = await ensureDriveSessionFolderAndFile();
+        if (!info) return false;
+        const payload = JSON.stringify({ folder: sessionId, sessionId, exportedAt: new Date().toISOString(), students, rubric, records });
+        const metadata = driveFileId ? { name: info.fileName } : { name: info.fileName, parents: [driveFolderId] };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', new Blob([payload], { type: 'application/json' }));
+        const url = driveFileId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=multipart`
+          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+        const res = await fetch(url, { method: driveFileId ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${googleAccessToken}` }, body: form });
+        if (!res.ok) throw new Error('Upload failed');
+        driveFileId = (await res.json()).id || driveFileId;
+        return true;
+      } catch (err) {
+        showToast('Échec de la sauvegarde sur Google Drive.', 'error');
+        return false;
+      } finally {
+        driveSyncInProgress = false;
+      }
+    }
+
+    window.syncSessionWithDrive = async (showNotice = false) => {
+      if (!googleAccessToken) return connectGoogleDrive();
+      try {
+        const info = await ensureDriveSessionFolderAndFile();
+        if (info?.driveFileId) {
+          const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${info.driveFileId}?alt=media`, { headers: { Authorization: `Bearer ${googleAccessToken}` } });
+          if (dlRes.ok) {
+            const remote = await dlRes.json();
+            if (Array.isArray(remote.students)) remote.students.forEach(st => { if (!students.some(s => String(s.apogee) === String(st.apogee))) students.push(st); });
+            if (Array.isArray(remote.rubric) && remote.rubric.some(q => q.expected?.trim())) rubric = remote.rubric;
+            if (remote.records && typeof remote.records === 'object') {
+              Object.entries(remote.records).forEach(([apogee, rec]) => {
+                const localRec = records[apogee];
+                if (!localRec || (rec.pages?.length || 0) > (localRec.pages?.length || 0) || (localRec.status !== 'graded' && rec.status === 'graded')) records[apogee] = rec;
+              });
+            }
+            persistLocalState();
+            refreshAllUI();
+          }
+        }
+        const ok = await pushSessionToDriveAPI();
+        if (ok && showNotice) showToast(`Session « ${sessionId} » synchronisée avec Google Drive !`, 'success');
+      } catch (err) {
+        if (showNotice) showToast('Erreur de synchronisation Drive.', 'error');
+      }
+    };
+
+    // ---------- Barème & Clé API ----------
+    function renderRubricTab() {
+      document.getElementById('rubric-students-count').textContent = students.length;
+      const totalPts = rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0);
+      document.getElementById('rubric-total-pts').textContent = Number(totalPts.toFixed(2));
+      const refStatus = document.getElementById('reference-files-status');
+      const parts = [];
+      if (referenceFiles.exam?.name) parts.push(`<span>Examen : <strong class="text-blue-700">${referenceFiles.exam.name}</strong></span>`);
+      if (referenceFiles.correction?.name) parts.push(`<span>Corrigé : <strong class="text-indigo-700">${referenceFiles.correction.name}</strong></span>`);
+      refStatus.innerHTML = parts.join(' <span class="text-slate-300">|</span> ') || '<span class="text-slate-400">Aucun fichier importé.</span>';
+
+      document.getElementById('rubric-list').innerHTML = rubric.map((q, idx) => `
         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row gap-2 items-start sm:items-center">
-          <input type="text" value="${(q.id || '').replace(/"/g, '&quot;')}" oninput="rubric[${idx}].id=this.value;persistLocalState();" class="w-full sm:w-20 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" placeholder="Q1" />
-          <input type="text" value="${(q.label || '').replace(/"/g, '&quot;')}" oninput="rubric[${idx}].label=this.value;persistLocalState();" class="w-full sm:w-44 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs" placeholder="Intitulé" />
-          <input type="number" step="0.25" value="${q.max}" oninput="rubric[${idx}].max=Number(this.value)||0;persistLocalState();const t=document.getElementById('rubric-total-pts');if(t)t.textContent=Number(rubric.reduce((a,r)=>a+(Number(r.max)||0),0).toFixed(2));" class="w-full sm:w-20 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" placeholder="Pts" />
+          <input type="text" value="${(q.id || '').replace(/"/g, '&quot;')}" oninput="rubric[${idx}].id=this.value;persistLocalState();" class="w-full sm:w-20 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
+          <input type="text" value="${(q.label || '').replace(/"/g, '&quot;')}" oninput="rubric[${idx}].label=this.value;persistLocalState();" class="w-full sm:w-44 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+          <input type="number" step="0.25" value="${q.max}" oninput="rubric[${idx}].max=Number(this.value)||0;persistLocalState();document.getElementById('rubric-total-pts').textContent=Number(rubric.reduce((a,r)=>a+(Number(r.max)||0),0).toFixed(2));" class="w-full sm:w-20 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
           <textarea rows="2" oninput="rubric[${idx}].expected=this.value;persistLocalState();" class="w-full flex-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs" placeholder="Corrigé attendu...">${q.expected || ''}</textarea>
-          <button onclick="removeRubricQuestion(${idx})" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold self-end sm:self-center">×</button>
+          <button onclick="removeRubricQuestion(${idx})" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">×</button>
         </div>
       `).join('');
     }
@@ -976,173 +1102,79 @@
       localStorage.setItem('slgc_gemini_key', key);
       showToast(key ? 'Clé API Gemini enregistrée !' : 'Clé API effacée.', 'success');
     };
+    window.saveRubricManually = () => { persistLocalState(); showToast('Réponses et barème enregistrés !', 'success'); };
+    window.addRubricQuestion = () => { rubric.push({ id: `Q${rubric.length + 1}`, label: `Question ${rubric.length + 1}`, max: 5, expected: '' }); persistLocalState(); renderRubricTab(); };
+    window.removeRubricQuestion = (idx) => { rubric.splice(idx, 1); persistLocalState(); renderRubricTab(); };
 
-    window.saveRubricManually = () => {
-      persistLocalState();
-      renderRubricTab();
-      showToast('Barème et réponses attendues enregistrés !', 'success');
-    };
-
-    window.updateRubricField = (idx, field, val) => {
-      if (!rubric[idx]) return;
-      rubric[idx][field] = val;
-      persistLocalState();
-      renderRubricTab();
-    };
-
-    window.addRubricQuestion = () => {
-      const nextNum = rubric.length + 1;
-      rubric.push({ id: `Q${nextNum}`, label: `Question ${nextNum}`, max: 5, expected: '' });
-      persistLocalState();
-      renderRubricTab();
-    };
-
-    window.removeRubricQuestion = (idx) => {
-      rubric.splice(idx, 1);
-      persistLocalState();
-      renderRubricTab();
-    };
-
-    // ---------- Import Liste des étudiants (Excel / CSV) ----------
     window.importStudentsFile = async (e) => {
       const file = e.target.files?.[0];
-      if (!file) return;
+      if (!file || !window.XLSX) return;
       try {
-        const buf = await file.arrayBuffer();
-        const wb = XLSX.read(buf, { type: 'array' });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-
+        const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
         const imported = [];
-        for (let i = 0; i < rows.length; i++) {
-          const row = rows[i].map(c => String(c || '').trim());
-          if (!row.length) continue;
-          // Cherche un code numérique (Apogée) et le nom
-          const apogeeIdx = row.findIndex(c => /^\d{4,}$/.test(c));
-          if (apogeeIdx !== -1) {
-            const apogee = row[apogeeIdx];
-            const nameParts = row.filter((c, idx) => idx !== apogeeIdx && c.length > 1 && !/^(n°|code|apogée|nom|prénom)/i.test(c));
-            const name = nameParts.join(' ').trim() || `Étudiant ${apogee}`;
-            imported.push({ apogee, name });
-          }
+        rows.forEach((r, i) => {
+          if (i === 0 && isNaN(Number(String(r[0] || '').trim()))) return;
+          if (r[0] && r[1]) imported.push({ apogee: String(r[0]).trim(), name: String(r[1]).trim() });
+        });
+        if (imported.length > 0) {
+          students = imported;
+          persistLocalState();
+          refreshAllUI();
+          showToast(`${imported.length} étudiants importés !`, 'success');
         }
-        if (imported.length === 0) {
-          showToast('Aucun étudiant détecté. Vérifiez que le fichier contient une colonne Apogée et Nom.', 'warning');
-          return;
-        }
-        students = imported;
-        currentStudentIndex = 0;
-        persistLocalState();
-        refreshAllUI();
-        renderRubricTab();
-        showToast(`${students.length} étudiant(s) importé(s) avec succès !`, 'success');
-      } catch (err) {
-        console.error(err);
-        showToast('Erreur lors de la lecture du fichier Excel/CSV.', 'error');
-      } finally {
-        e.target.value = '';
-      }
+      } catch (err) { showToast('Erreur lors de la lecture du fichier Excel/CSV.', 'error'); }
+      finally { e.target.value = ''; }
     };
 
-    // ---------- Import Examen & Corrigé (PDF / Image / Word .docx) ----------
     window.handleExamFileImport = async (e, kind) => {
       const file = e.target.files?.[0];
       if (!file) return;
       try {
         const ext = file.name.split('.').pop().toLowerCase();
         if (ext === 'docx' && window.mammoth) {
-          const buf = await file.arrayBuffer();
-          const res = await mammoth.extractRawText({ arrayBuffer: buf });
+          const res = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
           referenceFiles[kind] = { name: file.name, type: 'text/plain', text: res.value || '' };
         } else if (ext === 'txt') {
-          const text = await file.text();
-          referenceFiles[kind] = { name: file.name, type: 'text/plain', text };
+          referenceFiles[kind] = { name: file.name, type: 'text/plain', text: await file.text() };
         } else {
-          const dataUrl = await fileToDataUrl(file);
-          referenceFiles[kind] = { name: file.name, type: file.type || 'application/pdf', dataUrl };
+          referenceFiles[kind] = { name: file.name, type: file.type || 'application/pdf', dataUrl: await fileToDataUrl(file) };
         }
-        persistLocalState();
         renderRubricTab();
-        showToast(`${kind === 'exam' ? 'Sujet' : 'Corrigé'} « ${file.name} » importé !`, 'success');
-        if (kind === 'correction') {
-          extractRubricFromCorrection();
-        }
-      } catch (err) {
-        console.error(err);
-        showToast('Erreur lors de l\'import du fichier.', 'error');
-      } finally {
-        e.target.value = '';
-      }
+        showToast(`${kind === 'exam' ? 'Sujet' : 'Corrigé'} importé !`, 'success');
+        if (kind === 'correction') extractRubricFromCorrection();
+      } catch (err) { showToast('Erreur d\'import.', 'error'); }
+      finally { e.target.value = ''; }
     };
 
-    // ---------- Extraction automatique des réponses (IA Gemini) ----------
     window.extractRubricFromCorrection = async () => {
       const corr = referenceFiles.correction;
-      if (!corr) {
-        showToast('Importez d\'abord votre fichier de corrigé.', 'warning');
-        return;
-      }
       const apiKey = localStorage.getItem('slgc_gemini_key') || '';
-      if (!apiKey) {
-        showToast('Enregistrez d\'abord votre clé API Gemini.', 'warning');
-        return;
-      }
-
-      showToast('Extraction des réponses attendues en cours...', 'info');
-      const parts = [
-        {
-          text: `Extrais toutes les questions du corrigé ci-dessous et renvoie STRICTEMENT un tableau JSON valide (sans texte avant ni après, sans balises markdown) avec ce format exact :
-[{"id":"Q1","label":"Titre court de la question","max":5,"expected":"Réponse attendue complète et détaillée"}]`
-        }
-      ];
-
-      if (corr.text) {
-        parts.push({ text: `CONTENU DU CORRIGÉ :\n${corr.text}` });
-      } else if (corr.dataUrl) {
-        const base64 = corr.dataUrl.split(',')[1];
-        parts.push({ inline_data: { mime_type: corr.type || 'application/pdf', data: base64 } });
-      }
-
+      if (!corr) return showToast('Importez d\'abord votre corrigé.', 'warning');
+      if (!apiKey) return showToast('Enregistrez d\'abord votre clé API Gemini.', 'warning');
+      showToast('Extraction en cours...', 'info');
+      const parts = [{ text: 'Extrais les questions du corrigé en JSON strict: [{"id":"Q1","label":"Titre","max":5,"expected":"Réponse"}]' }];
+      if (corr.text) parts.push({ text: corr.text });
+      else if (corr.dataUrl) parts.push({ inline_data: { mime_type: corr.type || 'application/pdf', data: corr.dataUrl.split(',')[1] } });
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts }] })
-        });
-        const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleaned = rawText.replace(/```json|```/g, '').trim();
-        const extracted = JSON.parse(cleaned);
-        if (Array.isArray(extracted) && extracted.length > 0) {
-          rubric = extracted.map((q, i) => ({
-            id: q.id || `Q${i + 1}`,
-            label: q.label || `Question ${i + 1}`,
-            max: Number(q.max) || 5,
-            expected: q.expected || ''
-          }));
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }] }) });
+        const raw = (await res.json())?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const extracted = JSON.parse(raw.replace(/```json|```/g, '').trim());
+        if (Array.isArray(extracted) && extracted.length) {
+          rubric = extracted;
           persistLocalState();
           renderRubricTab();
-          showToast(`${rubric.length} question(s) et réponses attendues extraites !`, 'success');
-        } else {
-          showToast('Impossible de détecter des questions dans ce corrigé.', 'warning');
+          showToast(`${rubric.length} questions extraites !`, 'success');
         }
-      } catch (err) {
-        console.error(err);
-        showToast('Erreur lors de l\'extraction IA. Vérifiez votre clé API ou le format du fichier.', 'error');
-      }
+      } catch (err) { showToast('Erreur d\'extraction IA.', 'error'); }
     };
 
-    // ---------- Modale Liste des étudiants (Modifier Apogée) ----------
+    // ---------- Étudiants & Modales ----------
     window.openStudentsModal = () => {
-      const list = document.getElementById('students-modal-list');
-      if (!list) return;
-      list.innerHTML = students.map((s, i) => `
-        <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
-          <div>
-            <p class="font-bold text-slate-900">${s.name}</p>
-            <p class="text-slate-500">Apogée : <span class="font-mono font-bold">${s.apogee}</span></p>
-          </div>
-          <button onclick="editStudentApogee(${i})" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">✎ Modifier</button>
+      document.getElementById('students-modal-list').innerHTML = students.map((s, i) => `
+        <div class="py-2.5 flex items-center justify-between text-xs">
+          <div><p class="font-bold text-slate-900">${s.name}</p><p class="text-slate-500">Apogée : <span class="font-mono font-bold">${s.apogee}</span></p></div>
+          <button onclick="editStudentApogee(${i})" class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 font-bold">✎ Modifier</button>
         </div>
       `).join('') || '<p class="text-xs text-slate-500 py-4 text-center">Aucun étudiant.</p>';
       document.getElementById('students-modal').classList.remove('hidden');
@@ -1150,29 +1182,21 @@
 
     window.editStudentApogee = (idx) => {
       const st = students[idx];
-      if (!st) return;
-      const newApogee = prompt(`Nouveau code Apogée pour ${st.name} :`, st.apogee);
-      if (!newApogee || !newApogee.trim() || newApogee.trim() === st.apogee) return;
-      const oldApogee = st.apogee;
-      st.apogee = newApogee.trim();
-      if (records[oldApogee] && !records[st.apogee]) {
-        records[st.apogee] = records[oldApogee];
-      }
+      const next = prompt(`Nouveau code Apogée pour ${st.name} :`, st.apogee);
+      if (!next || !next.trim() || next.trim() === st.apogee) return;
+      const old = st.apogee;
+      st.apogee = next.trim();
+      if (records[old] && !records[st.apogee]) records[st.apogee] = records[old];
       persistLocalState();
       openStudentsModal();
       refreshAllUI();
-      showToast(`Code Apogée mis à jour : ${st.apogee}`, 'success');
     };
 
     window.openAddStudentModal = () => {
       const name = prompt('Nom & Prénom de l\'étudiant :');
-      if (!name || !name.trim()) return;
-      const apogee = prompt('Code Apogée de l\'étudiant :');
-      if (!apogee || !apogee.trim()) return;
-      if (students.some(s => String(s.apogee) === String(apogee.trim()))) {
-        showToast('Un étudiant avec ce code Apogée existe déjà.', 'warning');
-        return;
-      }
+      if (!name?.trim()) return;
+      const apogee = prompt('Code Apogée :');
+      if (!apogee?.trim()) return;
       students.push({ apogee: apogee.trim(), name: name.trim() });
       persistLocalState();
       refreshAllUI();
@@ -1181,453 +1205,265 @@
 
     // ---------- Onglet Notes ----------
     function renderNotesTab() {
-      const gradedList = Object.values(records).filter(r => r.status === 'graded');
-      const avgEl = document.getElementById('kpi-avg');
-      const minmaxEl = document.getElementById('kpi-minmax');
-      const passEl = document.getElementById('kpi-pass');
-      const countEl = document.getElementById('kpi-count');
-      if (countEl) countEl.textContent = gradedList.length;
-
-      if (gradedList.length > 0) {
-        const scores = gradedList.map(r => Number(r.totalScore) || 0);
-        const avg = (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2);
-        const min = Math.min(...scores).toFixed(2);
-        const max = Math.max(...scores).toFixed(2);
-        const passPct = Math.round((scores.filter(s => s >= 10).length / scores.length) * 100);
-        if (avgEl) avgEl.textContent = `${avg} / 22`;
-        if (minmaxEl) minmaxEl.textContent = `${min} / ${max}`;
-        if (passEl) passEl.textContent = `${passPct}%`;
+      const graded = Object.values(records).filter(r => r.status === 'graded');
+      document.getElementById('kpi-count').textContent = graded.length;
+      document.getElementById('hist-total').textContent = `${graded.length} copie(s)`;
+      const buckets = [0, 0, 0, 0, 0];
+      if (graded.length > 0) {
+        const scores = graded.map(r => Number(r.totalScore) || 0);
+        scores.forEach(s => {
+          if (s < 5) buckets[0]++;
+          else if (s < 10) buckets[1]++;
+          else if (s < 12) buckets[2]++;
+          else if (s < 15) buckets[3]++;
+          else buckets[4]++;
+        });
+        document.getElementById('kpi-avg').textContent = `${(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2)}`;
+        document.getElementById('kpi-minmax').textContent = `${Math.min(...scores).toFixed(2)} / ${Math.max(...scores).toFixed(2)}`;
+        document.getElementById('kpi-pass').textContent = `${Math.round((scores.filter(s => s >= 10).length / scores.length) * 100)}%`;
       } else {
-        if (avgEl) avgEl.textContent = '—';
-        if (minmaxEl) minmaxEl.textContent = '—';
-        if (passEl) passEl.textContent = '—';
+        document.getElementById('kpi-avg').textContent = '—';
+        document.getElementById('kpi-minmax').textContent = '—';
+        document.getElementById('kpi-pass').textContent = '—';
       }
+      buckets.forEach((v, i) => { const el = document.getElementById(`h-b${i + 1}`); if (el) el.textContent = v; });
       renderNotesTable();
     }
 
     window.renderNotesTable = () => {
       const tbody = document.getElementById('notes-table-body');
-      if (!tbody) return;
       const q = (document.getElementById('notes-search')?.value || '').toLowerCase();
       const filter = document.getElementById('notes-filter')?.value || 'ALL';
-
       const rows = students.filter(s => {
         const rec = records[s.apogee] || { status: 'pending' };
-        const matchText = s.name.toLowerCase().includes(q) || String(s.apogee).includes(q);
-        const matchFilter = filter === 'ALL' || rec.status === filter;
-        return matchText && matchFilter;
+        return (s.name.toLowerCase().includes(q) || String(s.apogee).includes(q)) && (filter === 'ALL' || rec.status === filter);
       });
-
       tbody.innerHTML = rows.map(s => {
         const rec = records[s.apogee] || { status: 'pending' };
-        const statusBadge = rec.status === 'graded'
+        const badge = rec.status === 'graded'
           ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Corrigé</span>'
           : rec.status === 'absent'
             ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">Absent</span>'
             : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold">En attente</span>';
-        const score = rec.status === 'graded' ? Number(rec.totalScore).toFixed(2) : '—';
+        const pc = Array.isArray(rec.pages) ? rec.pages.length : 0;
         return `
           <tr class="hover:bg-slate-50">
             <td class="px-3 py-2.5 font-mono text-slate-500">${s.apogee}</td>
             <td class="px-3 py-2.5 font-bold text-slate-900">${s.name}</td>
-            <td class="px-3 py-2.5">${statusBadge}</td>
-            <td class="px-3 py-2.5 font-extrabold">${score}</td>
-            <td class="px-3 py-2.5 text-slate-500">—</td>
-            <td class="px-3 py-2.5 text-right space-x-1">
-              <button onclick="openDetailModal('${s.apogee}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold">Voir</button>
-            </td>
+            <td class="px-3 py-2.5">${badge}</td>
+            <td class="px-3 py-2.5 font-extrabold">${rec.status === 'graded' ? Number(rec.totalScore).toFixed(2) : '—'}</td>
+            <td class="px-3 py-2.5">${pc > 0 ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold text-[10px]">${pc} p.</span>` : '—'}</td>
+            <td class="px-3 py-2.5 text-right"><button onclick="openDetailModal('${s.apogee}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold">Voir</button></td>
           </tr>
         `;
       }).join('');
     };
 
+    window.scrollToDetailPages = () => document.getElementById('detail-pages')?.scrollIntoView({ behavior: 'smooth' });
+
     window.openDetailModal = (apogee) => {
       detailApogee = apogee;
       const st = students.find(s => String(s.apogee) === String(apogee));
       const rec = records[apogee] || {};
+      const pages = Array.isArray(rec.pages) ? rec.pages : [];
       document.getElementById('detail-title').textContent = st ? `${st.name} (${st.apogee})` : `Apogée : ${apogee}`;
       document.getElementById('detail-subtitle').textContent = rec.status === 'graded' ? `Note : ${rec.totalScore} / ${rec.maxScore || 22}` : 'En attente de correction';
+      document.getElementById('detail-pages-count').textContent = pages.length;
       document.getElementById('detail-questions').innerHTML = (rec.questions || []).map(q => `
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
           <div class="font-bold text-slate-900">${q.id} — ${q.score} / ${q.max}</div>
           <div class="text-slate-600 mt-1">${q.comment || ''}</div>
         </div>
       `).join('');
-      document.getElementById('detail-pages').innerHTML = (rec.pages || []).map(src => `<img src="${src}" class="w-full rounded-xl border border-slate-200" />`).join('');
+      document.getElementById('detail-pages').innerHTML = pages.length > 0
+        ? pages.map((src, i) => `<div class="space-y-1"><p class="text-[11px] font-bold text-slate-500">Page ${i + 1}</p><img src="${src}" onclick="window.open(this.src,'_blank')" class="w-full rounded-xl border border-slate-200 cursor-zoom-in" /></div>`).join('')
+        : '<div class="col-span-full text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">Aucune page scannée attachée. Cliquez sur <strong>+ Ajouter des pages</strong> ou synchronisez avec Drive.</div>';
       document.getElementById('detail-modal').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
     };
 
-    window.closeDetailModal = () => {
-      document.getElementById('detail-modal').classList.add('hidden');
-    };
+    window.closeDetailModal = () => document.getElementById('detail-modal').classList.add('hidden');
 
-    // ---------- Restauration des 2 copies PDF & récupération localStorage ----------
-    window.restoreScannedCopiesFromPDFs = () => {
-      // S'assurer que les 2 étudiants existent dans la liste
-      if (!students.some(s => String(s.apogee) === '2614408')) {
-        students.push({ apogee: '2614408', name: 'AIT AMMAR MOUAD' });
-      }
-      if (!students.some(s => String(s.apogee) === '2419163')) {
-        students.push({ apogee: '2419163', name: 'ABO AHMED Alfred' });
-      }
-
-      // Réinjecter les notes et commentaires extraits des 2 PDF fournis
-      records['2614408'] = {
-        status: 'graded',
-        totalScore: 9.5,
-        maxScore: 20,
-        questions: [
-          { id: 'Q1', score: 1, max: 5, comment: 'Réponses très sommaires et incomplètes. Pour le milieu désertique, les rides et structures sont insuffisamment détaillées.' },
-          { id: 'Q2', score: 3, max: 5, comment: 'Les pourcentages normalisés sont très bien calculés et le report sur le diagramme est cohérent.' },
-          { id: 'Q3', score: 3, max: 5, comment: 'Bonne compréhension globale de l\'hydrodynamique fluviale : érosion identifiée, ralentissement bien expliqué.' },
-          { id: 'Q4', score: 2.5, max: 5, comment: 'La première partie sur la dérive littorale et l\'orientation de la côte est bien traitée, suite incomplète.' }
-        ],
-        pages: records['2614408']?.pages || [],
-        stamps: records['2614408']?.stamps || {}
-      };
-
-      records['2419163'] = {
-        status: 'graded',
-        totalScore: 5.75,
-        maxScore: 20,
-        questions: [
-          { id: 'Q1', score: 0.5, max: 5, comment: 'Figures sédimentaires fausses. Port très incomplet (pas d\'explication sur la dérive littorale).' },
-          { id: 'Q2', score: 0.25, max: 5, comment: 'Méthode de normalisation erronée (somme des colonnes au lieu de Q+F+L par échantillon).' },
-          { id: 'Q3', score: 5, max: 5, comment: '1) Bon inventaire des grains transportés (+0,5). 2) Érosion bien identifiée (+0,5). Très bonne réponse.' },
-          { id: 'Q4', score: 0, max: 5, comment: 'Aucune trace de l\'exercice IV sur la copie.' }
-        ],
-        pages: records['2419163']?.pages || [],
-        stamps: records['2419163']?.stamps || {}
-      };
-
-      persistLocalState();
-      refreshAllUI();
-      showToast('2 copies restaurées : AIT AMMAR MOUAD (9.50/20) et ABO AHMED Alfred (5.75/20) !', 'success');
-    };
-
-    window.recoverOldLocalData = () => {
-      let foundCopies = 0;
-      let foundStudents = 0;
-      let foundRubric = 0;
-      try {
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          if (!key) continue;
-          const raw = localStorage.getItem(key);
-          if (!raw) continue;
-
-          // Récupérer d'anciennes réponses attendues (barème)
-          if (key.includes('rubric')) {
-            try {
-              const oldRubric = JSON.parse(raw);
-              if (Array.isArray(oldRubric) && oldRubric.some(q => q && q.expected && q.expected.trim().length > 0)) {
-                rubric = oldRubric;
-                foundRubric = oldRubric.length;
-              }
-            } catch {}
-          }
-
-          // Récupérer d'anciennes copies (clés se terminant par records)
-          if (key.endsWith('records') && key !== STORAGE_PREFIX() + 'records') {
-            try {
-              const oldRecs = JSON.parse(raw);
-              if (oldRecs && typeof oldRecs === 'object') {
-                Object.entries(oldRecs).forEach(([apogee, rec]) => {
-                  if (!records[apogee] || (records[apogee].status !== 'graded' && rec?.status === 'graded')) {
-                    records[apogee] = rec;
-                    foundCopies++;
-                  }
-                });
-              }
-            } catch {}
-          }
-
-          // Récupérer d'anciennes listes d'étudiants
-          if (key.endsWith('students') && key !== STORAGE_PREFIX() + 'students' && students.length === 0) {
-            try {
-              const oldSt = JSON.parse(raw);
-              if (Array.isArray(oldSt) && oldSt.length > 0) {
-                students = oldSt;
-                foundStudents = oldSt.length;
-              }
-            } catch {}
-          }
-        }
-        persistLocalState();
-        refreshAllUI();
-        if (foundCopies > 0 || foundStudents > 0 || foundRubric > 0) {
-          showToast(`Récupéré : ${foundCopies} copie(s), ${foundStudents} étudiant(s), ${foundRubric} question(s) de barème !`, 'success');
-        } else {
-          showToast('Aucune autre sauvegarde trouvée dans ce navigateur.', 'info');
-        }
-      } catch (err) {
-        console.error(err);
-        showToast('Erreur lors de la récupération des anciennes données.', 'error');
-      }
-    };
-
-    // ---------- Actions de la fenêtre Détail de la copie ----------
     window.addMorePagesToStudent = () => {
       if (!detailApogee) return;
       const idx = students.findIndex(s => String(s.apogee) === String(detailApogee));
-      if (idx === -1) {
-        showToast('Étudiant introuvable dans la liste.', 'warning');
-        return;
-      }
+      if (idx === -1) return;
       currentStudentIndex = idx;
-      const existing = records[detailApogee] || {};
-      currentPages = Array.isArray(existing.pages) ? [...existing.pages] : [];
+      currentPages = Array.isArray(records[detailApogee]?.pages) ? [...records[detailApogee].pages] : [];
       closeDetailModal();
       switchTab('scan');
       refreshAllUI();
-      showToast(`Ajoutez les pages manquantes pour ${students[idx].name} puis enregistrez.`, 'info');
     };
 
     window.openTransferCopyModal = () => {
       if (!detailApogee) return;
-      const srcStudent = students.find(s => String(s.apogee) === String(detailApogee));
-      const srcNameEl = document.getElementById('transfer-source-name');
-      if (srcNameEl) srcNameEl.textContent = srcStudent ? `${srcStudent.name} (${srcStudent.apogee})` : detailApogee;
-      const select = document.getElementById('transfer-target-select');
-      if (select) {
-        select.innerHTML = students
-          .filter(s => String(s.apogee) !== String(detailApogee))
-          .map(s => `<option value="${s.apogee}">${s.name} (${s.apogee})</option>`)
-          .join('');
-      }
-      document.getElementById('transfer-copy-modal')?.classList.remove('hidden');
-      if (window.lucide) lucide.createIcons();
+      const src = students.find(s => String(s.apogee) === String(detailApogee));
+      document.getElementById('transfer-source-name').textContent = src ? `${src.name} (${src.apogee})` : detailApogee;
+      document.getElementById('transfer-target-select').innerHTML = students.filter(s => String(s.apogee) !== String(detailApogee)).map(s => `<option value="${s.apogee}">${s.name} (${s.apogee})</option>`).join('');
+      document.getElementById('transfer-copy-modal').classList.remove('hidden');
     };
 
     window.confirmTransferCopy = () => {
-      const targetApogee = document.getElementById('transfer-target-select')?.value;
-      if (!detailApogee || !targetApogee || String(targetApogee) === String(detailApogee)) return;
-      const srcRec = records[detailApogee];
-      if (!srcRec) {
-        showToast('Aucune copie à transférer pour cet étudiant.', 'warning');
-        return;
-      }
-      const clonedRec = JSON.parse(JSON.stringify(srcRec));
-      cloudSaveRecord(targetApogee, clonedRec);
-      cloudSaveRecord(detailApogee, {
-        status: 'pending',
-        totalScore: 0,
-        maxScore: Number(rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0).toFixed(2)),
-        questions: [],
-        pages: [],
-        stamps: {}
-      });
-      document.getElementById('transfer-copy-modal')?.classList.add('hidden');
+      const target = document.getElementById('transfer-target-select').value;
+      if (!detailApogee || !target || !records[detailApogee]) return;
+      cloudSaveRecord(target, JSON.parse(JSON.stringify(records[detailApogee])));
+      cloudSaveRecord(detailApogee, { status: 'pending', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} });
+      document.getElementById('transfer-copy-modal').classList.add('hidden');
       closeDetailModal();
       refreshAllUI();
-      showToast(`Copie transférée vers ${targetApogee} avec succès !`, 'success');
+      showToast(`Copie transférée vers ${target} !`, 'success');
     };
 
     window.regradeCurrentStudent = async () => {
-      if (!detailApogee) return;
       const rec = records[detailApogee];
-      if (!rec || !rec.pages || rec.pages.length === 0) {
-        showToast('Aucune page scannée pour cet étudiant. Cliquez sur "+ Ajouter des pages".', 'warning');
-        return;
-      }
-      const idx = students.findIndex(s => String(s.apogee) === String(detailApogee));
-      if (idx === -1) return;
-      currentStudentIndex = idx;
+      if (!rec?.pages?.length) return showToast('Aucune page scannée. Cliquez sur "+ Ajouter des pages".', 'warning');
+      currentStudentIndex = students.findIndex(s => String(s.apogee) === String(detailApogee));
       currentPages = [...rec.pages];
       closeDetailModal();
       switchTab('scan');
       await finishAndAnalyze();
     };
 
+    // ---------- Restauration & Récupération ----------
+    window.restoreScannedCopiesFromPDFs = () => {
+      if (!students.some(s => String(s.apogee) === '2614408')) students.push({ apogee: '2614408', name: 'AIT AMMAR MOUAD' });
+      if (!students.some(s => String(s.apogee) === '2419163')) students.push({ apogee: '2419163', name: 'ABO AHMED Alfred' });
+      records['2614408'] = {
+        status: 'graded', totalScore: 9.5, maxScore: 20, pages: records['2614408']?.pages || [],
+        questions: [
+          { id: 'Q1', score: 1, max: 5, comment: 'Réponses très sommaires et incomplètes.' },
+          { id: 'Q2', score: 3, max: 5, comment: 'Pourcentages normalisés bien calculés.' },
+          { id: 'Q3', score: 3, max: 5, comment: 'Bonne compréhension globale.' },
+          { id: 'Q4', score: 2.5, max: 5, comment: 'Dérive littorale bien traitée, suite incomplète.' }
+        ]
+      };
+      records['2419163'] = {
+        status: 'graded', totalScore: 5.75, maxScore: 20, pages: records['2419163']?.pages || [],
+        questions: [
+          { id: 'Q1', score: 0.5, max: 5, comment: 'Figures sédimentaires fausses.' },
+          { id: 'Q2', score: 0.25, max: 5, comment: 'Méthode de normalisation erronée.' },
+          { id: 'Q3', score: 5, max: 5, comment: 'Très bonne réponse.' },
+          { id: 'Q4', score: 0, max: 5, comment: 'Aucune trace de l\'exercice IV.' }
+        ]
+      };
+      persistLocalState();
+      refreshAllUI();
+      showToast('2 copies PDF restaurées !', 'success');
+    };
+
+    window.recoverOldLocalData = () => {
+      let c = 0, s = 0, r = 0;
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        if (key.includes('rubric')) {
+          try { const old = JSON.parse(raw); if (Array.isArray(old) && old.some(q => q?.expected?.trim())) { rubric = old; r = old.length; } } catch (err) {}
+        }
+        if (key.endsWith('records') && key !== STORAGE_PREFIX() + 'records') {
+          try { Object.entries(JSON.parse(raw)).forEach(([k, v]) => { if (!records[k]) { records[k] = v; c++; } }); } catch (err) {}
+        }
+        if (key.endsWith('students') && key !== STORAGE_PREFIX() + 'students' && !students.length) {
+          try { const old = JSON.parse(raw); if (Array.isArray(old) && old.length) { students = old; s = old.length; } } catch (err) {}
+        }
+      }
+      persistLocalState();
+      refreshAllUI();
+      showToast(`Récupéré : ${c} copie(s), ${s} étudiant(s), ${r} question(s).`, 'success');
+    };
+
+    // ---------- Correction IA & Exports ----------
     window.finishAndAnalyze = async () => {
-      if (!students.length) {
-        showToast('Aucun étudiant sélectionné.', 'warning');
-        return;
-      }
+      if (!students.length) return showToast('Aucun étudiant sélectionné.', 'warning');
       const st = students[currentStudentIndex];
-      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} };
+      const existing = records[st.apogee] || { status: 'pending', pages: [], stamps: {} };
       const pagesToGrade = currentPages.length > 0 ? [...currentPages] : (existing.pages || []);
-      if (pagesToGrade.length === 0) {
-        showToast('Aucune page scannée. Prenez une photo ou importez une image.', 'warning');
-        return;
-      }
+      if (!pagesToGrade.length) return showToast('Aucune page scannée.', 'warning');
       const apiKey = localStorage.getItem('slgc_gemini_key') || '';
       if (!apiKey) {
         cloudSaveRecord(st.apogee, { ...existing, pages: pagesToGrade });
-        showToast('Pages sauvegardées ! Ajoutez votre clé API Gemini dans Barème pour corriger.', 'warning');
         currentPages = [];
         refreshAllUI();
-        return;
+        return showToast('Pages sauvegardées ! Ajoutez votre clé API Gemini dans Barème.', 'warning');
       }
-
-      const progressEl = document.getElementById('grading-progress-text');
-      if (progressEl) {
-        progressEl.classList.remove('hidden');
-        progressEl.textContent = `Correction en cours pour ${st.name}...`;
-      }
-
+      const pEl = document.getElementById('grading-progress-text');
+      pEl.classList.remove('hidden');
       try {
         const questionsResults = [];
         for (let i = 0; i < rubric.length; i++) {
           const q = rubric[i];
-          if (progressEl) progressEl.textContent = `Correction ${q.id} (${i + 1}/${rubric.length}) pour ${st.name}...`;
-          const parts = [
-            {
-              text: `Tu es un professeur universitaire. Corrige UNIQUEMENT la question ${q.id} ("${q.label}", barème : ${q.max} points).
-Corrigé attendu : ${q.expected || 'Non fourni'}.
-Renvoie STRICTEMENT un objet JSON valide (sans markdown) :
-{"id":"${q.id}","score":0,"max":${q.max},"comment":"Justification précise en français"}`
-            }
-          ];
-          pagesToGrade.forEach(dataUrl => {
-            const base64 = dataUrl.split(',')[1];
-            const mime = (dataUrl.match(/^data:(.*?);base64/) || [])[1] || 'image/jpeg';
-            if (base64) parts.push({ inline_data: { mime_type: mime, data: base64 } });
-          });
-
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts }] })
-          });
-          const data = await res.json();
-          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          const cleaned = rawText.replace(/```json|```/g, '').trim();
-          let parsed = { id: q.id, score: 0, max: Number(q.max) || 0, comment: 'Réponse non analysée.' };
-          try { parsed = { ...parsed, ...JSON.parse(cleaned) }; } catch {}
-          questionsResults.push({
-            id: q.id,
-            score: Math.min(Number(q.max) || 0, Math.max(0, Number(parsed.score) || 0)),
-            max: Number(q.max) || 0,
-            comment: parsed.comment || ''
-          });
+          pEl.textContent = `Correction ${q.id} (${i + 1}/${rubric.length}) pour ${st.name}...`;
+          const parts = [{ text: `Corrige UNIQUEMENT ${q.id} ("${q.label}", ${q.max} pts). Corrigé : ${q.expected || 'N/A'}. Renvoie JSON strict : {"id":"${q.id}","score":0,"max":${q.max},"comment":"..."}` }];
+          pagesToGrade.forEach(d => { parts.push({ inline_data: { mime_type: (d.match(/^data:(.*?);base64/) || [])[1] || 'image/jpeg', data: d.split(',')[1] } }); });
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }] }) });
+          const raw = (await res.json())?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          let parsed = { id: q.id, score: 0, max: Number(q.max) || 0, comment: 'Non analysé' };
+          try { parsed = { ...parsed, ...JSON.parse(raw.replace(/```json|```/g, '').trim()) }; } catch (err) {}
+          questionsResults.push({ id: q.id, score: Math.min(Number(q.max) || 0, Math.max(0, Number(parsed.score) || 0)), max: Number(q.max) || 0, comment: parsed.comment || '' });
         }
-
-        const totalScore = Number(questionsResults.reduce((acc, q) => acc + (Number(q.score) || 0), 0).toFixed(2));
-        const maxScore = Number(rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0).toFixed(2));
-        cloudSaveRecord(st.apogee, {
-          status: 'graded',
-          totalScore,
-          maxScore,
-          questions: questionsResults,
-          pages: pagesToGrade,
-          stamps: existing.stamps || {}
-        });
+        const totalScore = Number(questionsResults.reduce((a, b) => a + b.score, 0).toFixed(2));
+        const maxScore = Number(rubric.reduce((a, b) => a + (Number(b.max) || 0), 0).toFixed(2));
+        cloudSaveRecord(st.apogee, { status: 'graded', totalScore, maxScore, questions: questionsResults, pages: pagesToGrade, stamps: existing.stamps || {} });
         currentPages = [];
         refreshAllUI();
         showToast(`${st.name} corrigé : ${totalScore} / ${maxScore}`, 'success');
-      } catch (err) {
-        console.error(err);
-        showToast('Erreur lors de la correction IA. Vérifiez votre clé API ou la connexion.', 'error');
-      } finally {
-        if (progressEl) progressEl.classList.add('hidden');
-      }
+      } catch (err) { showToast('Erreur IA.', 'error'); }
+      finally { pEl.classList.add('hidden'); }
     };
 
     window.gradeAllPendingCopies = async () => {
-      const pendingEntries = Object.entries(records).filter(([_, r]) => r.pages && r.pages.length > 0 && r.status !== 'graded');
-      if (pendingEntries.length === 0) {
-        showToast('Aucune copie en attente à corriger.', 'info');
-        return;
-      }
-      for (const [apogee] of pendingEntries) {
+      for (const [apogee] of Object.entries(records).filter(([_, r]) => r.pages?.length && r.status !== 'graded')) {
         const idx = students.findIndex(s => String(s.apogee) === String(apogee));
-        if (idx !== -1) {
-          currentStudentIndex = idx;
-          currentPages = [...(records[apogee].pages || [])];
-          await finishAndAnalyze();
-        }
+        if (idx !== -1) { currentStudentIndex = idx; currentPages = [...records[apogee].pages]; await finishAndAnalyze(); }
       }
     };
 
-    window.exportStudentPDF = (apogee) => {
+    function buildStudentPDFDoc(apogee) {
       const st = students.find(s => String(s.apogee) === String(apogee));
       const rec = records[apogee];
-      if (!rec || !window.jspdf) {
-        showToast('Impossible de générer le PDF pour cet étudiant.', 'warning');
-        return;
-      }
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF();
-      const title = st ? `${st.name} (${st.apogee})` : `Apogée : ${apogee}`;
-      doc.setFontSize(16);
-      doc.text(`Copie corrigée — ${sessionId}`, 14, 18);
-      doc.setFontSize(12);
-      doc.text(`Étudiant : ${title}`, 14, 28);
-      doc.text(`Note finale : ${rec.status === 'graded' ? rec.totalScore + ' / ' + (rec.maxScore || 22) : 'En attente'}`, 14, 36);
-
-      let y = 48;
-      doc.setFontSize(10);
+      if (!rec || !window.jspdf) return null;
+      const doc = new window.jspdf.jsPDF();
+      doc.setFontSize(16); doc.text(`Copie corrigée — ${sessionId}`, 14, 18);
+      doc.setFontSize(12); doc.text(`Étudiant : ${st ? st.name + ' (' + st.apogee + ')' : apogee}`, 14, 28);
+      doc.text(`Note : ${rec.status === 'graded' ? rec.totalScore + ' / ' + (rec.maxScore || 22) : 'En attente'}`, 14, 36);
+      let y = 48; doc.setFontSize(10);
       (rec.questions || []).forEach(q => {
         if (y > 270) { doc.addPage(); y = 20; }
-        doc.setFont(undefined, 'bold');
-        doc.text(`${q.id} — ${q.score} / ${q.max}`, 14, y);
-        y += 6;
-        doc.setFont(undefined, 'normal');
-        const lines = doc.splitTextToSize(q.comment || '', 180);
-        doc.text(lines, 14, y);
-        y += lines.length * 5 + 6;
+        doc.setFont(undefined, 'bold'); doc.text(`${q.id} — ${q.score} / ${q.max}`, 14, y); y += 6;
+        doc.setFont(undefined, 'normal'); const lines = doc.splitTextToSize(q.comment || '', 180); doc.text(lines, 14, y); y += lines.length * 5 + 6;
       });
+      (rec.pages || []).forEach(img => { doc.addPage(); try { doc.addImage(img, 'JPEG', 10, 10, 190, 270, undefined, 'FAST'); } catch (err) {} });
+      return { doc, fileName: `${sessionId}_Copie_${st ? st.apogee : apogee}.pdf` };
+    }
 
-      (rec.pages || []).forEach((imgData) => {
-        doc.addPage();
-        try { doc.addImage(imgData, 'JPEG', 10, 10, 190, 270, undefined, 'FAST'); } catch {}
-      });
+    window.exportStudentPDF = (apogee) => {
+      const b = buildStudentPDFDoc(apogee);
+      if (b) { b.doc.save(b.fileName); showToast('PDF téléchargé !', 'success'); }
+    };
 
-      doc.save(`Copie_${st ? st.apogee : apogee}.pdf`);
-      showToast('PDF généré avec succès !', 'success');
+    window.shareStudentPDFToDrive = async (apogee) => {
+      const b = buildStudentPDFDoc(apogee);
+      if (!b) return;
+      const file = new File([b.doc.output('blob')], b.fileName, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ title: b.fileName, text: `PDF — Drive : ${sessionId}`, files: [file] }); return; } catch (err) {}
+      }
+      b.doc.save(b.fileName);
     };
 
     window.exportCSV = () => {
-      const headers = ['Apogee', 'Nom', 'Statut', 'Note'];
-      const rows = students.map(s => {
-        const rec = records[s.apogee] || { status: 'pending' };
-        return [s.apogee, `"${s.name}"`, rec.status, rec.status === 'graded' ? rec.totalScore : ''].join(';');
-      });
-      const csv = [headers.join(';'), ...rows].join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Notes_${sessionId}.csv`;
-      a.click();
-      showToast('Export CSV téléchargé !', 'success');
+      const csv = ['Apogee;Nom;Statut;Note', ...students.map(s => `${s.apogee};"${s.name}";${records[s.apogee]?.status || 'pending'};${records[s.apogee]?.status === 'graded' ? records[s.apogee].totalScore : ''}`)].join('\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = `Notes_${sessionId}.csv`; a.click();
     };
 
     window.exportAllPDFZip = async () => {
-      if (!window.JSZip || !window.jspdf) {
-        showToast('Librairies PDF/ZIP non chargées.', 'error');
-        return;
-      }
-      const zip = new JSZip();
       const graded = students.filter(s => records[s.apogee]?.status === 'graded');
-      if (graded.length === 0) {
-        showToast('Aucune copie corrigée à exporter.', 'warning');
-        return;
-      }
-      const { jsPDF } = window.jspdf;
-      graded.forEach(st => {
-        const rec = records[st.apogee];
-        const doc = new jsPDF();
-        doc.setFontSize(14);
-        doc.text(`${st.name} (${st.apogee}) — ${rec.totalScore}/${rec.maxScore || 22}`, 14, 20);
-        let y = 32;
-        doc.setFontSize(10);
-        (rec.questions || []).forEach(q => {
-          doc.text(`${q.id}: ${q.score}/${q.max} — ${q.comment || ''}`, 14, y, { maxWidth: 180 });
-          y += 14;
-        });
-        zip.file(`Copie_${st.apogee}.pdf`, doc.output('blob'));
-      });
-      const content = await zip.generateAsync({ type: 'blob' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(content);
-      a.download = `Copies_${sessionId}.zip`;
-      a.click();
-      showToast('Archive ZIP téléchargée !', 'success');
+      if (!graded.length) return showToast('Aucune copie corrigée.', 'warning');
+      const zip = new JSZip();
+      graded.forEach(s => { const b = buildStudentPDFDoc(s.apogee); if (b) zip.file(b.fileName, b.doc.output('blob')); });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await zip.generateAsync({ type: 'blob' })); a.download = `Copies_${sessionId}.zip`; a.click();
     };
 
-    // ---------- Démarrage ----------
     loadLocalState();
     refreshAllUI();
   </script>
