@@ -886,6 +886,336 @@
       }
     };
 
+    // ---------- Utilitaires fichiers ----------
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function compressImageFile(file, maxW = 1280, quality = 0.78) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const scale = Math.min(1, maxW / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ---------- Onglet Barème : Clé API ----------
+    window.saveGeminiKey = () => {
+      const key = document.getElementById('gemini-key-input').value.trim();
+      localStorage.setItem('slgc_gemini_key', key);
+      showToast('Clé API Gemini enregistrée !', 'success');
+    };
+
+    // ---------- Onglet Barème : Rendu ----------
+    function renderRubricTab() {
+      const countEl = document.getElementById('rubric-students-count');
+      if (countEl) countEl.textContent = students.length;
+
+      const totalPts = rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0);
+      const totalEl = document.getElementById('rubric-total-pts');
+      if (totalEl) totalEl.textContent = totalPts;
+
+      const statusEl = document.getElementById('reference-files-status');
+      if (statusEl) {
+        const parts = [];
+        if (referenceFiles.exam?.name) parts.push(`Examen : <strong class="text-blue-700">${referenceFiles.exam.name}</strong>`);
+        if (referenceFiles.correction?.name) parts.push(`Corrigé : <strong class="text-indigo-700">${referenceFiles.correction.name}</strong>`);
+        statusEl.innerHTML = parts.length ? parts.join(' &nbsp;|&nbsp; ') : 'Aucun fichier importé.';
+      }
+
+      const listEl = document.getElementById('rubric-list');
+      if (!listEl) return;
+      listEl.innerHTML = rubric.map((q, idx) => `
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-start bg-slate-50 p-3 rounded-2xl border border-slate-200">
+          <input type="text" value="${(q.id || '').replace(/"/g, '&quot;')}" onchange="updateRubricField(${idx}, 'id', this.value)" class="md:col-span-1 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-extrabold bg-white" placeholder="Q1" />
+          <input type="text" value="${(q.label || '').replace(/"/g, '&quot;')}" onchange="updateRubricField(${idx}, 'label', this.value)" class="md:col-span-3 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white" placeholder="Intitulé de la question" />
+          <input type="number" step="0.25" value="${q.max}" onchange="updateRubricField(${idx}, 'max', Number(this.value))" class="md:col-span-1 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white" placeholder="Pts" />
+          <textarea rows="2" onchange="updateRubricField(${idx}, 'expected', this.value)" class="md:col-span-6 px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Corrigé attendu...">${q.expected || ''}</textarea>
+          <button onclick="removeRubricQuestion(${idx})" class="md:col-span-1 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">×</button>
+        </div>
+      `).join('');
+    }
+
+    window.updateRubricField = (idx, field, val) => {
+      if (!rubric[idx]) return;
+      rubric[idx][field] = val;
+      persistLocalState();
+      renderRubricTab();
+    };
+
+    window.addRubricQuestion = () => {
+      const nextNum = rubric.length + 1;
+      rubric.push({ id: `Q${nextNum}`, label: `Question ${nextNum}`, max: 5, expected: '' });
+      persistLocalState();
+      renderRubricTab();
+    };
+
+    window.removeRubricQuestion = (idx) => {
+      rubric.splice(idx, 1);
+      persistLocalState();
+      renderRubricTab();
+    };
+
+    // ---------- Import Liste des étudiants (Excel / CSV) ----------
+    window.importStudentsFile = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+        const imported = [];
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i].map(c => String(c || '').trim());
+          if (!row.length) continue;
+          // Cherche un code numérique (Apogée) et le nom
+          const apogeeIdx = row.findIndex(c => /^\d{4,}$/.test(c));
+          if (apogeeIdx !== -1) {
+            const apogee = row[apogeeIdx];
+            const nameParts = row.filter((c, idx) => idx !== apogeeIdx && c.length > 1 && !/^(n°|code|apogée|nom|prénom)/i.test(c));
+            const name = nameParts.join(' ').trim() || `Étudiant ${apogee}`;
+            imported.push({ apogee, name });
+          }
+        }
+        if (imported.length === 0) {
+          showToast('Aucun étudiant détecté. Vérifiez que le fichier contient une colonne Apogée et Nom.', 'warning');
+          return;
+        }
+        students = imported;
+        currentStudentIndex = 0;
+        persistLocalState();
+        refreshAllUI();
+        renderRubricTab();
+        showToast(`${students.length} étudiant(s) importé(s) avec succès !`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur lors de la lecture du fichier Excel/CSV.', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    };
+
+    // ---------- Import Examen & Corrigé (PDF / Image / Word .docx) ----------
+    window.handleExamFileImport = async (e, kind) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (ext === 'docx' && window.mammoth) {
+          const buf = await file.arrayBuffer();
+          const res = await mammoth.extractRawText({ arrayBuffer: buf });
+          referenceFiles[kind] = { name: file.name, type: 'text/plain', text: res.value || '' };
+        } else if (ext === 'txt') {
+          const text = await file.text();
+          referenceFiles[kind] = { name: file.name, type: 'text/plain', text };
+        } else {
+          const dataUrl = await fileToDataUrl(file);
+          referenceFiles[kind] = { name: file.name, type: file.type || 'application/pdf', dataUrl };
+        }
+        persistLocalState();
+        renderRubricTab();
+        showToast(`${kind === 'exam' ? 'Sujet' : 'Corrigé'} « ${file.name} » importé !`, 'success');
+        if (kind === 'correction') {
+          extractRubricFromCorrection();
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur lors de l\'import du fichier.', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    };
+
+    // ---------- Extraction automatique des réponses (IA Gemini) ----------
+    window.extractRubricFromCorrection = async () => {
+      const corr = referenceFiles.correction;
+      if (!corr) {
+        showToast('Importez d\'abord votre fichier de corrigé.', 'warning');
+        return;
+      }
+      const apiKey = localStorage.getItem('slgc_gemini_key') || '';
+      if (!apiKey) {
+        showToast('Enregistrez d\'abord votre clé API Gemini.', 'warning');
+        return;
+      }
+
+      showToast('Extraction des réponses attendues en cours...', 'info');
+      const parts = [
+        {
+          text: `Extrais toutes les questions du corrigé ci-dessous et renvoie STRICTEMENT un tableau JSON valide (sans texte avant ni après, sans balises markdown) avec ce format exact :
+[{"id":"Q1","label":"Titre court de la question","max":5,"expected":"Réponse attendue complète et détaillée"}]`
+        }
+      ];
+
+      if (corr.text) {
+        parts.push({ text: `CONTENU DU CORRIGÉ :\n${corr.text}` });
+      } else if (corr.dataUrl) {
+        const base64 = corr.dataUrl.split(',')[1];
+        parts.push({ inline_data: { mime_type: corr.type || 'application/pdf', data: base64 } });
+      }
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts }] })
+        });
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const cleaned = rawText.replace(/```json|```/g, '').trim();
+        const extracted = JSON.parse(cleaned);
+        if (Array.isArray(extracted) && extracted.length > 0) {
+          rubric = extracted.map((q, i) => ({
+            id: q.id || `Q${i + 1}`,
+            label: q.label || `Question ${i + 1}`,
+            max: Number(q.max) || 5,
+            expected: q.expected || ''
+          }));
+          persistLocalState();
+          renderRubricTab();
+          showToast(`${rubric.length} question(s) et réponses attendues extraites !`, 'success');
+        } else {
+          showToast('Impossible de détecter des questions dans ce corrigé.', 'warning');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur lors de l\'extraction IA. Vérifiez votre clé API ou le format du fichier.', 'error');
+      }
+    };
+
+    // ---------- Modale Liste des étudiants (Modifier Apogée) ----------
+    window.openStudentsModal = () => {
+      const list = document.getElementById('students-modal-list');
+      if (!list) return;
+      list.innerHTML = students.map((s, i) => `
+        <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <p class="font-bold text-slate-900">${s.name}</p>
+            <p class="text-slate-500">Apogée : <span class="font-mono font-bold">${s.apogee}</span></p>
+          </div>
+          <button onclick="editStudentApogee(${i})" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">✎ Modifier</button>
+        </div>
+      `).join('') || '<p class="text-xs text-slate-500 py-4 text-center">Aucun étudiant.</p>';
+      document.getElementById('students-modal').classList.remove('hidden');
+    };
+
+    window.editStudentApogee = (idx) => {
+      const st = students[idx];
+      if (!st) return;
+      const newApogee = prompt(`Nouveau code Apogée pour ${st.name} :`, st.apogee);
+      if (!newApogee || !newApogee.trim() || newApogee.trim() === st.apogee) return;
+      const oldApogee = st.apogee;
+      st.apogee = newApogee.trim();
+      if (records[oldApogee] && !records[st.apogee]) {
+        records[st.apogee] = records[oldApogee];
+      }
+      persistLocalState();
+      openStudentsModal();
+      refreshAllUI();
+      showToast(`Code Apogée mis à jour : ${st.apogee}`, 'success');
+    };
+
+    // ---------- Onglet Notes ----------
+    function renderNotesTab() {
+      const gradedList = Object.values(records).filter(r => r.status === 'graded');
+      const avgEl = document.getElementById('kpi-avg');
+      const minmaxEl = document.getElementById('kpi-minmax');
+      const passEl = document.getElementById('kpi-pass');
+      const countEl = document.getElementById('kpi-count');
+      if (countEl) countEl.textContent = gradedList.length;
+
+      if (gradedList.length > 0) {
+        const scores = gradedList.map(r => Number(r.totalScore) || 0);
+        const avg = (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2);
+        const min = Math.min(...scores).toFixed(2);
+        const max = Math.max(...scores).toFixed(2);
+        const passPct = Math.round((scores.filter(s => s >= 10).length / scores.length) * 100);
+        if (avgEl) avgEl.textContent = `${avg} / 20`;
+        if (minmaxEl) minmaxEl.textContent = `${min} / ${max}`;
+        if (passEl) passEl.textContent = `${passPct}%`;
+      } else {
+        if (avgEl) avgEl.textContent = '—';
+        if (minmaxEl) minmaxEl.textContent = '—';
+        if (passEl) passEl.textContent = '—';
+      }
+      renderNotesTable();
+    }
+
+    window.renderNotesTable = () => {
+      const tbody = document.getElementById('notes-table-body');
+      if (!tbody) return;
+      const q = (document.getElementById('notes-search')?.value || '').toLowerCase();
+      const filter = document.getElementById('notes-filter')?.value || 'ALL';
+
+      const rows = students.filter(s => {
+        const rec = records[s.apogee] || { status: 'pending' };
+        const matchText = s.name.toLowerCase().includes(q) || String(s.apogee).includes(q);
+        const matchFilter = filter === 'ALL' || rec.status === filter;
+        return matchText && matchFilter;
+      });
+
+      tbody.innerHTML = rows.map(s => {
+        const rec = records[s.apogee] || { status: 'pending' };
+        const statusBadge = rec.status === 'graded'
+          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Corrigé</span>'
+          : rec.status === 'absent'
+            ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">Absent</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold">En attente</span>';
+        const score = rec.status === 'graded' ? Number(rec.totalScore).toFixed(2) : '—';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 font-mono text-slate-500">${s.apogee}</td>
+            <td class="px-3 py-2.5 font-bold text-slate-900">${s.name}</td>
+            <td class="px-3 py-2.5">${statusBadge}</td>
+            <td class="px-3 py-2.5 font-extrabold">${score}</td>
+            <td class="px-3 py-2.5 text-slate-500">—</td>
+            <td class="px-3 py-2.5 text-right space-x-1">
+              <button onclick="openDetailModal('${s.apogee}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold">Voir</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    window.openDetailModal = (apogee) => {
+      detailApogee = apogee;
+      const st = students.find(s => String(s.apogee) === String(apogee));
+      const rec = records[apogee] || {};
+      document.getElementById('detail-title').textContent = st ? `${st.name} (${st.apogee})` : `Apogée : ${apogee}`;
+      document.getElementById('detail-subtitle').textContent = rec.status === 'graded' ? `Note : ${rec.totalScore} / ${rec.maxScore || 20}` : 'En attente de correction';
+      document.getElementById('detail-questions').innerHTML = (rec.questions || []).map(q => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <div class="font-bold text-slate-900">${q.id} — ${q.score} / ${q.max}</div>
+          <div class="text-slate-600 mt-1">${q.comment || ''}</div>
+        </div>
+      `).join('');
+      document.getElementById('detail-pages').innerHTML = (rec.pages || []).map(src => `<img src="${src}" class="w-full rounded-xl border border-slate-200" />`).join('');
+      document.getElementById('detail-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.closeDetailModal = () => {
+      document.getElementById('detail-modal').classList.add('hidden');
+    };
+
     // ---------- Démarrage ----------
     loadLocalState();
     refreshAllUI();
