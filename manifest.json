@@ -1,0 +1,1 @@
+{ "name": "CMEGC — Correction IA", "short_name": "CMEGC", "description": "Plateforme d'appel, scan et correction d'examens manuscrits avec Google Drive et Gemini IA.", "start_url": "./index.html", "display": "standalone", "background_color": "#0f172a", "theme_color": "#0f172a", "icons": [] }
