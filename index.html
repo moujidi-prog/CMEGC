@@ -1,20 +1,408 @@
-<!-- ... existing code ... -->
-          <div class="flex flex-wrap items-center gap-2 mb-3">
-            <button onclick="addMorePagesToStudent()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
-              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-              + Ajouter des pages
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CMEGC — Plateforme d'Appel, Scan & Correction IA</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- jsPDF & JSZip pour l'export PDF / ZIP -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- SheetJS pour l'import Excel/CSV -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .stamp-v { background: rgba(16, 185, 129, 0.92); color: #fff; border: 2px solid #065f46; }
+    .stamp-o { background: rgba(239, 68, 68, 0.92); color: #fff; border: 2px solid #7f1d1d; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- En-tête principal -->
+  <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center font-extrabold text-emerald-300">
+          CM
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight">CMEGC — Correction IA</h1>
+          <p class="text-[11px] text-slate-300">Plateforme générale d'appel, scan et correction d'examens manuscrits</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Bouton économie batterie Téléphone <-> PC -->
+        <button id="pc-sync-btn" onclick="togglePcSync()" class="px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-emerald-500/20 text-emerald-300 border-emerald-400/40">
+          <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+          <span id="pc-sync-label">PC ON</span>
+        </button>
+
+        <!-- Badge de session -->
+        <button onclick="promptChangeSession()" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-2 transition">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="session-badge">SEDIMENTOLOGY</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Barre d'onglets -->
+    <nav class="max-w-7xl mx-auto px-4 pb-3">
+      <div class="grid grid-cols-3 gap-2 bg-slate-800/80 p-1 rounded-2xl">
+        <button data-tab="scan" onclick="switchTab('scan')" class="tab-btn py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition bg-white text-slate-900 shadow">
+          <i data-lucide="scan-line" class="w-4 h-4"></i>
+          <span>Appel & Scan</span>
+        </button>
+        <button data-tab="notes" onclick="switchTab('notes')" class="tab-btn py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-300 hover:text-white">
+          <i data-lucide="table-2" class="w-4 h-4"></i>
+          <span id="notes-tab-label">Notes (0)</span>
+        </button>
+        <button data-tab="rubric" onclick="switchTab('rubric')" class="tab-btn py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-300 hover:text-white">
+          <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+          <span>Barème</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Contenu principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+
+    <!-- ================= ONGLET 1 : APPEL & SCAN ================= -->
+    <section id="tab-scan" class="space-y-4">
+
+      <!-- Bandeau copies en attente -->
+      <div id="pending-batch-banner" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-indigo-800 text-xs font-bold">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          <span id="pending-batch-text">0 copie(s) photographiée(s) en attente de correction IA</span>
+        </div>
+        <button onclick="gradeAllPendingCopies()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          Corriger tout maintenant
+        </button>
+      </div>
+
+      <!-- Statistiques rapides -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl p-3 shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+          <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700">Total : <span id="stat-total">0</span></span>
+          <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700">Corrigés : <span id="stat-graded">0</span></span>
+          <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-700">Absents : <span id="stat-absent">0</span></span>
+          <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-700">Restants : <span id="stat-pending">0</span></span>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <select id="grading-mode-select" onchange="onGradingModeChange()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="ALL">Mode : Toutes les questions (Q1→Qn)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Zone Few-Shot (exemple corrigé par le professeur) -->
+      <div id="fewshot-panel" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-extrabold text-amber-900 flex items-center gap-2">
+            <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+            Exemple de correction du professeur (Few-Shot) pour <span id="fewshot-q-label">Q1</span>
+          </h3>
+          <button onclick="clearFewShotImages()" class="text-[11px] font-bold text-amber-700 hover:underline">Effacer photos</button>
+        </div>
+        <textarea id="fewshot-text" rows="2" placeholder="Décrivez votre barème ou un exemple corrigé (ex: « Cet étudiant a eu 4/5 car il a bien expliqué... »)" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5 transition">
+            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+            Scanner / Importer ma copie modèle
+            <input type="file" accept="image/*" capture="environment" multiple onchange="handleFewShotUpload(event)" class="hidden" />
+          </label>
+          <span id="fewshot-count" class="text-xs font-semibold text-amber-800">0 photo modèle</span>
+        </div>
+        <div id="fewshot-thumbs" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Grille principale : Étudiant à gauche | Scanner à droite -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Carte Étudiant -->
+        <div class="lg:col-span-5 bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <button onclick="prevStudent()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold transition">&lt; Préc.</button>
+            <span id="student-counter" class="text-xs font-bold text-slate-500">0 / 0</span>
+            <button onclick="nextStudent()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold transition">Suiv. &gt;</button>
+          </div>
+
+          <select id="student-select" onchange="selectStudentByIndex(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:ring-2 focus:ring-slate-900"></select>
+
+          <div class="bg-slate-900 text-white rounded-2xl p-5 space-y-2 shadow-inner">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold">Apogée : <span id="card-apogee">—</span></span>
+              <span id="card-status-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold">En attente</span>
+            </div>
+            <h2 id="card-name" class="text-xl font-extrabold tracking-tight pt-1">Aucun étudiant</h2>
+            <p id="card-score" class="text-sm font-bold text-emerald-400"></p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="startCamera()" class="py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow transition">
+              <i data-lucide="camera" class="w-4 h-4"></i>
+              Présent — Scanner
             </button>
-            <button onclick="openTransferCopyModal()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 transition">
-              <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>
-              Transférer la copie
-            </button>
-            <button onclick="regradeCurrentStudent()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-              Re-corriger
+            <button onclick="markAbsentAndNext()" class="py-3 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center justify-center gap-2 transition">
+              <i data-lucide="user-x" class="w-4 h-4"></i>
+              Absent — Suivant
             </button>
           </div>
-<!-- ... existing code ... -->
-  <!-- Modale de transfert d'une copie vers un autre étudiant -->
+
+          <button onclick="goToNextPendingStudent()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-2 transition">
+            <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
+            Aller au prochain étudiant non traité
+          </button>
+        </div>
+
+        <!-- Scanner de la copie -->
+        <div class="lg:col-span-7 bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+              <i data-lucide="camera" class="w-4 h-4 text-emerald-600"></i>
+              Scanner de la copie
+            </h3>
+            <div class="flex items-center gap-2">
+              <button onclick="startCamera()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                <i data-lucide="video" class="w-3.5 h-3.5"></i>
+                Démarrer caméra
+              </button>
+              <button id="stop-cam-btn" onclick="stopCamera()" class="hidden px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold transition">
+                Arrêter
+              </button>
+            </div>
+          </div>
+
+          <!-- Flux vidéo -->
+          <div class="relative bg-slate-950 rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center">
+            <video id="camera-video" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+            <div id="camera-placeholder" class="text-center text-slate-400 px-6 space-y-2">
+              <i data-lucide="camera-off" class="w-10 h-10 mx-auto opacity-50"></i>
+              <p class="text-xs">Cliquez sur « Présent — Scanner » ou « Démarrer caméra » pour photographier les pages.</p>
+            </div>
+            <canvas id="capture-canvas" class="hidden"></canvas>
+          </div>
+
+          <!-- Actions de capture -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="capture-btn" onclick="capturePage()" class="flex-1 py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold transition">
+              Capturer la page (Page <span id="next-page-num">1</span>)
+            </button>
+            <label class="px-4 py-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold cursor-pointer flex items-center gap-1.5 transition">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              Importer photo
+              <input type="file" accept="image/*" multiple capture="environment" onchange="handleNativeFileImport(event)" class="hidden" />
+            </label>
+          </div>
+
+          <!-- Vignettes des pages capturées -->
+          <div id="captured-pages-list" class="flex flex-wrap gap-2"></div>
+
+          <!-- Actions finales -->
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <button onclick="saveCurrentPagesOnly()" class="flex-1 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+              Enregistrer pour plus tard
+            </button>
+            <button onclick="finishAndAnalyze()" class="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow transition">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              Terminer et corriger la copie
+            </button>
+          </div>
+          <p id="grading-progress-text" class="hidden text-center text-xs font-bold text-indigo-700 bg-indigo-50 py-2 rounded-xl"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ONGLET 2 : NOTES & STATISTIQUES ================= -->
+    <section id="tab-notes" class="hidden space-y-5">
+
+      <!-- Cartes KPI -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+          <p class="text-[11px] font-bold text-slate-500 uppercase">Moyenne</p>
+          <p id="kpi-avg" class="text-2xl font-extrabold text-slate-900 mt-1">—</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+          <p class="text-[11px] font-bold text-slate-500 uppercase">Note Min / Max</p>
+          <p id="kpi-minmax" class="text-2xl font-extrabold text-slate-900 mt-1">—</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+          <p class="text-[11px] font-bold text-slate-500 uppercase">Réussite (&ge; 10)</p>
+          <p id="kpi-pass" class="text-2xl font-extrabold text-emerald-600 mt-1">—</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+          <p class="text-[11px] font-bold text-slate-500 uppercase">Copies corrigées</p>
+          <p id="kpi-count" class="text-2xl font-extrabold text-indigo-600 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Histogramme -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-extrabold text-slate-700 uppercase">Répartition des notes</h3>
+          <span id="hist-total" class="text-xs font-bold text-slate-500">0 copie(s)</span>
+        </div>
+        <div class="grid grid-cols-5 gap-3 text-center">
+          <div class="space-y-1"><p id="h-b1" class="text-lg font-extrabold text-slate-900">0</p><div class="h-1.5 rounded-full bg-rose-500"></div><p class="text-[11px] font-semibold text-slate-500">&lt; 5</p></div>
+          <div class="space-y-1"><p id="h-b2" class="text-lg font-extrabold text-slate-900">0</p><div class="h-1.5 rounded-full bg-amber-500"></div><p class="text-[11px] font-semibold text-slate-500">5 - 10</p></div>
+          <div class="space-y-1"><p id="h-b3" class="text-lg font-extrabold text-slate-900">0</p><div class="h-1.5 rounded-full bg-yellow-400"></div><p class="text-[11px] font-semibold text-slate-500">10 - 12</p></div>
+          <div class="space-y-1"><p id="h-b4" class="text-lg font-extrabold text-slate-900">0</p><div class="h-1.5 rounded-full bg-teal-500"></div><p class="text-[11px] font-semibold text-slate-500">12 - 15</p></div>
+          <div class="space-y-1"><p id="h-b5" class="text-lg font-extrabold text-slate-900">0</p><div class="h-1.5 rounded-full bg-emerald-600"></div><p class="text-[11px] font-semibold text-slate-500">&ge; 15</p></div>
+        </div>
+      </div>
+
+      <!-- % de réussite par question -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-extrabold text-slate-700 uppercase">% de réponses justes par question</h3>
+          <span class="text-xs font-semibold text-slate-500">Seuil : &ge; 50 % des points</span>
+        </div>
+        <div id="question-stats-container" class="space-y-3 text-xs text-slate-500">
+          Corrigez au moins une copie pour afficher les pourcentages de réussite.
+        </div>
+      </div>
+
+      <!-- Barre d'outils & tableau des notes -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="notes-search" oninput="renderNotesTable()" type="text" placeholder="Rechercher nom ou Apogée" class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-slate-900" />
+            <select id="notes-filter" onchange="renderNotesTable()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none">
+              <option value="ALL">Tous</option>
+              <option value="graded">Corrigés</option>
+              <option value="pending">En attente</option>
+              <option value="absent">Absents</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openAddStudentModal()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ Étudiant</button>
+            <button onclick="exportCSV()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Export CSV Excel</button>
+            <button onclick="exportAllPDFZip()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Export tous PDF (.zip)</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-500 uppercase text-[11px]">
+              <tr>
+                <th class="px-3 py-2.5 rounded-l-xl">Apogée</th>
+                <th class="px-3 py-2.5">Nom & Prénom</th>
+                <th class="px-3 py-2.5">Statut</th>
+                <th class="px-3 py-2.5">Note /20</th>
+                <th class="px-3 py-2.5">V / O</th>
+                <th class="px-3 py-2.5 rounded-r-xl text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="notes-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ONGLET 3 : BARÈME & CONFIGURATION ================= -->
+    <section id="tab-rubric" class="hidden space-y-5">
+
+      <!-- Clé API Gemini -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+        <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+          <i data-lucide="key" class="w-4 h-4 text-indigo-600"></i>
+          Clé API Google Gemini (modèle : <code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded">gemini-flash-latest</code>)
+        </h3>
+        <div class="flex flex-wrap gap-2">
+          <input id="gemini-key-input" type="password" placeholder="Collez votre clé API Gemini (AIza...)" class="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Enregistrer</button>
+        </div>
+      </div>
+
+      <!-- Liste des étudiants -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-800">Liste des étudiants (<span id="rubric-students-count">0</span>)</h3>
+            <p class="text-xs text-slate-500">Importez un fichier Excel/CSV (colonnes : Apogée, Nom & Prénom).</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+              Importer Excel / CSV
+              <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsFile(event)" class="hidden" />
+            </label>
+            <button onclick="openStudentsModal()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700" title="Voir / Modifier les Apogées">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barème des questions -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-800">Barème de l'examen (Total : <span id="rubric-total-pts">20</span> pts)</h3>
+            <p class="text-xs text-slate-500">Définissez chaque question et son corrigé attendu.</p>
+          </div>
+          <button onclick="addRubricQuestion()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ Ajouter question</button>
+        </div>
+        <div id="rubric-list" class="space-y-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= MODALE DÉTAIL D'UNE COPIE ================= -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="detail-title" class="text-base font-extrabold text-slate-900">Détail de la copie</h3>
+          <p id="detail-subtitle" class="text-xs text-slate-500"></p>
+        </div>
+        <button onclick="closeDetailModal()" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- Boutons d'action -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="addMorePagesToStudent()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+            + Ajouter des pages
+          </button>
+          <button onclick="openTransferCopyModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>
+            Transférer la copie
+          </button>
+          <button onclick="regradeCurrentStudent()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            Re-corriger
+          </button>
+          <button onclick="exportStudentPDF(detailApogee)" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+            Export PDF annoté
+          </button>
+        </div>
+
+        <!-- Résultats par question -->
+        <div id="detail-questions" class="space-y-2"></div>
+
+        <!-- Pages annotées -->
+        <div id="detail-pages" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODALE TRANSFERT DE COPIE ================= -->
   <div id="transfer-copy-modal" class="hidden fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -29,43 +417,645 @@
       <p class="text-xs text-slate-600">
         Déplacer les photos, la note, les commentaires IA et les tampons V/O de <strong id="transfer-source-name"></strong> vers :
       </p>
-      <select id="transfer-target-select" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-amber-500 outline-none"></select>
+      <select id="transfer-target-select" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-amber-500"></select>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="document.getElementById('transfer-copy-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Annuler</button>
         <button onclick="confirmTransferCopy()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">Confirmer le transfert</button>
       </div>
     </div>
   </div>
-<!-- ... existing code ... -->
-    window.openTransferCopyModal = () => {
-      if (!detailApogee || !records[detailApogee]) return;
-      const srcStudent = students.find(s => String(s.apogee) === String(detailApogee));
-      const srcNameEl = document.getElementById('transfer-source-name');
-      if (srcNameEl) srcNameEl.textContent = srcStudent ? `${srcStudent.name} (${srcStudent.apogee})` : detailApogee;
 
-      const select = document.getElementById('transfer-target-select');
-      if (select) {
-        select.innerHTML = students
-          .filter(s => String(s.apogee) !== String(detailApogee))
-          .map(s => `<option value="${s.apogee}">${s.name} (${s.apogee})</option>`)
-          .join('');
+  <!-- ================= MODALE LISTE DES ÉTUDIANTS (MODIFIER APOGÉE) ================= -->
+  <div id="students-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-slate-900">Liste des étudiants (modifier Apogée)</h3>
+        <button onclick="document.getElementById('students-modal').classList.add('hidden')" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto divide-y divide-slate-100" id="students-modal-list"></div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 items-center pointer-events-none"></div>
+
+  <!-- ================= LOGIQUE JAVASCRIPT ================= -->
+  <script>
+    // ---------- État global ----------
+    const urlParams = new URLSearchParams(window.location.search);
+    let sessionId = urlParams.get('session') || localStorage.getItem('cmegc_session') || 'SEDIMENTOLOGY';
+    localStorage.setItem('cmegc_session', sessionId);
+
+    let students = [];
+    let rubric = [];
+    let records = {};
+    let currentStudentIndex = 0;
+    let currentPages = [];
+    let fewShotImages = [];
+    let detailApogee = null;
+    let mediaStream = null;
+    let pcSyncEnabled = true;
+
+    const STORAGE_PREFIX = () => `cmegc_${sessionId}_`;
+
+    // ---------- Initialisation ----------
+    function loadLocalState() {
+      document.getElementById('session-badge').textContent = sessionId;
+      document.getElementById('gemini-key-input').value = localStorage.getItem('slgc_gemini_key') || '';
+
+      try { students = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'students')) || []; } catch { students = []; }
+      try {
+        rubric = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'rubric')) || [
+          { id: 'Q1', label: 'Question 1', max: 5, expected: '' },
+          { id: 'Q2', label: 'Question 2', max: 5, expected: '' },
+          { id: 'Q3', label: 'Question 3', max: 5, expected: '' },
+          { id: 'Q4', label: 'Question 4', max: 5, expected: '' }
+        ];
+      } catch { rubric = []; }
+      try { records = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'records')) || {}; } catch { records = {}; }
+    }
+
+    function persistLocalState() {
+      try {
+        localStorage.setItem(STORAGE_PREFIX() + 'students', JSON.stringify(students));
+        localStorage.setItem(STORAGE_PREFIX() + 'rubric', JSON.stringify(rubric));
+        localStorage.setItem(STORAGE_PREFIX() + 'records', JSON.stringify(records));
+      } catch (e) {
+        showToast('Espace local plein. Exportez vos PDF pour libérer de la mémoire.', 'warning');
       }
-      document.getElementById('transfer-copy-modal')?.classList.remove('hidden');
+    }
+
+    function cloudSaveRecord(apogee, data) {
+      records[apogee] = data;
+      persistLocalState();
+    }
+
+    // ---------- Toast ----------
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-amber-600 text-white',
+        warning: 'bg-orange-500 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      el.className = `px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold max-w-md text-center ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+
+    // ---------- Navigation Onglets ----------
+    window.switchTab = (tab) => {
+      ['scan', 'notes', 'rubric'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `tab-btn py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${active ? 'bg-white text-slate-900 shadow' : 'text-slate-300 hover:text-white'}`;
+      });
+      if (tab === 'notes') renderNotesTab();
+      if (tab === 'rubric') renderRubricTab();
       if (window.lucide) lucide.createIcons();
     };
 
-    window.confirmTransferCopy = async () => {
-      const targetApogee = document.getElementById('transfer-target-select')?.value;
+    window.togglePcSync = () => {
+      pcSyncEnabled = !pcSyncEnabled;
+      const btn = document.getElementById('pc-sync-btn');
+      const lbl = document.getElementById('pc-sync-label');
+      if (pcSyncEnabled) {
+        btn.className = 'px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-emerald-500/20 text-emerald-300 border-emerald-400/40';
+        lbl.textContent = 'PC ON';
+        showToast('Synchronisation PC activée', 'success');
+      } else {
+        btn.className = 'px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-slate-700 text-slate-300 border-slate-600';
+        lbl.textContent = 'PC OFF';
+        showToast('Mode économie batterie activé (PC OFF)', 'info');
+      }
+    };
+
+    window.promptChangeSession = () => {
+      const next = prompt('Nom de la session d\'examen :', sessionId);
+      if (next && next.trim()) {
+        sessionId = next.trim().toUpperCase();
+        localStorage.setItem('cmegc_session', sessionId);
+        loadLocalState();
+        refreshAllUI();
+        showToast(`Session : ${sessionId}`, 'success');
+      }
+    };
+
+    // ---------- Rafraîchissement global ----------
+    function refreshAllUI() {
+      const graded = Object.values(records).filter(r => r.status === 'graded').length;
+      const absent = Object.values(records).filter(r => r.status === 'absent').length;
+      const total = students.length;
+      const pending = Math.max(0, total - graded - absent);
+
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-graded').textContent = graded;
+      document.getElementById('stat-absent').textContent = absent;
+      document.getElementById('stat-pending').textContent = pending;
+      document.getElementById('notes-tab-label').textContent = `Notes (${graded})`;
+
+      // Bandeau copies avec photos en attente
+      const pendingBatch = Object.entries(records).filter(([_, r]) => r.pages && r.pages.length > 0 && r.status !== 'graded');
+      const banner = document.getElementById('pending-batch-banner');
+      if (pendingBatch.length > 0) {
+        banner.classList.remove('hidden');
+        document.getElementById('pending-batch-text').textContent = `${pendingBatch.length} copie(s) photographiée(s) en attente de correction IA`;
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // Menu déroulant mode de correction
+      const modeSel = document.getElementById('grading-mode-select');
+      const curMode = modeSel.value || 'ALL';
+      modeSel.innerHTML = `<option value="ALL">Mode : Toutes les questions (Q1→Qn)</option>` +
+        rubric.map(r => `<option value="${r.id}">Uniquement ${r.id} (${r.max} pts)</option>`).join('');
+      modeSel.value = rubric.some(r => r.id === curMode) || curMode === 'ALL' ? curMode : 'ALL';
+
+      renderStudentCard();
+      renderCapturedPages();
+      if (!document.getElementById('tab-notes').classList.contains('hidden')) renderNotesTab();
+      if (!document.getElementById('tab-rubric').classList.contains('hidden')) renderRubricTab();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderStudentCard() {
+      const sel = document.getElementById('student-select');
+      sel.innerHTML = students.map((s, i) => {
+        const rec = records[s.apogee];
+        const icon = rec?.status === 'graded' ? '✅' : rec?.status === 'absent' ? '❌' : '⏳';
+        return `<option value="${i}">${icon} — ${s.name} (${s.apogee})</option>`;
+      }).join('');
+
+      if (students.length === 0) {
+        document.getElementById('student-counter').textContent = '0 / 0';
+        document.getElementById('card-apogee').textContent = '—';
+        document.getElementById('card-name').textContent = 'Importez la liste dans Barème';
+        document.getElementById('card-status-badge').textContent = 'Vide';
+        document.getElementById('card-score').textContent = '';
+        return;
+      }
+
+      currentStudentIndex = Math.max(0, Math.min(currentStudentIndex, students.length - 1));
+      sel.value = currentStudentIndex;
+      const st = students[currentStudentIndex];
+      const rec = records[st.apogee] || {};
+
+      document.getElementById('student-counter').textContent = `${currentStudentIndex + 1} / ${students.length}`;
+      document.getElementById('card-apogee').textContent = st.apogee;
+      document.getElementById('card-name').textContent = st.name;
+
+      const badge = document.getElementById('card-status-badge');
+      const scoreEl = document.getElementById('card-score');
+      if (rec.status === 'graded') {
+        badge.textContent = 'Corrigé';
+        badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold';
+        scoreEl.textContent = `Note : ${rec.totalScore} / ${rec.maxScore || 20}`;
+      } else if (rec.status === 'absent') {
+        badge.textContent = 'Absent';
+        badge.className = 'px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-xs font-bold';
+        scoreEl.textContent = '';
+      } else {
+        badge.textContent = 'En attente';
+        badge.className = 'px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold';
+        scoreEl.textContent = rec.pages?.length ? `${rec.pages.length} page(s) sauvegardée(s)` : '';
+      }
+    }
+
+    window.prevStudent = () => { if (students.length) { currentStudentIndex = (currentStudentIndex - 1 + students.length) % students.length; currentPages = []; refreshAllUI(); } };
+    window.nextStudent = () => { if (students.length) { currentStudentIndex = (currentStudentIndex + 1) % students.length; currentPages = []; refreshAllUI(); } };
+    window.selectStudentByIndex = (i) => { currentStudentIndex = Number(i); currentPages = []; refreshAllUI(); };
+    window.goToNextPendingStudent = () => {
+      const idx = students.findIndex((s, i) => i > currentStudentIndex && (!records[s.apogee] || records[s.apogee].status === 'pending'));
+      if (idx !== -1) { currentStudentIndex = idx; currentPages = []; refreshAllUI(); }
+      else showToast('Tous les étudiants suivants sont déjà traités !', 'info');
+    };
+    window.markAbsentAndNext = () => {
+      if (!students.length) return;
+      const st = students[currentStudentIndex];
+      cloudSaveRecord(st.apogee, { status: 'absent', totalScore: 0, maxScore: 20, questions: [], pages: [], stamps: {} });
+      showToast(`${st.name} marqué absent`, 'info');
+      nextStudent();
+    };
+
+    // ---------- Mode Few-Shot ----------
+    window.onGradingModeChange = () => {
+      const mode = document.getElementById('grading-mode-select').value;
+      const panel = document.getElementById('fewshot-panel');
+      if (mode === 'ALL') {
+        panel.classList.add('hidden');
+      } else {
+        panel.classList.remove('hidden');
+        document.getElementById('fewshot-q-label').textContent = mode;
+      }
+    };
+
+    window.handleFewShotUpload = async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const f of files) {
+        const dataUrl = await fileToDataUrl(f);
+        fewShotImages.push(dataUrl);
+      }
+      renderFewShotThumbs();
+      e.target.value = '';
+    };
+
+    window.clearFewShotImages = () => { fewShotImages = []; renderFewShotThumbs(); };
+
+    function renderFewShotThumbs() {
+      document.getElementById('fewshot-count').textContent = `${fewShotImages.length} photo(s) modèle`;
+      document.getElementById('fewshot-thumbs').innerHTML = fewShotImages.map((src, i) =>
+        `<div class="relative w-14 h-16 rounded-lg overflow-hidden border border-amber-300"><img src="${src}" class="w-full h-full object-cover" /><button onclick="fewShotImages.splice(${i},1);renderFewShotThumbs();" class="absolute top-0 right-0 bg-rose-600 text-white text-[10px] w-4 h-4 flex items-center justify-center">×</button></div>`
+      ).join('');
+    }
+
+    // ---------- Caméra & Capture ----------
+    window.startCamera = async () => {
+      try {
+        if (mediaStream) stopCamera();
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        const video = document.getElementById('camera-video');
+        video.srcObject = mediaStream;
+        video.classList.remove('hidden');
+        document.getElementById('camera-placeholder').classList.add('hidden');
+        document.getElementById('stop-cam-btn').classList.remove('hidden');
+      } catch (err) {
+        showToast('Impossible d\'ouvrir la caméra. Utilisez « Importer photo ».', 'warning');
+      }
+    };
+
+    window.stopCamera = () => {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      document.getElementById('camera-video').classList.add('hidden');
+      document.getElementById('camera-placeholder').classList.remove('hidden');
+      document.getElementById('stop-cam-btn').classList.add('hidden');
+    };
+
+    window.capturePage = () => {
+      const video = document.getElementById('camera-video');
+      if (!mediaStream || video.classList.contains('hidden')) {
+        showToast('Démarrez d\'abord la caméra ou cliquez sur « Importer photo ».', 'warning');
+        return;
+      }
+      const canvas = document.getElementById('capture-canvas');
+      const maxW = 1280;
+      const scale = Math.min(1, maxW / (video.videoWidth || maxW));
+      canvas.width = (video.videoWidth || 800) * scale;
+      canvas.height = (video.videoHeight || 600) * scale;
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      currentPages.push(dataUrl);
+      renderCapturedPages();
+      showToast(`Page ${currentPages.length} capturée`, 'success');
+    };
+
+    window.handleNativeFileImport = async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const f of files) {
+        const dataUrl = await compressImageFile(f, 1280, 0.78);
+        currentPages.push(dataUrl);
+      }
+      renderCapturedPages();
+      showToast(`${files.length} photo(s) ajoutée(s)`, 'success');
+      e.target.value = '';
+    };
+
+    function renderCapturedPages() {
+      document.getElementById('next-page-num').textContent = currentPages.length + 1;
+      document.getElementById('captured-pages-list').innerHTML = currentPages.map((src, i) => `
+        <div class="relative w-16 h-20 rounded-xl overflow-hidden border border-slate-300 shadow-sm">
+          <img src="${src}" class="w-full h-full object-cover" />
+          <span class="absolute bottom-0 left-0 right-0 bg-slate-900/70 text-white text-[10px] font-bold text-center">P${i + 1}</span>
+          <button onclick="currentPages.splice(${i},1);renderCapturedPages();" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center">×</button>
+        </div>
+      `).join('');
+    }
+
+    window.saveCurrentPagesOnly = () => {
+      if (!students.length || !currentPages.length) { showToast('Aucune photo à sauvegarder.', 'warning'); return; }
+      const st = students[currentStudentIndex];
+      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: 20, questions: [], pages: [], stamps: {} };
+      cloudSaveRecord(st.apogee, { ...existing, pages: [...currentPages] });
+      showToast(`Pages sauvegardées pour ${st.name}`, 'success');
+      currentPages = [];
+      refreshAllUI();
+    };
+
+    // ---------- Appel API Gemini avec réessai automatique ----------
+    async function callGeminiWithRetry(apiKey, parts, retries = 3) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`;
+      for (let attempt = 1; attempt <= retries; attempt++) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+          })
+        });
+        if (res.ok) return await res.json();
+        const errText = await res.text();
+        if ((res.status === 503 || res.status === 429) && attempt < retries) {
+          showToast(`Serveur Gemini saturé (${res.status}). Nouvel essai ${attempt}/${retries}...`, 'warning');
+          await new Promise(r => setTimeout(r, 2000 * attempt));
+          continue;
+        }
+        throw new Error(`Erreur API Gemini (${res.status}) : ${errText.slice(0, 180)}`);
+      }
+    }
+
+    // ---------- Correction IA séquentielle question par question ----------
+    async function gradeStudentByQuestions(apogee, pagesToGrade, targetMode = 'ALL') {
+      const apiKey = (localStorage.getItem('slgc_gemini_key') || '').trim();
+      if (!apiKey) throw new Error('Clé API Gemini manquante. Ajoutez-la dans l\'onglet Barème.');
+      if (!pagesToGrade || pagesToGrade.length === 0) throw new Error('Aucune photo pour cette copie.');
+
+      const questionsToRun = targetMode === 'ALL' ? rubric : rubric.filter(r => r.id === targetMode);
+      const existingRec = records[apogee] || { status: 'graded', totalScore: 0, maxScore: 20, questions: [], pages: pagesToGrade, stamps: {} };
+      const qMap = new Map((existingRec.questions || []).map(q => [q.id, q]));
+      const stampsMap = { ...(existingRec.stamps || {}) };
+      const fewShotText = (document.getElementById('fewshot-text')?.value || '').trim();
+
+      const progressEl = document.getElementById('grading-progress-text');
+      progressEl.classList.remove('hidden');
+
+      for (let qi = 0; qi < questionsToRun.length; qi++) {
+        const q = questionsToRun[qi];
+        progressEl.textContent = `Correction en cours : ${q.id} (${qi + 1}/${questionsToRun.length})...`;
+
+        const prompt = `Tu es un professeur universitaire correcteur exigeant mais juste.
+Corrige UNIQUEMENT la question ${q.id} ("${q.label}", note maximale: ${q.max} points).
+${q.expected ? `Corrigé / critères attendus : ${q.expected}` : ''}
+${fewShotText && targetMode !== 'ALL' ? `Exemple de correction du professeur : ${fewShotText}` : ''}
+
+RÈGLES IMPORTANTES :
+1. Si les idées clés de la question ${q.id} sont justes, attribue la note maximale (${q.max}/${q.max}) sans retirer de points arbitrairement.
+2. Place un tampon "V" (juste) ou "O" (faux/incomplet) pour CHAQUE sous-question (ex: ${q.id}-1, ${q.id}-2, ${q.id}-3) en indiquant son numéro de page (1-indexé) et sa position relative (x, y entre 0.1 et 0.9).
+
+Réponds STRICTEMENT au format JSON :
+{
+  "score": number,
+  "comment": "explication complète et claire en français",
+  "stamps": [
+    { "subLabel": "${q.id}-1", "page": 1, "x": 0.8, "y": 0.25, "type": "V" }
+  ]
+}`;
+
+        const parts = [{ text: prompt }];
+        if (targetMode !== 'ALL' && fewShotImages.length > 0) {
+          parts.push({ text: 'Images de la copie modèle corrigée par le professeur :' });
+          fewShotImages.forEach(img => {
+            parts.push({ inlineData: { mimeType: 'image/jpeg', data: img.split(',')[1] } });
+          });
+        }
+        pagesToGrade.forEach((img, idx) => {
+          parts.push({ text: `Page ${idx + 1} de la copie de l'étudiant :` });
+          parts.push({ inlineData: { mimeType: 'image/jpeg', data: img.split(',')[1] } });
+        });
+
+        const data = await callGeminiWithRetry(apiKey, parts);
+        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        let parsed = {};
+        try { parsed = JSON.parse(raw); } catch { parsed = { score: 0, comment: raw, stamps: [] }; }
+
+        const score = Math.max(0, Math.min(q.max, Number(parsed.score) || 0));
+        qMap.set(q.id, {
+          id: q.id,
+          label: q.label,
+          score: Number(score.toFixed(2)),
+          max: q.max,
+          comment: parsed.comment || '',
+          stamps: Array.isArray(parsed.stamps) ? parsed.stamps : []
+        });
+
+        // Enregistrer les tampons par page
+        (parsed.stamps || []).forEach(s => {
+          const pIdx = Math.max(0, Math.min(pagesToGrade.length - 1, (Number(s.page) || 1) - 1));
+          if (!stampsMap[pIdx]) stampsMap[pIdx] = [];
+          stampsMap[pIdx].push({
+            subLabel: s.subLabel || q.id,
+            x: Number(s.x) || 0.85,
+            y: Number(s.y) || 0.25,
+            type: s.type === 'V' ? 'V' : 'O'
+          });
+        });
+      }
+
+      progressEl.classList.add('hidden');
+      const finalQuestions = rubric.map(r => qMap.get(r.id)).filter(Boolean);
+      const totalScore = Number(finalQuestions.reduce((acc, q) => acc + (Number(q.score) || 0), 0).toFixed(2));
+      const maxScore = Number(rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0).toFixed(2));
+
+      cloudSaveRecord(apogee, {
+        status: 'graded',
+        totalScore,
+        maxScore,
+        questions: finalQuestions,
+        pages: pagesToGrade,
+        stamps: stampsMap
+      });
+    }
+
+    window.finishAndAnalyze = async () => {
+      if (!students.length) return;
+      const st = students[currentStudentIndex];
+      const pagesToGrade = currentPages.length > 0 ? [...currentPages] : (records[st.apogee]?.pages || []);
+      if (!pagesToGrade.length) { showToast('Photographiez au moins une page avant de corriger.', 'warning'); return; }
+      const targetMode = document.getElementById('grading-mode-select').value;
+      try {
+        await gradeStudentByQuestions(st.apogee, pagesToGrade, targetMode);
+        currentPages = [];
+        refreshAllUI();
+        showToast(`${st.name} corrigé avec succès !`, 'success');
+      } catch (e) {
+        document.getElementById('grading-progress-text').classList.add('hidden');
+        showToast(e.message, 'error');
+      }
+    };
+
+    window.gradeAllPendingCopies = async () => {
+      const pendingBatch = Object.entries(records).filter(([_, r]) => r.pages && r.pages.length > 0 && r.status !== 'graded');
+      for (const [apogee, rec] of pendingBatch) {
+        try {
+          await gradeStudentByQuestions(apogee, rec.pages, 'ALL');
+        } catch (e) {
+          showToast(e.message, 'error');
+          break;
+        }
+      }
+      refreshAllUI();
+    };
+
+    // ---------- Onglet Notes & Statistiques ----------
+    function renderNotesTab() {
+      const gradedList = Object.values(records).filter(r => r.status === 'graded');
+      const count = gradedList.length;
+      document.getElementById('kpi-count').textContent = count;
+      document.getElementById('hist-total').textContent = `${count} copie(s)`;
+
+      if (count > 0) {
+        const scores = gradedList.map(r => Number(r.totalScore) || 0);
+        const avg = (scores.reduce((a, b) => a + b, 0) / count).toFixed(2);
+        const pass = Math.round((scores.filter(s => s >= 10).length / count) * 100);
+        document.getElementById('kpi-avg').textContent = `${avg} / 20`;
+        document.getElementById('kpi-minmax').textContent = `${Math.min(...scores).toFixed(2)} / ${Math.max(...scores).toFixed(2)}`;
+        document.getElementById('kpi-pass').textContent = `${pass} %`;
+
+        document.getElementById('h-b1').textContent = scores.filter(s => s < 5).length;
+        document.getElementById('h-b2').textContent = scores.filter(s => s >= 5 && s < 10).length;
+        document.getElementById('h-b3').textContent = scores.filter(s => s >= 10 && s < 12).length;
+        document.getElementById('h-b4').textContent = scores.filter(s => s >= 12 && s < 15).length;
+        document.getElementById('h-b5').textContent = scores.filter(s => s >= 15).length;
+
+        const qContainer = document.getElementById('question-stats-container');
+        qContainer.innerHTML = rubric.map(r => {
+          const ok = gradedList.filter(rec => {
+            const q = (rec.questions || []).find(item => item.id === r.id);
+            return q && q.score >= r.max * 0.5;
+          }).length;
+          const pct = Math.round((ok / count) * 100);
+          return `
+            <div class="space-y-1">
+              <div class="flex justify-between font-bold text-slate-700"><span>${r.id} — ${r.label}</span><span>${pct} % (${ok}/${count})</span></div>
+              <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div>
+            </div>
+          `;
+        }).join('');
+      }
+      renderNotesTable();
+    }
+
+    window.renderNotesTable = () => {
+      const q = (document.getElementById('notes-search')?.value || '').toLowerCase();
+      const filter = document.getElementById('notes-filter')?.value || 'ALL';
+      const tbody = document.getElementById('notes-table-body');
+
+      tbody.innerHTML = students.filter(s => {
+        const rec = records[s.apogee] || { status: 'pending' };
+        if (filter !== 'ALL' && rec.status !== filter) return false;
+        return s.name.toLowerCase().includes(q) || String(s.apogee).toLowerCase().includes(q);
+      }).map(s => {
+        const rec = records[s.apogee] || { status: 'pending' };
+        const stBadge = rec.status === 'graded'
+          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Corrigé</span>'
+          : rec.status === 'absent'
+            ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">Absent</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold">En attente</span>';
+        const vCount = Object.values(rec.stamps || {}).flat().filter(x => x.type === 'V').length;
+        const oCount = Object.values(rec.stamps || {}).flat().filter(x => x.type === 'O').length;
+        const voHtml = rec.status === 'graded' ? `<span class="text-emerald-600 font-bold">V:${vCount}</span> <span class="text-rose-600 font-bold">O:${oCount}</span>` : '—';
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 font-mono text-slate-600">${s.apogee}</td>
+            <td class="px-3 py-2.5 font-bold text-slate-900">${s.name}</td>
+            <td class="px-3 py-2.5">${stBadge}</td>
+            <td class="px-3 py-2.5 font-extrabold">${rec.status === 'graded' ? rec.totalScore : '—'}</td>
+            <td class="px-3 py-2.5">${voHtml}</td>
+            <td class="px-3 py-2.5 text-right space-x-1">
+              <button onclick="openDetailModal('${s.apogee}')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white font-bold">Voir</button>
+              <button onclick="exportStudentPDF('${s.apogee}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold">PDF</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    // ---------- Modale Détail, Ajouter Pages, Transférer Copie ----------
+    window.openDetailModal = (apogee) => {
+      detailApogee = String(apogee);
+      const st = students.find(s => String(s.apogee) === detailApogee);
+      const rec = records[detailApogee] || { status: 'pending', totalScore: 0, maxScore: 20, questions: [], pages: [], stamps: {} };
+
+      document.getElementById('detail-title').textContent = st ? `${st.name} (${st.apogee})` : detailApogee;
+      document.getElementById('detail-subtitle').textContent = rec.status === 'graded' ? `Note finale : ${rec.totalScore} / ${rec.maxScore || 20}` : 'Copie non corrigée';
+
+      document.getElementById('detail-questions').innerHTML = (rec.questions || []).map(q => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+          <div class="flex justify-between font-extrabold text-slate-900">
+            <span>${q.id} — ${q.label}</span>
+            <span>${q.score} / ${q.max}</span>
+          </div>
+          <p class="text-slate-600 leading-relaxed">${q.comment || ''}</p>
+        </div>
+      `).join('') || '<p class="text-xs text-slate-400">Aucune correction enregistrée.</p>';
+
+      document.getElementById('detail-pages').innerHTML = (rec.pages || []).map((src, idx) => {
+        const pageStamps = (rec.stamps || {})[idx] || [];
+        return `
+          <div class="relative rounded-2xl overflow-hidden border border-slate-300 bg-slate-100">
+            <img src="${src}" class="w-full h-auto block" />
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-slate-900/75 text-white text-[10px] font-bold">Page ${idx + 1}</span>
+            ${pageStamps.map(sp => `
+              <div style="left:${(sp.x || 0.85) * 100}%; top:${(sp.y || 0.25) * 100}%;" class="absolute -translate-x-1/2 -translate-y-1/2 px-2 py-0.5 rounded-full text-[11px] font-extrabold shadow ${sp.type === 'V' ? 'stamp-v' : 'stamp-o'}">
+                ${sp.type} <span class="text-[9px] opacity-90">${sp.subLabel || ''}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('detail-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.closeDetailModal = () => document.getElementById('detail-modal').classList.add('hidden');
+
+    window.addMorePagesToStudent = () => {
+      if (!detailApogee) return;
+      const idx = students.findIndex(s => String(s.apogee) === String(detailApogee));
+      if (idx !== -1) currentStudentIndex = idx;
+      currentPages = [...(records[detailApogee]?.pages || [])];
+      closeDetailModal();
+      switchTab('scan');
+      renderCapturedPages();
+      showToast('Ajoutez les pages manquantes puis cliquez sur « Terminer et corriger la copie ».', 'info');
+    };
+
+    window.regradeCurrentStudent = async () => {
+      if (!detailApogee || !records[detailApogee]?.pages?.length) {
+        showToast('Aucune photo sauvegardée pour cet étudiant.', 'warning');
+        return;
+      }
+      try {
+        await gradeStudentByQuestions(detailApogee, records[detailApogee].pages, 'ALL');
+        openDetailModal(detailApogee);
+        refreshAllUI();
+        showToast('Copie re-corrigée avec succès !', 'success');
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    };
+
+    window.openTransferCopyModal = () => {
+      if (!detailApogee || !records[detailApogee]) return;
+      const srcStudent = students.find(s => String(s.apogee) === String(detailApogee));
+      document.getElementById('transfer-source-name').textContent = srcStudent ? `${srcStudent.name} (${srcStudent.apogee})` : detailApogee;
+      document.getElementById('transfer-target-select').innerHTML = students
+        .filter(s => String(s.apogee) !== String(detailApogee))
+        .map(s => `<option value="${s.apogee}">${s.name} (${s.apogee})</option>`).join('');
+      document.getElementById('transfer-copy-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.confirmTransferCopy = () => {
+      const targetApogee = document.getElementById('transfer-target-select').value;
       if (!detailApogee || !targetApogee || targetApogee === detailApogee) return;
       const srcRec = records[detailApogee];
       if (!srcRec) return;
 
-      // Copier l'intégralité du dossier vers l'étudiant cible
       const clonedRec = JSON.parse(JSON.stringify(srcRec));
-      await cloudSaveRecord(targetApogee, clonedRec);
-
-      // Remettre l'étudiant source en attente (sans supprimer la liste des étudiants)
-      await cloudSaveRecord(detailApogee, {
+      cloudSaveRecord(targetApogee, clonedRec);
+      cloudSaveRecord(detailApogee, {
         status: 'pending',
         totalScore: 0,
         maxScore: Number(rubric.reduce((acc, r) => acc + r.max, 0).toFixed(2)),
@@ -74,9 +1064,196 @@
         stamps: {}
       });
 
-      document.getElementById('transfer-copy-modal')?.classList.add('hidden');
-      document.getElementById('detail-modal')?.classList.add('hidden');
+      document.getElementById('transfer-copy-modal').classList.add('hidden');
+      closeDetailModal();
       refreshAllUI();
       showToast(`Copie transférée vers ${targetApogee} !`, 'success');
     };
-<!-- ... existing code ... -->
+
+    // ---------- Export PDF complet & ZIP & CSV ----------
+    async function buildStudentPDFBlob(apogee) {
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF();
+      const st = students.find(s => String(s.apogee) === String(apogee)) || { name: apogee, apogee };
+      const rec = records[apogee] || { status: 'pending', totalScore: 0, maxScore: 20, questions: [], pages: [] };
+
+      pdf.setFontSize(16);
+      pdf.text('CMEGC — Correction IA', 15, 20);
+      pdf.setFontSize(11);
+      pdf.text(`Étudiant : ${st.name} (Code : ${st.apogee})`, 15, 30);
+      pdf.text(`Note finale : ${rec.totalScore} / ${rec.maxScore || 20}`, 15, 38);
+
+      let y = 50;
+      (rec.questions || []).forEach(q => {
+        pdf.setFont(undefined, 'bold');
+        pdf.text(`${q.id} (${q.score}/${q.max}) :`, 15, y);
+        pdf.setFont(undefined, 'normal');
+        const lines = pdf.splitTextToSize(q.comment || '', 175);
+        y += 6;
+        pdf.text(lines, 15, y);
+        y += lines.length * 5.5 + 4;
+        if (y > 270) { pdf.addPage(); y = 20; }
+      });
+
+      (rec.pages || []).forEach((src, idx) => {
+        pdf.addPage();
+        pdf.setFontSize(10);
+        pdf.text(`Copie de ${st.name} — Page ${idx + 1}`, 15, 12);
+        pdf.addImage(src, 'JPEG', 10, 16, 190, 260, undefined, 'FAST');
+      });
+
+      return pdf.output('blob');
+    }
+
+    window.exportStudentPDF = async (apogee) => {
+      const blob = await buildStudentPDFBlob(apogee);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Copie_${apogee}_annotee.pdf`;
+      a.click();
+    };
+
+    window.exportAllPDFZip = async () => {
+      const zip = new JSZip();
+      const graded = Object.keys(records).filter(k => records[k].status === 'graded');
+      if (!graded.length) { showToast('Aucune copie corrigée à exporter.', 'warning'); return; }
+      showToast(`Génération du ZIP (${graded.length} copies)...`, 'info');
+      for (const apogee of graded) {
+        const blob = await buildStudentPDFBlob(apogee);
+        zip.file(`Copie_${apogee}_annotee.pdf`, blob);
+      }
+      const content = await zip.generateAsync({ type: 'blob' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(content);
+      a.download = `CMEGC_${sessionId}_copies.zip`;
+      a.click();
+    };
+
+    window.exportCSV = () => {
+      const rows = [['Apogee', 'Nom', 'Statut', 'Note']];
+      students.forEach(s => {
+        const r = records[s.apogee] || { status: 'pending', totalScore: '' };
+        rows.push([s.apogee, s.name, r.status, r.status === 'graded' ? r.totalScore : '']);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Notes_${sessionId}.csv`;
+      a.click();
+    };
+
+    // ---------- Barème & Gestion étudiants ----------
+    window.saveGeminiKey = () => {
+      const val = document.getElementById('gemini-key-input').value.trim();
+      localStorage.setItem('slgc_gemini_key', val);
+      showToast('Clé API Gemini enregistrée !', 'success');
+    };
+
+    function renderRubricTab() {
+      document.getElementById('rubric-students-count').textContent = students.length;
+      const totalPts = rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0);
+      document.getElementById('rubric-total-pts').textContent = totalPts;
+
+      document.getElementById('rubric-list').innerHTML = rubric.map((r, i) => `
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+          <input value="${r.id}" onchange="rubric[${i}].id=this.value;persistLocalState();refreshAllUI();" class="md:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+          <input value="${r.label}" onchange="rubric[${i}].label=this.value;persistLocalState();" class="md:col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+          <input type="number" step="0.5" value="${r.max}" onchange="rubric[${i}].max=Number(this.value)||0;persistLocalState();renderRubricTab();" class="md:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+          <input value="${r.expected || ''}" placeholder="Corrigé attendu..." onchange="rubric[${i}].expected=this.value;persistLocalState();" class="md:col-span-3 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+          <button onclick="rubric.splice(${i},1);persistLocalState();renderRubricTab();" class="md:col-span-1 px-2 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold">×</button>
+        </div>
+      `).join('');
+    }
+
+    window.addRubricQuestion = () => {
+      rubric.push({ id: `Q${rubric.length + 1}`, label: `Question ${rubric.length + 1}`, max: 5, expected: '' });
+      persistLocalState();
+      renderRubricTab();
+    };
+
+    window.openAddStudentModal = () => {
+      const apogee = prompt('Code Apogée :');
+      const name = prompt('Nom & Prénom :');
+      if (apogee && name) {
+        students.push({ apogee: apogee.trim(), name: name.trim() });
+        persistLocalState();
+        refreshAllUI();
+      }
+    };
+
+    window.openStudentsModal = () => {
+      const list = document.getElementById('students-modal-list');
+      list.innerHTML = students.map((s, i) => `
+        <div class="py-2 flex items-center justify-between gap-2 text-xs">
+          <div><span class="font-mono text-slate-500">${s.apogee}</span> — <strong class="text-slate-900">${s.name}</strong></div>
+          <button onclick="editStudentApogee(${i})" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">✎ Modifier Apogée</button>
+        </div>
+      `).join('');
+      document.getElementById('students-modal').classList.remove('hidden');
+    };
+
+    window.editStudentApogee = (idx) => {
+      const st = students[idx];
+      if (!st) return;
+      const newApogee = prompt(`Nouveau code Apogée pour ${st.name} :`, st.apogee);
+      if (!newApogee || !newApogee.trim() || newApogee.trim() === String(st.apogee)) return;
+      st.apogee = newApogee.trim();
+      persistLocalState();
+      openStudentsModal();
+      refreshAllUI();
+      showToast('Code Apogée mis à jour !', 'success');
+    };
+
+    window.importStudentsFile = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const wb = XLSX.read(ev.target.result, { type: 'binary' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+        const imported = [];
+        rows.slice(1).forEach(r => {
+          if (r[0] && r[1]) imported.push({ apogee: String(r[0]).trim(), name: String(r[1]).trim() });
+        });
+        if (imported.length > 0) {
+          students = imported;
+          persistLocalState();
+          refreshAllUI();
+          showToast(`${imported.length} étudiants importés !`, 'success');
+        }
+      };
+      reader.readAsBinaryString(file);
+      e.target.value = '';
+    };
+
+    // ---------- Utilitaires images ----------
+    function fileToDataUrl(file) {
+      return new Promise(res => {
+        const r = new FileReader();
+        r.onload = e => res(e.target.result);
+        r.readAsDataURL(file);
+      });
+    }
+
+    function compressImageFile(file, maxW = 1280, quality = 0.78) {
+      return new Promise(res => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          res(canvas.toDataURL('image/jpeg', quality));
+        };
+        fileToDataUrl(file).then(src => img.src = src);
+      });
+    }
+
+    // ---------- Démarrage ----------
+    loadLocalState();
+    refreshAllUI();
+  </script>
+</body>
+</html>
