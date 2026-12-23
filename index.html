@@ -17,6 +17,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <!-- SheetJS pour l'import Excel/CSV -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Mammoth.js pour lire le texte des fichiers Word (.docx) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
   <style>
     body { font-family: 'Inter', sans-serif; }
     .stamp-v { background: rgba(16, 185, 129, 0.92); color: #fff; border: 2px solid #065f46; }
@@ -57,17 +59,17 @@
 
     <!-- Barre d'onglets -->
     <nav class="max-w-7xl mx-auto px-4 pb-3">
-      <div class="grid grid-cols-3 gap-2 bg-slate-800/80 p-1 rounded-2xl">
-        <button data-tab="scan" onclick="switchTab('scan')" class="tab-btn py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition bg-white text-slate-900 shadow">
-          <i data-lucide="scan-line" class="w-4 h-4"></i>
+      <div class="grid grid-cols-3 gap-2 bg-slate-800/80 p-1.5 rounded-2xl">
+        <button data-tab="scan" onclick="switchTab('scan')" class="tab-btn py-2.5 px-3 rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition bg-white text-slate-900 shadow">
+          <i data-lucide="scan-line" class="w-4 h-4 sm:w-5 sm:h-5"></i>
           <span>Appel & Scan</span>
         </button>
-        <button data-tab="notes" onclick="switchTab('notes')" class="tab-btn py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-300 hover:text-white">
-          <i data-lucide="table-2" class="w-4 h-4"></i>
+        <button data-tab="notes" onclick="switchTab('notes')" class="tab-btn py-2.5 px-3 rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition text-slate-300 hover:text-white">
+          <i data-lucide="table-2" class="w-4 h-4 sm:w-5 sm:h-5"></i>
           <span id="notes-tab-label">Notes (0)</span>
         </button>
-        <button data-tab="rubric" onclick="switchTab('rubric')" class="tab-btn py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-300 hover:text-white">
-          <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+        <button data-tab="rubric" onclick="switchTab('rubric')" class="tab-btn py-2.5 px-3 rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition text-slate-300 hover:text-white">
+          <i data-lucide="clipboard-list" class="w-4 h-4 sm:w-5 sm:h-5"></i>
           <span>Barème</span>
         </button>
       </div>
@@ -86,24 +88,15 @@
           <i data-lucide="layers" class="w-4 h-4"></i>
           <span id="pending-batch-text">0 copie(s) photographiée(s) en attente de correction IA</span>
         </div>
-        <button onclick="gradeAllPendingCopies()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow transition">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-          Corriger tout maintenant
-        </button>
-      </div>
-
-      <!-- Statistiques rapides -->
-      <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl p-3 shadow-sm border border-slate-200">
-        <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
-          <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700">Total : <span id="stat-total">0</span></span>
-          <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700">Corrigés : <span id="stat-graded">0</span></span>
-          <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-700">Absents : <span id="stat-absent">0</span></span>
-          <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-700">Restants : <span id="stat-pending">0</span></span>
-        </div>
-        <div class="flex items-center gap-2 text-xs">
-          <select id="grading-mode-select" onchange="onGradingModeChange()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white outline-none focus:ring-2 focus:ring-indigo-500">
-            <option value="ALL">Mode : Toutes les questions (Q1→Qn)</option>
-          </select>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportSessionJSON()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow transition">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            Envoyer toutes au PC (.json)
+          </button>
+          <button onclick="gradeAllPendingCopies()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow transition">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            Corriger tout maintenant
+          </button>
         </div>
       </div>
 
@@ -214,6 +207,10 @@
           <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
             <button onclick="saveCurrentPagesOnly()" class="flex-1 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
               Enregistrer pour plus tard
+            </button>
+            <button onclick="sendCurrentCopyToPC()" class="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow transition">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              Envoyer au PC
             </button>
             <button onclick="finishAndAnalyze()" class="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow transition">
               <i data-lucide="sparkles" class="w-4 h-4"></i>
@@ -357,13 +354,17 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <label class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
-              Importer Examen (PDF/Img)
-              <input type="file" accept="image/*,.pdf" onchange="handleExamFileImport(event, 'exam')" class="hidden" />
+              Importer Examen (PDF/Img/Docx)
+              <input type="file" accept="image/*,.pdf,.docx,.txt" onchange="handleExamFileImport(event, 'exam')" class="hidden" />
             </label>
             <label class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
-              Importer Corrigé (PDF/Img)
-              <input type="file" accept="image/*,.pdf" onchange="handleExamFileImport(event, 'correction')" class="hidden" />
+              Importer Corrigé (PDF/Img/Docx)
+              <input type="file" accept="image/*,.pdf,.docx,.txt" onchange="handleExamFileImport(event, 'correction')" class="hidden" />
             </label>
+            <button onclick="extractRubricFromCorrection()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              Extraire réponses (IA)
+            </button>
           </div>
         </div>
         <div id="reference-files-status" class="text-xs text-slate-600 flex flex-wrap gap-3"></div>
@@ -376,6 +377,7 @@
           <p class="text-xs text-slate-500">Exportez ou réimportez vos étudiants, corrigés Q1–Q4 et copies scannées en un clic.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <button onclick="recoverOldLocalData()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Récupérer anciennes données</button>
           <button onclick="exportSessionJSON()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Exporter JSON</button>
           <label class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
             Importer JSON
@@ -557,7 +559,7 @@
       });
       document.querySelectorAll('.tab-btn').forEach(btn => {
         const active = btn.dataset.tab === tab;
-        btn.className = `tab-btn py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${active ? 'bg-white text-slate-900 shadow' : 'text-slate-300 hover:text-white'}`;
+        btn.className = `tab-btn py-2.5 px-3 rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition ${active ? 'bg-white text-slate-900 shadow' : 'text-slate-300 hover:text-white'}`;
       });
       if (tab === 'notes') renderNotesTab();
       if (tab === 'rubric') renderRubricTab();
@@ -597,28 +599,39 @@
       const total = students.length;
       const pending = Math.max(0, total - graded - absent);
 
-      document.getElementById('stat-total').textContent = total;
-      document.getElementById('stat-graded').textContent = graded;
-      document.getElementById('stat-absent').textContent = absent;
-      document.getElementById('stat-pending').textContent = pending;
-      document.getElementById('notes-tab-label').textContent = `Notes (${graded})`;
+      const statTotal = document.getElementById('stat-total');
+      const statGraded = document.getElementById('stat-graded');
+      const statAbsent = document.getElementById('stat-absent');
+      const statPending = document.getElementById('stat-pending');
+      const notesTabLabel = document.getElementById('notes-tab-label');
+
+      if (statTotal) statTotal.textContent = total;
+      if (statGraded) statGraded.textContent = graded;
+      if (statAbsent) statAbsent.textContent = absent;
+      if (statPending) statPending.textContent = pending;
+      if (notesTabLabel) notesTabLabel.textContent = `Notes (${graded})`;
 
       // Bandeau copies avec photos en attente
       const pendingBatch = Object.entries(records).filter(([_, r]) => r.pages && r.pages.length > 0 && r.status !== 'graded');
       const banner = document.getElementById('pending-batch-banner');
-      if (pendingBatch.length > 0) {
-        banner.classList.remove('hidden');
-        document.getElementById('pending-batch-text').textContent = `${pendingBatch.length} copie(s) photographiée(s) en attente de correction IA`;
-      } else {
-        banner.classList.add('hidden');
+      if (banner) {
+        if (pendingBatch.length > 0) {
+          banner.classList.remove('hidden');
+          const pendingText = document.getElementById('pending-batch-text');
+          if (pendingText) pendingText.textContent = `${pendingBatch.length} copie(s) photographiée(s) en attente de correction IA`;
+        } else {
+          banner.classList.add('hidden');
+        }
       }
 
       // Menu déroulant mode de correction
       const modeSel = document.getElementById('grading-mode-select');
-      const curMode = modeSel.value || 'ALL';
-      modeSel.innerHTML = `<option value="ALL">Mode : Toutes les questions (Q1→Qn)</option>` +
-        rubric.map(r => `<option value="${r.id}">Uniquement ${r.id} (${r.max} pts)</option>`).join('');
-      modeSel.value = rubric.some(r => r.id === curMode) || curMode === 'ALL' ? curMode : 'ALL';
+      if (modeSel) {
+        const curMode = modeSel.value || 'ALL';
+        modeSel.innerHTML = `<option value="ALL">Mode : Toutes les questions (Q1→Qn)</option>` +
+          rubric.map(r => `<option value="${r.id}">Uniquement ${r.id} (${r.max} pts)</option>`).join('');
+        modeSel.value = rubric.some(r => r.id === curMode) || curMode === 'ALL' ? curMode : 'ALL';
+      }
 
       renderStudentCard();
       renderCapturedPages();
@@ -792,455 +805,35 @@
       refreshAllUI();
     };
 
-    // ---------- Appel API Gemini avec réessai automatique ----------
-    async function callGeminiWithRetry(apiKey, parts, retries = 3) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${encodeURIComponent(apiKey)}`;
-      for (let attempt = 1; attempt <= retries; attempt++) {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
-          })
-        });
-        if (res.ok) return await res.json();
-        const errText = await res.text();
-        if ((res.status === 503 || res.status === 429) && attempt < retries) {
-          showToast(`Serveur Gemini saturé (${res.status}). Nouvel essai ${attempt}/${retries}...`, 'warning');
-          await new Promise(r => setTimeout(r, 2000 * attempt));
-          continue;
-        }
-        throw new Error(`Erreur API Gemini (${res.status}) : ${errText.slice(0, 180)}`);
-      }
-    }
-
-    // ---------- Correction IA séquentielle question par question ----------
-    async function gradeStudentByQuestions(apogee, pagesToGrade, targetMode = 'ALL') {
-      const apiKey = (localStorage.getItem('slgc_gemini_key') || '').trim();
-      if (!apiKey) throw new Error('Clé API Gemini manquante. Ajoutez-la dans l\'onglet Barème.');
-      if (!pagesToGrade || pagesToGrade.length === 0) throw new Error('Aucune photo pour cette copie.');
-
-      const questionsToRun = targetMode === 'ALL' ? rubric : rubric.filter(r => r.id === targetMode);
-      const existingRec = records[apogee] || { status: 'graded', totalScore: 0, maxScore: 20, questions: [], pages: pagesToGrade, stamps: {} };
-      const qMap = new Map((existingRec.questions || []).map(q => [q.id, q]));
-      const stampsMap = { ...(existingRec.stamps || {}) };
-      const fewShotText = (document.getElementById('fewshot-text')?.value || '').trim();
-
-      const progressEl = document.getElementById('grading-progress-text');
-      progressEl.classList.remove('hidden');
-
-      for (let qi = 0; qi < questionsToRun.length; qi++) {
-        const q = questionsToRun[qi];
-        progressEl.textContent = `Correction en cours : ${q.id} (${qi + 1}/${questionsToRun.length})...`;
-
-        const prompt = `Tu es un professeur universitaire correcteur exigeant mais juste.
-Corrige UNIQUEMENT la question ${q.id} ("${q.label}", note maximale: ${q.max} points).
-${q.expected ? `Corrigé / critères attendus : ${q.expected}` : ''}
-${fewShotText && targetMode !== 'ALL' ? `Exemple de correction du professeur : ${fewShotText}` : ''}
-
-RÈGLES IMPORTANTES :
-1. Si les idées clés de la question ${q.id} sont justes, attribue la note maximale (${q.max}/${q.max}) sans retirer de points arbitrairement.
-2. Place un tampon "V" (juste) ou "O" (faux/incomplet) pour CHAQUE sous-question (ex: ${q.id}-1, ${q.id}-2, ${q.id}-3) en indiquant son numéro de page (1-indexé) et sa position relative (x, y entre 0.1 et 0.9).
-
-Réponds STRICTEMENT au format JSON :
-{
-  "score": number,
-  "comment": "explication complète et claire en français",
-  "stamps": [
-    { "subLabel": "${q.id}-1", "page": 1, "x": 0.8, "y": 0.25, "type": "V" }
-  ]
-}`;
-
-        const parts = [{ text: prompt }];
-        if (targetMode !== 'ALL' && fewShotImages.length > 0) {
-          parts.push({ text: 'Images de la copie modèle corrigée par le professeur :' });
-          fewShotImages.forEach(img => {
-            parts.push({ inlineData: { mimeType: 'image/jpeg', data: img.split(',')[1] } });
-          });
-        }
-        pagesToGrade.forEach((img, idx) => {
-          parts.push({ text: `Page ${idx + 1} de la copie de l'étudiant :` });
-          parts.push({ inlineData: { mimeType: 'image/jpeg', data: img.split(',')[1] } });
-        });
-
-        const data = await callGeminiWithRetry(apiKey, parts);
-        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        let parsed = {};
-        try { parsed = JSON.parse(raw); } catch { parsed = { score: 0, comment: raw, stamps: [] }; }
-
-        const score = Math.max(0, Math.min(q.max, Number(parsed.score) || 0));
-        qMap.set(q.id, {
-          id: q.id,
-          label: q.label,
-          score: Number(score.toFixed(2)),
-          max: q.max,
-          comment: parsed.comment || '',
-          stamps: Array.isArray(parsed.stamps) ? parsed.stamps : []
-        });
-
-        // Enregistrer les tampons par page
-        (parsed.stamps || []).forEach(s => {
-          const pIdx = Math.max(0, Math.min(pagesToGrade.length - 1, (Number(s.page) || 1) - 1));
-          if (!stampsMap[pIdx]) stampsMap[pIdx] = [];
-          stampsMap[pIdx].push({
-            subLabel: s.subLabel || q.id,
-            x: Number(s.x) || 0.85,
-            y: Number(s.y) || 0.25,
-            type: s.type === 'V' ? 'V' : 'O'
-          });
-        });
-      }
-
-      progressEl.classList.add('hidden');
-      const finalQuestions = rubric.map(r => qMap.get(r.id)).filter(Boolean);
-      const totalScore = Number(finalQuestions.reduce((acc, q) => acc + (Number(q.score) || 0), 0).toFixed(2));
-      const maxScore = Number(rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0).toFixed(2));
-
-      cloudSaveRecord(apogee, {
-        status: 'graded',
-        totalScore,
-        maxScore,
-        questions: finalQuestions,
-        pages: pagesToGrade,
-        stamps: stampsMap
-      });
-    }
-
-    window.finishAndAnalyze = async () => {
+    window.sendCurrentCopyToPC = () => {
       if (!students.length) return;
       const st = students[currentStudentIndex];
-      const pagesToGrade = currentPages.length > 0 ? [...currentPages] : (records[st.apogee]?.pages || []);
-      if (!pagesToGrade.length) { showToast('Photographiez au moins une page avant de corriger.', 'warning'); return; }
-      const targetMode = document.getElementById('grading-mode-select').value;
-      try {
-        await gradeStudentByQuestions(st.apogee, pagesToGrade, targetMode);
+      if (currentPages.length > 0) {
+        const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: 20, questions: [], pages: [], stamps: {} };
+        cloudSaveRecord(st.apogee, { ...existing, pages: [...currentPages] });
         currentPages = [];
         refreshAllUI();
-        showToast(`${st.name} corrigé avec succès !`, 'success');
-      } catch (e) {
-        document.getElementById('grading-progress-text').classList.add('hidden');
-        showToast(e.message, 'error');
       }
+      exportSessionJSON();
+      showToast(`Copie de ${st.name} prête à être transférée sur le PC (fichier .json téléchargé).`, 'success');
     };
 
-    window.gradeAllPendingCopies = async () => {
-      const pendingBatch = Object.entries(records).filter(([_, r]) => r.pages && r.pages.length > 0 && r.status !== 'graded');
-      for (const [apogee, rec] of pendingBatch) {
-        try {
-          await gradeStudentByQuestions(apogee, rec.pages, 'ALL');
-        } catch (e) {
-          showToast(e.message, 'error');
-          break;
-        }
-      }
-      refreshAllUI();
-    };
-
-    // ---------- Onglet Notes & Statistiques ----------
-    function renderNotesTab() {
-      const gradedList = Object.values(records).filter(r => r.status === 'graded');
-      const count = gradedList.length;
-      document.getElementById('kpi-count').textContent = count;
-      document.getElementById('hist-total').textContent = `${count} copie(s)`;
-
-      if (count > 0) {
-        const scores = gradedList.map(r => Number(r.totalScore) || 0);
-        const avg = (scores.reduce((a, b) => a + b, 0) / count).toFixed(2);
-        const pass = Math.round((scores.filter(s => s >= 10).length / count) * 100);
-        document.getElementById('kpi-avg').textContent = `${avg} / 20`;
-        document.getElementById('kpi-minmax').textContent = `${Math.min(...scores).toFixed(2)} / ${Math.max(...scores).toFixed(2)}`;
-        document.getElementById('kpi-pass').textContent = `${pass} %`;
-
-        document.getElementById('h-b1').textContent = scores.filter(s => s < 5).length;
-        document.getElementById('h-b2').textContent = scores.filter(s => s >= 5 && s < 10).length;
-        document.getElementById('h-b3').textContent = scores.filter(s => s >= 10 && s < 12).length;
-        document.getElementById('h-b4').textContent = scores.filter(s => s >= 12 && s < 15).length;
-        document.getElementById('h-b5').textContent = scores.filter(s => s >= 15).length;
-
-        const qContainer = document.getElementById('question-stats-container');
-        qContainer.innerHTML = rubric.map(r => {
-          const ok = gradedList.filter(rec => {
-            const q = (rec.questions || []).find(item => item.id === r.id);
-            return q && q.score >= r.max * 0.5;
-          }).length;
-          const pct = Math.round((ok / count) * 100);
-          return `
-            <div class="space-y-1">
-              <div class="flex justify-between font-bold text-slate-700"><span>${r.id} — ${r.label}</span><span>${pct} % (${ok}/${count})</span></div>
-              <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div>
-            </div>
-          `;
-        }).join('');
-      }
-      renderNotesTable();
-    }
-
-    window.renderNotesTable = () => {
-      const q = (document.getElementById('notes-search')?.value || '').toLowerCase();
-      const filter = document.getElementById('notes-filter')?.value || 'ALL';
-      const tbody = document.getElementById('notes-table-body');
-
-      tbody.innerHTML = students.filter(s => {
-        const rec = records[s.apogee] || { status: 'pending' };
-        if (filter !== 'ALL' && rec.status !== filter) return false;
-        return s.name.toLowerCase().includes(q) || String(s.apogee).toLowerCase().includes(q);
-      }).map(s => {
-        const rec = records[s.apogee] || { status: 'pending' };
-        const stBadge = rec.status === 'graded'
-          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Corrigé</span>'
-          : rec.status === 'absent'
-            ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">Absent</span>'
-            : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold">En attente</span>';
-        const vCount = Object.values(rec.stamps || {}).flat().filter(x => x.type === 'V').length;
-        const oCount = Object.values(rec.stamps || {}).flat().filter(x => x.type === 'O').length;
-        const voHtml = rec.status === 'graded' ? `<span class="text-emerald-600 font-bold">V:${vCount}</span> <span class="text-rose-600 font-bold">O:${oCount}</span>` : '—';
-
-        return `
-          <tr class="hover:bg-slate-50">
-            <td class="px-3 py-2.5 font-mono text-slate-600">${s.apogee}</td>
-            <td class="px-3 py-2.5 font-bold text-slate-900">${s.name}</td>
-            <td class="px-3 py-2.5">${stBadge}</td>
-            <td class="px-3 py-2.5 font-extrabold">${rec.status === 'graded' ? rec.totalScore : '—'}</td>
-            <td class="px-3 py-2.5">${voHtml}</td>
-            <td class="px-3 py-2.5 text-right space-x-1">
-              <button onclick="openDetailModal('${s.apogee}')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white font-bold">Voir</button>
-              <button onclick="exportStudentPDF('${s.apogee}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold">PDF</button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    };
-
-    // ---------- Modale Détail, Ajouter Pages, Transférer Copie ----------
-    window.openDetailModal = (apogee) => {
-      detailApogee = String(apogee);
-      const st = students.find(s => String(s.apogee) === detailApogee);
-      const rec = records[detailApogee] || { status: 'pending', totalScore: 0, maxScore: 20, questions: [], pages: [], stamps: {} };
-
-      document.getElementById('detail-title').textContent = st ? `${st.name} (${st.apogee})` : detailApogee;
-      document.getElementById('detail-subtitle').textContent = rec.status === 'graded' ? `Note finale : ${rec.totalScore} / ${rec.maxScore || 20}` : 'Copie non corrigée';
-
-      document.getElementById('detail-questions').innerHTML = (rec.questions || []).map(q => `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-          <div class="flex justify-between font-extrabold text-slate-900">
-            <span>${q.id} — ${q.label}</span>
-            <span>${q.score} / ${q.max}</span>
-          </div>
-          <p class="text-slate-600 leading-relaxed">${q.comment || ''}</p>
-        </div>
-      `).join('') || '<p class="text-xs text-slate-400">Aucune correction enregistrée.</p>';
-
-      document.getElementById('detail-pages').innerHTML = (rec.pages || []).map((src, idx) => {
-        const pageStamps = (rec.stamps || {})[idx] || [];
-        return `
-          <div class="relative rounded-2xl overflow-hidden border border-slate-300 bg-slate-100">
-            <img src="${src}" class="w-full h-auto block" />
-            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-slate-900/75 text-white text-[10px] font-bold">Page ${idx + 1}</span>
-            ${pageStamps.map(sp => `
-              <div style="left:${(sp.x || 0.85) * 100}%; top:${(sp.y || 0.25) * 100}%;" class="absolute -translate-x-1/2 -translate-y-1/2 px-2 py-0.5 rounded-full text-[11px] font-extrabold shadow ${sp.type === 'V' ? 'stamp-v' : 'stamp-o'}">
-                ${sp.type} <span class="text-[9px] opacity-90">${sp.subLabel || ''}</span>
-              </div>
-            `).join('')}
-          </div>
-        `;
-      }).join('');
-
-      document.getElementById('detail-modal').classList.remove('hidden');
-      if (window.lucide) lucide.createIcons();
-    };
-
-    window.closeDetailModal = () => document.getElementById('detail-modal').classList.add('hidden');
-
-    window.addMorePagesToStudent = () => {
-      if (!detailApogee) return;
-      const idx = students.findIndex(s => String(s.apogee) === String(detailApogee));
-      if (idx !== -1) currentStudentIndex = idx;
-      currentPages = [...(records[detailApogee]?.pages || [])];
-      closeDetailModal();
-      switchTab('scan');
-      renderCapturedPages();
-      showToast('Ajoutez les pages manquantes puis cliquez sur « Terminer et corriger la copie ».', 'info');
-    };
-
-    window.regradeCurrentStudent = async () => {
-      if (!detailApogee || !records[detailApogee]?.pages?.length) {
-        showToast('Aucune photo sauvegardée pour cet étudiant.', 'warning');
-        return;
-      }
-      try {
-        await gradeStudentByQuestions(detailApogee, records[detailApogee].pages, 'ALL');
-        openDetailModal(detailApogee);
-        refreshAllUI();
-        showToast('Copie re-corrigée avec succès !', 'success');
-      } catch (e) {
-        showToast(e.message, 'error');
-      }
-    };
-
-    window.openTransferCopyModal = () => {
-      if (!detailApogee || !records[detailApogee]) return;
-      const srcStudent = students.find(s => String(s.apogee) === String(detailApogee));
-      document.getElementById('transfer-source-name').textContent = srcStudent ? `${srcStudent.name} (${srcStudent.apogee})` : detailApogee;
-      document.getElementById('transfer-target-select').innerHTML = students
-        .filter(s => String(s.apogee) !== String(detailApogee))
-        .map(s => `<option value="${s.apogee}">${s.name} (${s.apogee})</option>`).join('');
-      document.getElementById('transfer-copy-modal').classList.remove('hidden');
-      if (window.lucide) lucide.createIcons();
-    };
-
-    window.confirmTransferCopy = () => {
-      const targetApogee = document.getElementById('transfer-target-select').value;
-      if (!detailApogee || !targetApogee || targetApogee === detailApogee) return;
-      const srcRec = records[detailApogee];
-      if (!srcRec) return;
-
-      const clonedRec = JSON.parse(JSON.stringify(srcRec));
-      cloudSaveRecord(targetApogee, clonedRec);
-      cloudSaveRecord(detailApogee, {
-        status: 'pending',
-        totalScore: 0,
-        maxScore: Number(rubric.reduce((acc, r) => acc + r.max, 0).toFixed(2)),
-        questions: [],
-        pages: [],
-        stamps: {}
-      });
-
-      document.getElementById('transfer-copy-modal').classList.add('hidden');
-      closeDetailModal();
-      refreshAllUI();
-      showToast(`Copie transférée vers ${targetApogee} !`, 'success');
-    };
-
-    // ---------- Export PDF complet & ZIP & CSV ----------
-    async function buildStudentPDFBlob(apogee) {
-      const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF();
-      const st = students.find(s => String(s.apogee) === String(apogee)) || { name: apogee, apogee };
-      const rec = records[apogee] || { status: 'pending', totalScore: 0, maxScore: 20, questions: [], pages: [] };
-
-      pdf.setFontSize(16);
-      pdf.text('CMEGC — Correction IA', 15, 20);
-      pdf.setFontSize(11);
-      pdf.text(`Étudiant : ${st.name} (Code : ${st.apogee})`, 15, 30);
-      pdf.text(`Note finale : ${rec.totalScore} / ${rec.maxScore || 20}`, 15, 38);
-
-      let y = 50;
-      (rec.questions || []).forEach(q => {
-        pdf.setFont(undefined, 'bold');
-        pdf.text(`${q.id} (${q.score}/${q.max}) :`, 15, y);
-        pdf.setFont(undefined, 'normal');
-        const lines = pdf.splitTextToSize(q.comment || '', 175);
-        y += 6;
-        pdf.text(lines, 15, y);
-        y += lines.length * 5.5 + 4;
-        if (y > 270) { pdf.addPage(); y = 20; }
-      });
-
-      (rec.pages || []).forEach((src, idx) => {
-        pdf.addPage();
-        pdf.setFontSize(10);
-        pdf.text(`Copie de ${st.name} — Page ${idx + 1}`, 15, 12);
-        pdf.addImage(src, 'JPEG', 10, 16, 190, 260, undefined, 'FAST');
-      });
-
-      return pdf.output('blob');
-    }
-
-    window.exportStudentPDF = async (apogee) => {
-      const blob = await buildStudentPDFBlob(apogee);
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Copie_${apogee}_annotee.pdf`;
-      a.click();
-    };
-
-    window.exportAllPDFZip = async () => {
-      const zip = new JSZip();
-      const graded = Object.keys(records).filter(k => records[k].status === 'graded');
-      if (!graded.length) { showToast('Aucune copie corrigée à exporter.', 'warning'); return; }
-      showToast(`Génération du ZIP (${graded.length} copies)...`, 'info');
-      for (const apogee of graded) {
-        const blob = await buildStudentPDFBlob(apogee);
-        zip.file(`Copie_${apogee}_annotee.pdf`, blob);
-      }
-      const content = await zip.generateAsync({ type: 'blob' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(content);
-      a.download = `CMEGC_${sessionId}_copies.zip`;
-      a.click();
-    };
-
-    window.exportCSV = () => {
-      const rows = [['Apogee', 'Nom', 'Statut', 'Note']];
-      students.forEach(s => {
-        const r = records[s.apogee] || { status: 'pending', totalScore: '' };
-        rows.push([s.apogee, s.name, r.status, r.status === 'graded' ? r.totalScore : '']);
-      });
-      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Notes_${sessionId}.csv`;
-      a.click();
-    };
-
-    // ---------- Barème & Gestion étudiants ----------
-    window.saveGeminiKey = () => {
-      const val = document.getElementById('gemini-key-input').value.trim();
-      localStorage.setItem('slgc_gemini_key', val);
-      showToast('Clé API Gemini enregistrée !', 'success');
-    };
-
-    function renderRubricTab() {
-      document.getElementById('rubric-students-count').textContent = students.length;
-      const totalPts = rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0);
-      document.getElementById('rubric-total-pts').textContent = totalPts;
-
-      const refStatus = document.getElementById('reference-files-status');
-      if (refStatus) {
-        refStatus.innerHTML = `
-          <span>Examen : <strong class="${referenceFiles.exam ? 'text-emerald-600' : 'text-slate-400'}">${referenceFiles.exam ? referenceFiles.exam.name : 'Non importé'}</strong></span>
-          <span>Corrigé : <strong class="${referenceFiles.correction ? 'text-emerald-600' : 'text-slate-400'}">${referenceFiles.correction ? referenceFiles.correction.name : 'Non importé'}</strong></span>
-        `;
-      }
-
-      document.getElementById('rubric-list').innerHTML = rubric.map((r, i) => `
-        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-          <input value="${r.id}" onchange="rubric[${i}].id=this.value;persistLocalState();refreshAllUI();" class="md:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
-          <input value="${r.label}" onchange="rubric[${i}].label=this.value;persistLocalState();" class="md:col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
-          <input type="number" step="0.5" value="${r.max}" onchange="rubric[${i}].max=Number(this.value)||0;persistLocalState();renderRubricTab();" class="md:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
-          <input value="${r.expected || ''}" placeholder="Corrigé attendu..." onchange="rubric[${i}].expected=this.value;persistLocalState();" class="md:col-span-3 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
-          <button onclick="rubric.splice(${i},1);persistLocalState();renderRubricTab();" class="md:col-span-1 px-2 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold">×</button>
-        </div>
-      `).join('');
-    }
-
-    window.addRubricQuestion = () => {
-      rubric.push({ id: `Q${rubric.length + 1}`, label: `Question ${rubric.length + 1}`, max: 5, expected: '' });
-      persistLocalState();
-      renderRubricTab();
-    };
-
-    window.handleExamFileImport = async (e, type) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const dataUrl = file.type.startsWith('image/') ? await compressImageFile(file, 1400, 0.8) : await fileToDataUrl(file);
-      referenceFiles[type] = { name: file.name, type: file.type, dataUrl };
-      persistLocalState();
-      renderRubricTab();
-      showToast(`${type === 'exam' ? 'Sujet d\'examen' : 'Corrigé type'} importé (${file.name})`, 'success');
-      e.target.value = '';
-    };
-
+    // ---------- Sauvegarde & Restauration JSON (Téléphone -> PC) ----------
     window.exportSessionJSON = () => {
-      const payload = { sessionId, students, rubric, records, referenceFiles };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const payload = {
+        sessionId,
+        exportedAt: new Date().toISOString(),
+        students,
+        rubric,
+        records,
+        referenceFiles
+      };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `CMEGC_${sessionId}_sauvegarde.json`;
+      a.download = `CMEGC_${sessionId}_session.json`;
       a.click();
-      showToast('Sauvegarde JSON téléchargée !', 'success');
+      showToast('Fichier de session (.json) exporté !', 'success');
     };
 
     window.importSessionJSON = (e) => {
@@ -1252,11 +845,11 @@ Réponds STRICTEMENT au format JSON :
           const data = JSON.parse(ev.target.result);
           if (Array.isArray(data.students)) students = data.students;
           if (Array.isArray(data.rubric)) rubric = data.rubric;
-          if (data.records && typeof data.records === 'object') records = data.records;
+          if (data.records && typeof data.records === 'object') records = { ...records, ...data.records };
           if (data.referenceFiles) referenceFiles = data.referenceFiles;
           persistLocalState();
           refreshAllUI();
-          showToast('Session restaurée avec succès !', 'success');
+          showToast('Session et copies importées sur le PC avec succès !', 'success');
         } catch (err) {
           showToast('Fichier JSON invalide.', 'error');
         }
@@ -1265,84 +858,33 @@ Réponds STRICTEMENT au format JSON :
       e.target.value = '';
     };
 
-    window.openAddStudentModal = () => {
-      const apogee = prompt('Code Apogée :');
-      const name = prompt('Nom & Prénom :');
-      if (apogee && name) {
-        students.push({ apogee: apogee.trim(), name: name.trim() });
+    // ---------- Récupération des anciennes données du navigateur ----------
+    window.recoverOldLocalData = () => {
+      let foundCount = 0;
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || key === STORAGE_PREFIX() + 'records' || key === STORAGE_PREFIX() + 'students') continue;
+        if (key.includes('records') || key.includes('copies') || key.includes('cmegc_') || key.includes('slgc_')) {
+          try {
+            const parsed = JSON.parse(localStorage.getItem(key));
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && key.toLowerCase().includes('record')) {
+              const keys = Object.keys(parsed);
+              if (keys.length > 0) {
+                records = { ...parsed, ...records };
+                foundCount += keys.length;
+              }
+            }
+          } catch {}
+        }
+      }
+      if (foundCount > 0) {
         persistLocalState();
         refreshAllUI();
+        showToast(`${foundCount} ancienne(s) copie(s) récupérée(s) depuis le navigateur !`, 'success');
+      } else {
+        showToast('Aucune ancienne copie trouvée dans le stockage local de ce PC.', 'warning');
       }
     };
-
-    window.openStudentsModal = () => {
-      const list = document.getElementById('students-modal-list');
-      list.innerHTML = students.map((s, i) => `
-        <div class="py-2 flex items-center justify-between gap-2 text-xs">
-          <div><span class="font-mono text-slate-500">${s.apogee}</span> — <strong class="text-slate-900">${s.name}</strong></div>
-          <button onclick="editStudentApogee(${i})" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">✎ Modifier Apogée</button>
-        </div>
-      `).join('');
-      document.getElementById('students-modal').classList.remove('hidden');
-    };
-
-    window.editStudentApogee = (idx) => {
-      const st = students[idx];
-      if (!st) return;
-      const newApogee = prompt(`Nouveau code Apogée pour ${st.name} :`, st.apogee);
-      if (!newApogee || !newApogee.trim() || newApogee.trim() === String(st.apogee)) return;
-      st.apogee = newApogee.trim();
-      persistLocalState();
-      openStudentsModal();
-      refreshAllUI();
-      showToast('Code Apogée mis à jour !', 'success');
-    };
-
-    window.importStudentsFile = (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const wb = XLSX.read(ev.target.result, { type: 'binary' });
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
-        const imported = [];
-        rows.slice(1).forEach(r => {
-          if (r[0] && r[1]) imported.push({ apogee: String(r[0]).trim(), name: String(r[1]).trim() });
-        });
-        if (imported.length > 0) {
-          students = imported;
-          persistLocalState();
-          refreshAllUI();
-          showToast(`${imported.length} étudiants importés !`, 'success');
-        }
-      };
-      reader.readAsBinaryString(file);
-      e.target.value = '';
-    };
-
-    // ---------- Utilitaires images ----------
-    function fileToDataUrl(file) {
-      return new Promise(res => {
-        const r = new FileReader();
-        r.onload = e => res(e.target.result);
-        r.readAsDataURL(file);
-      });
-    }
-
-    function compressImageFile(file, maxW = 1280, quality = 0.78) {
-      return new Promise(res => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const scale = Math.min(1, maxW / img.width);
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          res(canvas.toDataURL('image/jpeg', quality));
-        };
-        fileToDataUrl(file).then(src => img.src = src);
-      });
-    }
 
     // ---------- Démarrage ----------
     loadLocalState();
