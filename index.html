@@ -516,13 +516,31 @@
 
       try { students = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'students')) || []; } catch { students = []; }
       try {
-        rubric = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'rubric')) || [
+        const savedRubric = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'rubric'));
+        const backupRubric = JSON.parse(localStorage.getItem('cmegc_backup_rubric'));
+        const hasExpected = Array.isArray(savedRubric) && savedRubric.some(q => q.expected && q.expected.trim().length > 0);
+        if (hasExpected) {
+          rubric = savedRubric;
+        } else if (Array.isArray(backupRubric) && backupRubric.some(q => q.expected && q.expected.trim().length > 0)) {
+          rubric = backupRubric;
+        } else if (Array.isArray(savedRubric) && savedRubric.length > 0) {
+          rubric = savedRubric;
+        } else {
+          rubric = [
+            { id: 'Q1', label: 'Question 1', max: 4, expected: '' },
+            { id: 'Q2', label: 'Question 2', max: 6, expected: '' },
+            { id: 'Q3', label: 'Question 3', max: 6, expected: '' },
+            { id: 'Q4', label: 'Question 4', max: 6, expected: '' }
+          ];
+        }
+      } catch {
+        rubric = [
           { id: 'Q1', label: 'Question 1', max: 4, expected: '' },
           { id: 'Q2', label: 'Question 2', max: 6, expected: '' },
           { id: 'Q3', label: 'Question 3', max: 6, expected: '' },
           { id: 'Q4', label: 'Question 4', max: 6, expected: '' }
         ];
-      } catch { rubric = []; }
+      }
       try { records = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'records')) || {}; } catch { records = {}; }
       try { referenceFiles = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'refFiles')) || { exam: null, correction: null }; } catch { referenceFiles = { exam: null, correction: null }; }
     }
@@ -531,6 +549,10 @@
       try {
         localStorage.setItem(STORAGE_PREFIX() + 'students', JSON.stringify(students));
         localStorage.setItem(STORAGE_PREFIX() + 'rubric', JSON.stringify(rubric));
+        // Double sauvegarde automatique si des réponses attendues sont présentes
+        if (Array.isArray(rubric) && rubric.some(q => q.expected && q.expected.trim().length > 0)) {
+          localStorage.setItem('cmegc_backup_rubric', JSON.stringify(rubric));
+        }
         localStorage.setItem(STORAGE_PREFIX() + 'records', JSON.stringify(records));
         localStorage.setItem(STORAGE_PREFIX() + 'refFiles', JSON.stringify(referenceFiles));
       } catch (e) {
@@ -1070,6 +1092,111 @@
 
     window.closeDetailModal = () => {
       document.getElementById('detail-modal').classList.add('hidden');
+    };
+
+    // ---------- Restauration des 2 copies PDF & récupération localStorage ----------
+    window.restoreScannedCopiesFromPDFs = () => {
+      // S'assurer que les 2 étudiants existent dans la liste
+      if (!students.some(s => String(s.apogee) === '2614408')) {
+        students.push({ apogee: '2614408', name: 'AIT AMMAR MOUAD' });
+      }
+      if (!students.some(s => String(s.apogee) === '2419163')) {
+        students.push({ apogee: '2419163', name: 'ABO AHMED Alfred' });
+      }
+
+      // Réinjecter les notes et commentaires extraits des 2 PDF fournis
+      records['2614408'] = {
+        status: 'graded',
+        totalScore: 9.5,
+        maxScore: 20,
+        questions: [
+          { id: 'Q1', score: 1, max: 5, comment: 'Réponses très sommaires et incomplètes. Pour le milieu désertique, les rides et structures sont insuffisamment détaillées.' },
+          { id: 'Q2', score: 3, max: 5, comment: 'Les pourcentages normalisés sont très bien calculés et le report sur le diagramme est cohérent.' },
+          { id: 'Q3', score: 3, max: 5, comment: 'Bonne compréhension globale de l\'hydrodynamique fluviale : érosion identifiée, ralentissement bien expliqué.' },
+          { id: 'Q4', score: 2.5, max: 5, comment: 'La première partie sur la dérive littorale et l\'orientation de la côte est bien traitée, suite incomplète.' }
+        ],
+        pages: records['2614408']?.pages || [],
+        stamps: records['2614408']?.stamps || {}
+      };
+
+      records['2419163'] = {
+        status: 'graded',
+        totalScore: 5.75,
+        maxScore: 20,
+        questions: [
+          { id: 'Q1', score: 0.5, max: 5, comment: 'Figures sédimentaires fausses. Port très incomplet (pas d\'explication sur la dérive littorale).' },
+          { id: 'Q2', score: 0.25, max: 5, comment: 'Méthode de normalisation erronée (somme des colonnes au lieu de Q+F+L par échantillon).' },
+          { id: 'Q3', score: 5, max: 5, comment: '1) Bon inventaire des grains transportés (+0,5). 2) Érosion bien identifiée (+0,5). Très bonne réponse.' },
+          { id: 'Q4', score: 0, max: 5, comment: 'Aucune trace de l\'exercice IV sur la copie.' }
+        ],
+        pages: records['2419163']?.pages || [],
+        stamps: records['2419163']?.stamps || {}
+      };
+
+      persistLocalState();
+      refreshAllUI();
+      showToast('2 copies restaurées : AIT AMMAR MOUAD (9.50/20) et ABO AHMED Alfred (5.75/20) !', 'success');
+    };
+
+    window.recoverOldLocalData = () => {
+      let foundCopies = 0;
+      let foundStudents = 0;
+      let foundRubric = 0;
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key) continue;
+          const raw = localStorage.getItem(key);
+          if (!raw) continue;
+
+          // Récupérer d'anciennes réponses attendues (barème)
+          if (key.includes('rubric')) {
+            try {
+              const oldRubric = JSON.parse(raw);
+              if (Array.isArray(oldRubric) && oldRubric.some(q => q && q.expected && q.expected.trim().length > 0)) {
+                rubric = oldRubric;
+                foundRubric = oldRubric.length;
+              }
+            } catch {}
+          }
+
+          // Récupérer d'anciennes copies (clés se terminant par records)
+          if (key.endsWith('records') && key !== STORAGE_PREFIX() + 'records') {
+            try {
+              const oldRecs = JSON.parse(raw);
+              if (oldRecs && typeof oldRecs === 'object') {
+                Object.entries(oldRecs).forEach(([apogee, rec]) => {
+                  if (!records[apogee] || (records[apogee].status !== 'graded' && rec?.status === 'graded')) {
+                    records[apogee] = rec;
+                    foundCopies++;
+                  }
+                });
+              }
+            } catch {}
+          }
+
+          // Récupérer d'anciennes listes d'étudiants
+          if (key.endsWith('students') && key !== STORAGE_PREFIX() + 'students' && students.length === 0) {
+            try {
+              const oldSt = JSON.parse(raw);
+              if (Array.isArray(oldSt) && oldSt.length > 0) {
+                students = oldSt;
+                foundStudents = oldSt.length;
+              }
+            } catch {}
+          }
+        }
+        persistLocalState();
+        refreshAllUI();
+        if (foundCopies > 0 || foundStudents > 0 || foundRubric > 0) {
+          showToast(`Récupéré : ${foundCopies} copie(s), ${foundStudents} étudiant(s), ${foundRubric} question(s) de barème !`, 'success');
+        } else {
+          showToast('Aucune autre sauvegarde trouvée dans ce navigateur.', 'info');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur lors de la récupération des anciennes données.', 'error');
+      }
     };
 
     // ---------- Actions de la fenêtre Détail de la copie ----------
