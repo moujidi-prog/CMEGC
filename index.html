@@ -345,6 +345,45 @@
         </div>
       </div>
 
+      <!-- Importer Sujet d'examen & Corrigé type -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+              <i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i>
+              Sujet d'examen & Corrigé type
+            </h3>
+            <p class="text-xs text-slate-500">Importez votre sujet d'examen et/ou le corrigé (PDF ou image) pour pré-remplir Q1, Q2, Q3, Q4.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
+              Importer Examen (PDF/Img)
+              <input type="file" accept="image/*,.pdf" onchange="handleExamFileImport(event, 'exam')" class="hidden" />
+            </label>
+            <label class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+              Importer Corrigé (PDF/Img)
+              <input type="file" accept="image/*,.pdf" onchange="handleExamFileImport(event, 'correction')" class="hidden" />
+            </label>
+          </div>
+        </div>
+        <div id="reference-files-status" class="text-xs text-slate-600 flex flex-wrap gap-3"></div>
+      </div>
+
+      <!-- Sauvegarde / Restauration JSON -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-800">Sauvegarde & Restauration de la session</h3>
+          <p class="text-xs text-slate-500">Exportez ou réimportez vos étudiants, corrigés Q1–Q4 et copies scannées en un clic.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportSessionJSON()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Exporter JSON</button>
+          <label class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
+            Importer JSON
+            <input type="file" accept=".json" onchange="importSessionJSON(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
       <!-- Barème des questions -->
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -451,6 +490,7 @@
     let students = [];
     let rubric = [];
     let records = {};
+    let referenceFiles = { exam: null, correction: null };
     let currentStudentIndex = 0;
     let currentPages = [];
     let fewShotImages = [];
@@ -475,6 +515,7 @@
         ];
       } catch { rubric = []; }
       try { records = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'records')) || {}; } catch { records = {}; }
+      try { referenceFiles = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'refFiles')) || { exam: null, correction: null }; } catch { referenceFiles = { exam: null, correction: null }; }
     }
 
     function persistLocalState() {
@@ -482,6 +523,7 @@
         localStorage.setItem(STORAGE_PREFIX() + 'students', JSON.stringify(students));
         localStorage.setItem(STORAGE_PREFIX() + 'rubric', JSON.stringify(rubric));
         localStorage.setItem(STORAGE_PREFIX() + 'records', JSON.stringify(records));
+        localStorage.setItem(STORAGE_PREFIX() + 'refFiles', JSON.stringify(referenceFiles));
       } catch (e) {
         showToast('Espace local plein. Exportez vos PDF pour libérer de la mémoire.', 'warning');
       }
@@ -1155,6 +1197,14 @@ Réponds STRICTEMENT au format JSON :
       const totalPts = rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0);
       document.getElementById('rubric-total-pts').textContent = totalPts;
 
+      const refStatus = document.getElementById('reference-files-status');
+      if (refStatus) {
+        refStatus.innerHTML = `
+          <span>Examen : <strong class="${referenceFiles.exam ? 'text-emerald-600' : 'text-slate-400'}">${referenceFiles.exam ? referenceFiles.exam.name : 'Non importé'}</strong></span>
+          <span>Corrigé : <strong class="${referenceFiles.correction ? 'text-emerald-600' : 'text-slate-400'}">${referenceFiles.correction ? referenceFiles.correction.name : 'Non importé'}</strong></span>
+        `;
+      }
+
       document.getElementById('rubric-list').innerHTML = rubric.map((r, i) => `
         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
           <input value="${r.id}" onchange="rubric[${i}].id=this.value;persistLocalState();refreshAllUI();" class="md:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
@@ -1170,6 +1220,49 @@ Réponds STRICTEMENT au format JSON :
       rubric.push({ id: `Q${rubric.length + 1}`, label: `Question ${rubric.length + 1}`, max: 5, expected: '' });
       persistLocalState();
       renderRubricTab();
+    };
+
+    window.handleExamFileImport = async (e, type) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const dataUrl = file.type.startsWith('image/') ? await compressImageFile(file, 1400, 0.8) : await fileToDataUrl(file);
+      referenceFiles[type] = { name: file.name, type: file.type, dataUrl };
+      persistLocalState();
+      renderRubricTab();
+      showToast(`${type === 'exam' ? 'Sujet d\'examen' : 'Corrigé type'} importé (${file.name})`, 'success');
+      e.target.value = '';
+    };
+
+    window.exportSessionJSON = () => {
+      const payload = { sessionId, students, rubric, records, referenceFiles };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `CMEGC_${sessionId}_sauvegarde.json`;
+      a.click();
+      showToast('Sauvegarde JSON téléchargée !', 'success');
+    };
+
+    window.importSessionJSON = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (Array.isArray(data.students)) students = data.students;
+          if (Array.isArray(data.rubric)) rubric = data.rubric;
+          if (data.records && typeof data.records === 'object') records = data.records;
+          if (data.referenceFiles) referenceFiles = data.referenceFiles;
+          persistLocalState();
+          refreshAllUI();
+          showToast('Session restaurée avec succès !', 'success');
+        } catch (err) {
+          showToast('Fichier JSON invalide.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
     };
 
     window.openAddStudentModal = () => {
