@@ -103,6 +103,27 @@
 
     <!-- ONGLET 1 : APPEL & SCAN -->
     <section id="tab-scan" class="space-y-4">
+      <!-- SÉLECTEUR DE MODE INTÉGRÉ DIRECTEMENT DANS APPEL & SCAN -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <p class="text-xs font-extrabold text-slate-800">Type de travail à corriger</p>
+            <p id="scan-mode-desc" class="text-[11px] text-slate-500">Mode <strong>Examen écrit</strong> : importez la liste des étudiants dans Barème et traitez-les un à un.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="applyGradingMode('exam')" id="scan-mode-btn-exam" class="px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-slate-900 text-white border-slate-900 shadow-sm">
+            Examen écrit (liste requise)
+          </button>
+          <button type="button" onclick="applyGradingMode('report')" id="scan-mode-btn-report" class="px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100">
+            Rapport TP / PFE (binôme / trinôme auto)
+          </button>
+        </div>
+      </div>
+
       <div id="pending-batch-banner" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2 text-indigo-800 text-xs font-bold">
           <i data-lucide="layers" class="w-4 h-4"></i>
@@ -130,16 +151,26 @@
 
           <select id="student-select" onchange="selectStudentByIndex(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:ring-2 focus:ring-slate-900"></select>
 
+          <div id="report-auto-notice" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+            <p class="font-extrabold flex items-center gap-1.5">
+              <i data-lucide="users" class="w-4 h-4 text-amber-600"></i>
+              Attribution automatique Binôme / Trinôme
+            </p>
+            <p class="text-[11px] text-amber-800 mt-1">
+              Importez votre liste dans <strong>Barème</strong> (pour repérer les non-rendus), puis chargez le <strong>PDF du rapport</strong>. L'IA extrait les membres du binôme/trinôme et attribue <strong>la même note individuellement à chacun</strong> (10 à 16, mention <strong>LEGC</strong>).
+            </p>
+          </div>
+
           <div class="bg-slate-900 text-white rounded-2xl p-5 space-y-2 shadow-inner">
             <div class="flex items-center justify-between gap-2">
-              <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold">Apogée : <span id="card-apogee">—</span></span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold">Apogée / ID : <span id="card-apogee">—</span></span>
               <span id="card-status-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold">En attente</span>
             </div>
             <h2 id="card-name" class="text-xl font-extrabold tracking-tight pt-1">Aucun étudiant</h2>
             <p id="card-score" class="text-sm font-bold text-emerald-400"></p>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div id="exam-attendance-actions" class="grid grid-cols-2 gap-3">
             <button onclick="startCamera()" class="py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow transition">
               <i data-lucide="camera" class="w-4 h-4"></i>
               Présent — Scanner
@@ -159,10 +190,10 @@
         <div class="lg:col-span-7 bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
-              <i data-lucide="camera" class="w-4 h-4 text-emerald-600"></i>
-              Scanner de la copie / Rapport PDF
+              <i id="scanner-panel-icon" data-lucide="camera" class="w-4 h-4 text-emerald-600"></i>
+              <span id="scanner-panel-title">Scanner de la copie (Appareil photo)</span>
             </h3>
-            <div class="flex items-center gap-2">
+            <div id="camera-header-controls" class="flex items-center gap-2">
               <button onclick="startCamera()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition">
                 <i data-lucide="video" class="w-3.5 h-3.5"></i>
                 Démarrer caméra
@@ -173,31 +204,50 @@
             </div>
           </div>
 
-          <div class="relative bg-slate-950 rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center">
-            <video id="camera-video" autoplay playsinline class="hidden w-full h-full object-cover"></video>
-            <div id="camera-placeholder" class="text-center text-slate-400 px-6 space-y-2">
-              <i data-lucide="camera-off" class="w-10 h-10 mx-auto opacity-50"></i>
-              <p class="text-xs">Cliquez sur « Présent — Scanner » ou « Télécharger depuis l'appareil » pour importer un rapport PDF de TP / PFE.</p>
+          <!-- BLOC CAMÉRA (affiché uniquement en mode Examen écrit) -->
+          <div id="exam-camera-panel" class="space-y-4">
+            <div class="relative bg-slate-950 rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center">
+              <video id="camera-video" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+              <div id="camera-placeholder" class="text-center text-slate-400 px-6 space-y-2">
+                <i data-lucide="camera-off" class="w-10 h-10 mx-auto opacity-50"></i>
+                <p class="text-xs">Cliquez sur « Présent — Scanner » ou « Démarrer caméra » pour photographier la copie manuscrite.</p>
+              </div>
+              <canvas id="capture-canvas" class="hidden"></canvas>
             </div>
-            <canvas id="capture-canvas" class="hidden"></canvas>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="capture-btn" onclick="capturePage()" class="w-full py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold transition">
+                Capturer la page (Page <span id="next-page-num">1</span>)
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button" onclick="startCamera()" class="p-4 rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50 text-emerald-700 flex flex-col items-center justify-center gap-2 transition">
+                <i data-lucide="camera" class="w-6 h-6 text-emerald-600"></i>
+                <span class="text-xs font-extrabold text-center leading-tight">Prendre<br>une photo</span>
+              </button>
+              <label class="p-4 rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50 text-emerald-700 flex flex-col items-center justify-center gap-2 cursor-pointer transition">
+                <i data-lucide="file-up" class="w-6 h-6 text-emerald-600"></i>
+                <span class="text-xs font-extrabold text-center leading-tight">Importer photo(s)<br><span class="text-[10px] font-semibold text-emerald-600/80">(depuis l'appareil)</span></span>
+                <input type="file" accept="image/*" multiple onchange="handleNativeFileImport(event)" class="hidden" />
+              </label>
+            </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="capture-btn" onclick="capturePage()" class="w-full py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold transition">
-              Capturer la page (Page <span id="next-page-num">1</span>)
-            </button>
-          </div>
-
-          <!-- Cartes d'action inspirées du modèle (Photo / Télécharger PDF ou Images) -->
-          <div class="grid grid-cols-2 gap-3">
-            <button type="button" onclick="startCamera()" class="p-4 rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50 text-emerald-700 flex flex-col items-center justify-center gap-2 transition">
-              <i data-lucide="camera" class="w-6 h-6 text-emerald-600"></i>
-              <span class="text-xs font-extrabold text-center leading-tight">Prendre<br>une photo</span>
-            </button>
-            <label class="p-4 rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50 text-emerald-700 flex flex-col items-center justify-center gap-2 cursor-pointer transition">
-              <i data-lucide="file-up" class="w-6 h-6 text-emerald-600"></i>
-              <span class="text-xs font-extrabold text-center leading-tight">Télécharger depuis l'appareil<br><span class="text-[10px] font-semibold text-emerald-600/80">(Photos ou PDF TP / PFE)</span></span>
-              <input type="file" accept="image/*,application/pdf,.pdf" multiple onchange="handleNativeFileImport(event)" class="hidden" />
+          <!-- BLOC TÉLÉCHARGEMENT PDF (affiché uniquement en mode Rapport TP / PFE) -->
+          <div id="report-pdf-panel" class="hidden">
+            <label class="w-full min-h-[260px] p-8 rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50/60 hover:bg-amber-50 text-amber-900 flex flex-col items-center justify-center gap-3 cursor-pointer transition text-center">
+              <div class="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-600 shadow-sm">
+                <i data-lucide="file-up" class="w-8 h-8"></i>
+              </div>
+              <p class="text-base font-extrabold text-slate-900">Télécharger le rapport de TP / PFE (PDF)</p>
+              <p class="text-xs text-slate-600 max-w-sm">
+                Cliquez ici pour sélectionner votre fichier <strong>.pdf</strong>. Chaque page sera convertie automatiquement pour extraire le <strong>binôme / trinôme</strong> et évaluer la note entre <strong>10 et 16</strong> (mention <strong>LEGC</strong>).
+              </p>
+              <span class="mt-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-sm">
+                Choisir un fichier PDF
+              </span>
+              <input type="file" accept="application/pdf,.pdf" multiple onchange="handleNativeFileImport(event)" class="hidden" />
             </label>
           </div>
 
@@ -217,7 +267,7 @@
             </button>
             <button onclick="finishAndAnalyze()" class="flex-1 min-w-[160px] py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow transition">
               <i data-lucide="sparkles" class="w-4 h-4"></i>
-              Corriger toute la copie (IA)
+              <span id="analyze-btn-label">Corriger toute la copie (IA)</span>
             </button>
           </div>
           <p id="grading-progress-text" class="hidden text-center text-xs font-bold text-indigo-700 bg-indigo-50 py-2 rounded-xl"></p>
@@ -272,6 +322,7 @@
             </select>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <button onclick="markRemainingAsAbsent()" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Marquer non-rendus (0 / ABS)</button>
             <button onclick="openAddStudentModal()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ Étudiant</button>
             <button onclick="exportCSV()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Export CSV Excel</button>
             <button onclick="exportAllPDFZip()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Export tous PDF (.zip)</button>
@@ -282,8 +333,8 @@
           <table class="w-full text-left text-xs">
             <thead class="bg-slate-50 text-slate-500 uppercase text-[11px]">
               <tr>
-                <th class="px-3 py-2.5 rounded-l-xl">Apogée</th>
-                <th class="px-3 py-2.5">Nom & Prénom</th>
+                <th class="px-3 py-2.5 rounded-l-xl">Apogée / ID</th>
+                <th class="px-3 py-2.5">Nom(s) / Binôme / Trinôme</th>
                 <th class="px-3 py-2.5">Statut</th>
                 <th class="px-3 py-2.5">Note</th>
                 <th class="px-3 py-2.5">Pages</th>
@@ -298,7 +349,7 @@
 
     <!-- ONGLET 3 : BARÈME & CONFIGURATION -->
     <section id="tab-rubric" class="hidden space-y-5">
-      <!-- NOUVEAU : Mode d'évaluation (Examen écrit / Rapport TP - PFE LEGC) -->
+      <!-- Rappel du mode d'évaluation -->
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-amber-200 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -306,7 +357,7 @@
               <i data-lucide="award" class="w-4 h-4 text-amber-500"></i>
               Mode d'évaluation (Examen écrit vs Rapport TP / PFE)
             </h3>
-            <p class="text-xs text-slate-500">En mode <strong>Rapport TP / PFE (LEGC)</strong>, la note est automatiquement bornée entre <strong>10 et 16</strong> (socle de 10 + 6 pts de critères).</p>
+            <p class="text-xs text-slate-500">Vous pouvez aussi basculer directement depuis l'onglet <strong>Appel & Scan</strong>.</p>
           </div>
           <span id="grading-mode-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">Examen écrit</span>
         </div>
@@ -372,7 +423,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-extrabold text-slate-800">Liste des étudiants (<span id="rubric-students-count">0</span>)</h3>
-            <p class="text-xs text-slate-500">Importez un fichier Excel/CSV (colonnes : Apogée, Nom & Prénom).</p>
+            <p class="text-xs text-slate-500">Recommandée dans les <strong>2 modes</strong> : en mode <strong>Rapport TP / PFE</strong>, elle permet d'attribuer la même note à chaque membre du binôme/trinôme et de noter <strong>0 / ABS</strong> ceux qui n'ont pas déposé leur rapport.</p>
           </div>
           <div class="flex items-center gap-2">
             <label class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
@@ -664,8 +715,31 @@
       const badge = document.getElementById('grading-mode-badge');
       const btnExam = document.getElementById('mode-btn-exam');
       const btnReport = document.getElementById('mode-btn-report');
+      const scanBtnExam = document.getElementById('scan-mode-btn-exam');
+      const scanBtnReport = document.getElementById('scan-mode-btn-report');
+      const scanModeDesc = document.getElementById('scan-mode-desc');
+      const reportNotice = document.getElementById('report-auto-notice');
+      const analyzeBtnLabel = document.getElementById('analyze-btn-label');
       const totalLabel = document.getElementById('rubric-total-label');
       const hintText = document.getElementById('rubric-hint-text');
+
+      // Bascule de la fenêtre de droite : Appareil photo (Examen) vs Télécharger PDF (Rapport TP / PFE)
+      const examCameraPanel = document.getElementById('exam-camera-panel');
+      const reportPdfPanel = document.getElementById('report-pdf-panel');
+      const cameraHeaderControls = document.getElementById('camera-header-controls');
+      const scannerPanelTitle = document.getElementById('scanner-panel-title');
+      const examAttendanceActions = document.getElementById('exam-attendance-actions');
+
+      if (examCameraPanel) examCameraPanel.classList.toggle('hidden', isReport);
+      if (reportPdfPanel) reportPdfPanel.classList.toggle('hidden', !isReport);
+      if (cameraHeaderControls) cameraHeaderControls.classList.toggle('hidden', isReport);
+      if (examAttendanceActions) examAttendanceActions.classList.toggle('hidden', isReport);
+      if (scannerPanelTitle) {
+        scannerPanelTitle.textContent = isReport
+          ? 'Importation du rapport de TP / PFE (PDF)'
+          : 'Scanner de la copie (Appareil photo)';
+      }
+      if (isReport && mediaStream) stopCamera();
 
       if (badge) {
         badge.textContent = isReport ? 'Rapport TP / PFE (10 à 16)' : 'Examen écrit';
@@ -673,15 +747,24 @@
           ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800'
           : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600';
       }
-      if (btnExam) {
-        btnExam.className = !isReport
-          ? 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-slate-900 text-white border-slate-900'
-          : 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-white text-slate-700 border-slate-300 hover:bg-slate-50';
+      const activeExamCls = 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-slate-900 text-white border-slate-900 shadow-sm';
+      const inactiveExamCls = 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-white text-slate-700 border-slate-300 hover:bg-slate-50';
+      const activeReportCls = 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-amber-500 text-slate-950 border-amber-500 shadow';
+      const inactiveReportCls = 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
+
+      if (btnExam) btnExam.className = !isReport ? activeExamCls : inactiveExamCls;
+      if (btnReport) btnReport.className = isReport ? activeReportCls : inactiveReportCls;
+      if (scanBtnExam) scanBtnExam.className = !isReport ? activeExamCls : inactiveExamCls;
+      if (scanBtnReport) scanBtnReport.className = isReport ? activeReportCls : inactiveReportCls;
+
+      if (scanModeDesc) {
+        scanModeDesc.innerHTML = isReport
+          ? 'Mode <strong>Rapport TP / PFE</strong> : importez le PDF, l\'IA extrait le <strong>binôme / trinôme</strong> et note de <strong>10 à 16</strong> (LEGC).'
+          : 'Mode <strong>Examen écrit</strong> : importez la liste des étudiants dans Barème et traitez-les un à un.';
       }
-      if (btnReport) {
-        btnReport.className = isReport
-          ? 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-amber-500 text-slate-950 border-amber-500 shadow'
-          : 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
+      if (reportNotice) reportNotice.classList.toggle('hidden', !isReport);
+      if (analyzeBtnLabel) {
+        analyzeBtnLabel.textContent = isReport ? 'Extraire noms & Évaluer rapport (IA)' : 'Corriger toute la copie (IA)';
       }
       if (totalLabel) totalLabel.textContent = isReport ? 'Points bonus (socle 10)' : 'Total';
       if (hintText) {
@@ -696,14 +779,13 @@
       localStorage.setItem(STORAGE_PREFIX() + 'mode', gradingMode);
       if (gradingMode === 'report') {
         rubric = DEFAULT_REPORT_RUBRIC();
-        showToast('Mode Rapport TP/PFE activé (Min 10 — Max 16, mention LEGC).', 'success');
+        showToast('Mode Rapport TP/PFE activé : extraction auto binôme/trinôme + note 10 à 16.', 'success');
       } else {
         rubric = DEFAULT_RUBRIC();
-        showToast('Mode Examen écrit activé.', 'info');
+        showToast('Mode Examen écrit activé (traitement un à un avec votre liste).', 'info');
       }
       persistLocalState();
-      updateGradingModeUI();
-      renderRubricTab();
+      refreshAllUI();
     };
 
     function computeFinalScore(rawCriteriaSum) {
@@ -888,9 +970,9 @@
       }).join('');
       if (!students.length) {
         document.getElementById('student-counter').textContent = '0 / 0';
-        document.getElementById('card-apogee').textContent = '—';
-        document.getElementById('card-name').textContent = 'Importez la liste dans Barème';
-        document.getElementById('card-status-badge').textContent = 'Vide';
+        document.getElementById('card-apogee').textContent = gradingMode === 'report' ? 'AUTO' : '—';
+        document.getElementById('card-name').textContent = gradingMode === 'report' ? 'Importez le PDF du rapport' : 'Importez la liste dans Barème';
+        document.getElementById('card-status-badge').textContent = gradingMode === 'report' ? 'Prêt (PDF)' : 'Vide';
         document.getElementById('card-score').textContent = '';
         return;
       }
@@ -1273,6 +1355,75 @@
       students.push({ apogee: apogee.trim(), name: name.trim() }); persistLocalState(); refreshAllUI();
     };
 
+    /**
+     * Marque tous les étudiants encore "En attente" comme Absents / Non-rendus (0)
+     */
+    window.markRemainingAsAbsent = () => {
+      let count = 0;
+      students.forEach(s => {
+        const rec = records[s.apogee];
+        if (!rec || rec.status === 'pending') {
+          records[s.apogee] = {
+            status: 'absent',
+            totalScore: 0,
+            maxScore: gradingMode === 'report' ? 16 : (rubric.reduce((a, r) => a + (Number(r.max) || 0), 0) || 20),
+            questions: [],
+            pages: [],
+            stamps: {}
+          };
+          count++;
+        }
+      });
+      persistLocalState();
+      refreshAllUI();
+      if (count > 0) showToast(`${count} étudiant(s) non-rendu(s) marqué(s) Absent (0).`, 'warning');
+      else showToast('Aucun étudiant en attente.', 'info');
+    };
+
+    /**
+     * Normalise un nom pour faciliter la correspondance IA <-> Liste officielle
+     */
+    function normalizeName(str) {
+      return String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    /**
+     * Recherche un étudiant dans la liste officielle par Apogée ou similarité de nom
+     */
+    function findStudentInList(rawName, rawApogee) {
+      if (rawApogee) {
+        const cleanApo = String(rawApogee).trim();
+        const byApo = students.find(s => String(s.apogee).trim() === cleanApo);
+        if (byApo) return byApo;
+      }
+      const normTarget = normalizeName(rawName);
+      if (!normTarget) return null;
+      const targetTokens = normTarget.split(' ').filter(t => t.length >= 2);
+      let bestMatch = null;
+      let bestScore = 0;
+      for (const s of students) {
+        const normS = normalizeName(s.name);
+        if (normS === normTarget) return s;
+        const sTokens = normS.split(' ').filter(t => t.length >= 2);
+        const common = targetTokens.filter(t => sTokens.includes(t)).length;
+        const score = common / Math.max(1, Math.min(targetTokens.length, sTokens.length));
+        if (common >= 2 && score > bestScore) {
+          bestScore = score;
+          bestMatch = s;
+        } else if (targetTokens.length === 1 && sTokens.includes(targetTokens[0]) && bestScore < 0.6) {
+          bestScore = 0.6;
+          bestMatch = s;
+        }
+      }
+      return bestMatch;
+    }
+
     function renderNotesTab() {
       const graded = Object.values(records).filter(r => r.status === 'graded');
       document.getElementById('kpi-count').textContent = graded.length;
@@ -1459,29 +1610,39 @@
       closeDetailModal(); switchTab('scan'); await finishAndAnalyze();
     };
 
-    // CORRECTION IA COMPLÈTE (S'ADAPTE AU MODE EXAMEN OU RAPPORT TP / PFE LEGC 10-16)
+    // CORRECTION IA COMPLÈTE (EXTRACTION AUTO BINÔME/TRINÔME POUR RAPPORT TP/PFE)
     window.finishAndAnalyze = async () => {
-      if (!students.length) return showToast('Aucun étudiant sélectionné.', 'warning');
-      const st = students[currentStudentIndex];
-      const existing = records[st.apogee] || { status: 'pending', pages: [], stamps: {} };
+      const isReport = gradingMode === 'report';
+      if (!isReport && !students.length) {
+        return showToast('En mode Examen écrit, importez d\'abord la liste des étudiants dans Barème.', 'warning');
+      }
+
+      const activeStudent = students[currentStudentIndex] || null;
+      const existing = activeStudent ? (records[activeStudent.apogee] || { status: 'pending', pages: [], stamps: {} }) : { status: 'pending', pages: [], stamps: {} };
       const pagesToGrade = currentPages.length ? [...currentPages] : (existing.pages || []);
-      if (!pagesToGrade.length) return showToast('Aucune page scannée.', 'warning');
+      if (!pagesToGrade.length) return showToast('Aucune page ou PDF importé.', 'warning');
+
       const apiKey = localStorage.getItem('slgc_gemini_key') || '';
       if (!supabaseClient && !apiKey) {
-        cloudSaveRecord(st.apogee, { ...existing, pages: pagesToGrade });
+        if (activeStudent) {
+          cloudSaveRecord(activeStudent.apogee, { ...existing, pages: pagesToGrade });
+        }
         currentPages = []; refreshAllUI();
-        return showToast('Pages sauvegardées ! Configurez Supabase ou votre clé Gemini dans Barème.', 'warning');
+        return showToast('Configurez Supabase ou votre clé Gemini dans Barème.', 'warning');
       }
+
       const pEl = document.getElementById('grading-progress-text');
       pEl.classList.remove('hidden');
-      pEl.textContent = supabaseClient
-        ? `Analyse multi-API via Supabase pour ${st.name}...`
-        : (gradingMode === 'report' ? `Évaluation du rapport TP/PFE (LEGC, 10 à 16) pour ${st.name}...` : `Analyse globale de toutes les questions pour ${st.name}...`);
+      pEl.textContent = isReport
+        ? 'Lecture de la page de garde (binôme / trinôme) et évaluation du rapport TP/PFE (10 à 16)...'
+        : `Analyse globale de toutes les questions pour ${activeStudent.name}...`;
+
       try {
         const rubricText = rubric.map(q => `- ${q.id} (${q.label}, barème ${q.max} pts) : ${q.expected || 'N/A'}`).join('\n');
-        const prompt = gradingMode === 'report'
+        const prompt = isReport
           ? `Tu es un enseignant évaluateur exigeant et bienveillant de rapports de TP et PFE (filière LEGC). Examine TOUTES les pages du rapport ci-joint (${pagesToGrade.length} page(s), numérotées de 0 à ${pagesToGrade.length - 1}).
-IMPORTANT : La note finale d'un rapport est comprise entre 10 (minimum) et 16 (maximum). Un socle de 10 points est acquis automatiquement ; tu attribues donc uniquement les points bonus selon cette grille stricte :
+TÂCHE 1 : Lis attentivement la page de garde pour EXTRAIRE les noms complets des étudiants (il s'agit généralement d'un binôme ou d'un trinôme) et leurs éventuels numéros Apogée.
+TÂCHE 2 : La note finale d'un rapport est comprise entre 10 (minimum) et 16 (maximum). Un socle de 10 points est acquis automatiquement ; tu attribues uniquement les points bonus selon cette grille stricte :
 ${rubricText}
 
 Évalue avec précision :
@@ -1491,10 +1652,10 @@ ${rubricText}
 4. La qualité des graphes et des photos (netteté, légendes, axes, unités, échelles).
 5. La qualité d'analyse et de commentaire (pertinence, esprit critique, conclusion).
 
-Pour chaque critère, attribue un score compris entre 0 et son maximum, un commentaire constructif en français, et place des tampons "V" (bien réalisé) ou "0" (manquant ou à améliorer).
-
 Renvoie UNIQUEMENT un JSON strict au format suivant :
 {
+  "students": ["Prénom NOM 1", "Prénom NOM 2"],
+  "apogees": ["123456", "789012"],
   "questions": [
     { "id": "C1", "score": 0, "max": 1, "comment": "Commentaire précis" }
   ],
@@ -1575,9 +1736,58 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
 
         const rawSum = questionsResults.reduce((a, b) => a + b.score, 0);
         const { totalScore, maxScore } = computeFinalScore(rawSum);
-        cloudSaveRecord(st.apogee, { status: 'graded', totalScore, maxScore, questions: questionsResults, pages: pagesToGrade, stamps: stampsMap });
-        currentPages = []; refreshAllUI();
-        showToast(`${st.name} évalué (${usedModel}) : ${totalScore} / ${maxScore}`, 'success');
+
+        const recordPayload = {
+          status: 'graded',
+          totalScore,
+          maxScore,
+          questions: questionsResults,
+          pages: pagesToGrade,
+          stamps: stampsMap
+        };
+
+        if (isReport) {
+          const extractedNames = Array.isArray(parsed.students)
+            ? parsed.students.map(n => String(n || '').trim()).filter(Boolean)
+            : [];
+          const extractedApogees = Array.isArray(parsed.apogees)
+            ? parsed.apogees.map(a => String(a || '').trim())
+            : [];
+
+          const updatedMembers = [];
+          const countMembers = Math.max(extractedNames.length, extractedApogees.length);
+
+          if (countMembers > 0) {
+            for (let i = 0; i < countMembers; i++) {
+              const rawName = extractedNames[i] || '';
+              const rawApo = extractedApogees[i] || '';
+              let member = findStudentInList(rawName, rawApo);
+
+              if (!member) {
+                const newApo = rawApo || `TP_${String(students.length + 1).padStart(3, '0')}`;
+                const newName = rawName || `Étudiant_${students.length + 1}`;
+                member = { apogee: newApo, name: newName };
+                students.push(member);
+              }
+              cloudSaveRecord(member.apogee, JSON.parse(JSON.stringify(recordPayload)));
+              updatedMembers.push(member.name);
+            }
+            const lastIdx = students.findIndex(s => s.name === updatedMembers[updatedMembers.length - 1]);
+            if (lastIdx !== -1) currentStudentIndex = lastIdx;
+          } else {
+            let fallback = activeStudent || { apogee: `TP_${String(students.length + 1).padStart(3, '0')}`, name: `Groupe_${students.length + 1}` };
+            if (!students.some(s => s.apogee === fallback.apogee)) students.push(fallback);
+            cloudSaveRecord(fallback.apogee, recordPayload);
+            updatedMembers.push(fallback.name);
+          }
+
+          currentPages = []; refreshAllUI();
+          showToast(`Note ${totalScore}/${maxScore} attribuée à : ${updatedMembers.join(', ')} (${usedModel})`, 'success');
+        } else {
+          cloudSaveRecord(activeStudent.apogee, recordPayload);
+          currentPages = []; refreshAllUI();
+          showToast(`${activeStudent.name} évalué (${usedModel}) : ${totalScore} / ${maxScore}`, 'success');
+        }
       } catch (err) {
         showToast('Erreur IA : ' + err.message, 'error');
       } finally { pEl.classList.add('hidden'); }
@@ -1596,7 +1806,7 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
       if (!rec || !window.jspdf) return null;
       const doc = new window.jspdf.jsPDF();
       doc.setFontSize(16); doc.text(`${gradingMode === 'report' ? 'Évaluation Rapport TP/PFE' : 'Copie corrigée'} — ${sessionId}`, 14, 18);
-      doc.setFontSize(12); doc.text(`Étudiant : ${st ? st.name + ' (' + st.apogee + ')' : apogee}`, 14, 28);
+      doc.setFontSize(12); doc.text(`Étudiant(s) : ${st ? st.name + ' (' + st.apogee + ')' : apogee}`, 14, 28);
       doc.text(`Note : ${rec.status === 'graded' ? rec.totalScore + ' / ' + (rec.maxScore || (gradingMode === 'report' ? 16 : 22)) : 'En attente'}`, 14, 36);
       let y = 48; doc.setFontSize(10);
       (rec.questions || []).forEach(q => {
@@ -1630,7 +1840,12 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
       b.doc.save(b.fileName);
     };
     window.exportCSV = () => {
-      const csv = ['Apogee;Nom;Statut;Note', ...students.map(s => `${s.apogee};"${s.name}";${records[s.apogee]?.status || 'pending'};${records[s.apogee]?.status === 'graded' ? records[s.apogee].totalScore : ''}`)].join('\n');
+      const csv = ['Apogee;Nom;Statut;Note', ...students.map(s => {
+        const rec = records[s.apogee];
+        const status = rec?.status || 'pending';
+        const note = status === 'graded' ? rec.totalScore : (status === 'absent' ? '0 (ABS)' : '');
+        return `${s.apogee};"${s.name}";${status};${note}`;
+      })].join('\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = `Notes_${sessionId}.csv`; a.click();
     };
     window.exportAllPDFZip = async () => {
