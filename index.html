@@ -12,6 +12,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -396,12 +397,17 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-extrabold text-white">Liste des étudiants (Excel / CSV)</h2>
-            <p class="text-xs text-slate-300">Colonne A : Code Apogée · Colonne B : Nom &amp; Prénom</p>
+            <p class="text-xs text-slate-300">Support natif <strong>.xlsx / .xls / .csv</strong> (détection automatique Apogée, Nom &amp; Prénom).</p>
           </div>
-          <label class="cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold text-sm px-4 py-2.5 rounded-xl transition flex items-center gap-2">
-            <i class="fas fa-file-excel"></i><span>Importer Excel / CSV</span>
-            <input type="file" accept=".csv,.txt" class="hidden" onchange="importStudentsCsv(event)" />
-          </label>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="clearAllStudents()" class="bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-300 font-bold text-sm px-3.5 py-2.5 rounded-xl transition">
+              <i class="fas fa-trash-alt mr-1.5"></i>Vider la liste
+            </button>
+            <label class="cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold text-sm px-4 py-2.5 rounded-xl transition flex items-center gap-2">
+              <i class="fas fa-file-excel"></i><span>Importer Excel / CSV</span>
+              <input type="file" accept=".xlsx,.xls,.csv,.txt" class="hidden" onchange="importStudentsCsv(event)" />
+            </label>
+          </div>
         </div>
         <div class="grid sm:grid-cols-3 gap-2.5">
           <input type="text" id="add-apogee" placeholder="Code Apogée (ex: 2418145)" class="bg-[#0B192C] border border-emerald-400/25 rounded-xl py-2.5 px-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
@@ -568,9 +574,7 @@
       exam: {
         title: 'Barème Examen (Caméra)',
         subtitle: 'Correction manuscrite avec tampons V / 0 — les annotations bleues sont ignorées.',
-        max: 20,
-        min: 0,
-        base: 0,
+        max: 20, min: 0, base: 0,
         items: [
           { name: 'Q1 — Question 1', pts: 5, desc: 'Évaluation de la réponse manuscrite.' },
           { name: 'Q2 — Question 2', pts: 5, desc: 'Évaluation de la réponse manuscrite.' },
@@ -581,9 +585,7 @@
       tp: {
         title: 'Barème Rapport TP (3 à 15)',
         subtitle: 'Socle de 3 pts + 4 critères sur 3 pts chacun = 15 max.',
-        max: 15,
-        min: 3,
-        base: 3,
+        max: 15, min: 3, base: 3,
         items: [
           { name: 'Granulométrie', pts: 3, desc: 'Conformité formules / applications numériques + graphes / commentaires / conclusion.' },
           { name: 'Morphoscopie', pts: 3, desc: 'Conformité formules / applications numériques + photos / commentaires / conclusion.' },
@@ -594,9 +596,7 @@
       pfe: {
         title: 'Barème Rapport de terrain / PFE (/ 20)',
         subtitle: 'Évaluation structurée du mémoire ou rapport de terrain sur 20.',
-        max: 20,
-        min: 0,
-        base: 0,
+        max: 20, min: 0, base: 0,
         items: [
           { name: 'Problématique & Méthodologie', pts: 5, desc: 'Clarté de la démarche scientifique.' },
           { name: 'Données & Résultats', pts: 5, desc: 'Qualité des analyses, coupes, graphes et cartes.' },
@@ -739,9 +739,7 @@
       const p2 = document.getElementById('confirm-pass').value;
       if (p1 !== p2) { showAuthMsg('Les deux mots de passe ne correspondent pas.', 'error'); return; }
       const sb = getSupabaseClient();
-      if (sb) {
-        try { await sb.auth.updateUser({ password: p1 }); } catch {}
-      }
+      if (sb) { try { await sb.auth.updateUser({ password: p1 }); } catch {} }
       const remember = document.getElementById('reg-remember').checked;
       localStorage.setItem(AUTH_USER_KEY, JSON.stringify({ email: pendingEmail, password: p1, remember }));
       enterApp(pendingEmail);
@@ -889,38 +887,52 @@
       } else if (s.status === 'absent') {
         badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/40';
         badgeEl.textContent = 'Absent';
+      } else if (s.pages > 0) {
+        badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
+        badgeEl.textContent = 'Prêt à corriger';
       } else {
         badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-slate-700/60 text-slate-200';
-        badgeEl.textContent = s.pages > 0 ? 'Prêt à corriger' : 'En attente';
+        badgeEl.textContent = 'En attente';
       }
-      const ready = state.students.filter(st => st.pages > 0 && st.status !== 'graded').length;
-      document.getElementById('ready-count').textContent = String(ready);
     }
 
     function renderStudentsList() {
-      const q = (document.getElementById('student-search')?.value || '').trim().toLowerCase();
+      const listEl = document.getElementById('students-list');
+      const searchEl = document.getElementById('student-search');
+      const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
       document.getElementById('students-total-badge').textContent = String(state.students.length);
+
+      const readyCount = state.students.filter(s => s.pages > 0 && s.status !== 'graded').length;
+      document.getElementById('ready-count').textContent = String(readyCount);
+
       const filtered = state.students
         .map((s, idx) => ({ s, idx }))
         .filter(({ s }) => !q || s.name.toLowerCase().includes(q) || s.apogee.toLowerCase().includes(q));
-      const container = document.getElementById('students-list');
-      if (filtered.length === 0) {
-        container.innerHTML = '<div class="text-sm text-slate-400 text-center py-6">Aucun étudiant trouvé.</div>';
+
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="text-sm text-slate-400 text-center py-8">Aucun étudiant trouvé. Importez un fichier Excel/CSV dans <strong>Barème &amp; API</strong>.</div>';
         return;
       }
-      container.innerHTML = filtered.map(({ s, idx }) => {
-        const active = idx === state.activeIndex;
+
+      listEl.innerHTML = filtered.map(({ s, idx }) => {
+        const isActive = idx === state.activeIndex;
         const maxPts = (RUBRICS[s.mode || state.mode] || RUBRICS.exam).max;
-        const statusTxt = s.status === 'graded' ? `${s.score}/${maxPts}` : s.status === 'absent' ? 'Absent' : 'En attente';
-        const statusCls = s.status === 'graded' ? 'text-emerald-300' : s.status === 'absent' ? 'text-rose-300' : 'text-slate-400';
+        let statusBadge = '<span class="text-xs px-2.5 py-1 rounded-full bg-slate-700/60 text-slate-300">En attente</span>';
+        if (s.status === 'graded' && s.score !== null) {
+          statusBadge = `<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">${s.score}/${maxPts}</span>`;
+        } else if (s.status === 'absent') {
+          statusBadge = '<span class="text-xs px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 font-bold">Absent</span>';
+        } else if (s.pages > 0) {
+          statusBadge = `<span class="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 font-bold">${s.pages} p.</span>`;
+        }
         return `
           <button type="button" onclick="selectStudent(${idx})"
-            class="w-full text-left rounded-xl px-4 py-3 flex items-center justify-between gap-2 transition border ${active ? 'bg-emerald-500/15 border-emerald-400' : 'bg-[#0B192C] border-slate-800 hover:border-emerald-400/35'}">
-            <div>
-              <div class="font-bold text-white text-sm">${s.name}</div>
-              <div class="text-xs text-slate-400">Apogée : ${s.apogee}</div>
+            class="w-full text-left rounded-xl p-3 border transition flex items-center justify-between gap-3 ${isActive ? 'bg-emerald-500/15 border-emerald-400/60' : 'bg-[#0B192C]/80 border-emerald-400/15 hover:border-emerald-400/40'}">
+            <div class="min-w-0">
+              <div class="font-bold text-white text-sm truncate">${s.name}</div>
+              <div class="text-xs text-slate-400 font-mono">Apogée : ${s.apogee}</div>
             </div>
-            <span class="text-xs font-bold ${statusCls}">${statusTxt}</span>
+            ${statusBadge}
           </button>
         `;
       }).join('');
@@ -928,22 +940,117 @@
 
     function selectStudent(idx) {
       state.activeIndex = idx;
+      saveState();
       renderActiveStudent();
       renderStudentsList();
     }
 
-    // ---------- ACTIONS ÉTUDIANT & IA ----------
     function handleFilesSelected(e) {
-      const files = e.target.files;
-      if (!files || files.length === 0) return;
+      const files = Array.from(e.target.files || []);
       const s = state.students[state.activeIndex];
-      if (!s) return;
+      if (!s || !files.length) return;
       s.pages = (s.pages || 0) + files.length;
       s.mode = state.mode;
+      if (s.status === 'absent') s.status = 'pending';
       saveState();
       renderActiveStudent();
       renderStudentsList();
       showToast(`${files.length} fichier(s) ajouté(s) pour ${s.name}.`, 'success');
+      e.target.value = '';
+    }
+
+    function clearAllStudents() {
+      state.students = [];
+      state.activeIndex = 0;
+      saveState();
+      renderStudentsList();
+      renderActiveStudent();
+      renderNotes();
+      showToast('Liste des étudiants vidée.', 'info');
+    }
+
+    function importStudentsCsv(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const isExcel = /\.(xlsx|xls)$/i.test(file.name);
+      const reader = new FileReader();
+
+      reader.onload = () => {
+        let rows = [];
+        if (isExcel && window.XLSX) {
+          const data = new Uint8Array(reader.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+        } else {
+          const lines = String(reader.result || '').split(/\r?\n/).filter(Boolean);
+          rows = lines.map(line => line.split(/[;,\t]/));
+        }
+
+        // Détection automatique de la ligne d'en-tête (Apogée / Nom / Prénom)
+        let headerRowIdx = -1;
+        let apogeeCol = 0;
+        let nomCol = 1;
+        let prenomCol = -1;
+
+        for (let i = 0; i < Math.min(rows.length, 25); i++) {
+          const r = rows[i].map(c => String(c ?? '').toLowerCase().trim());
+          const aIdx = r.findIndex(c => c.includes('apog') || c === 'code' || c.includes('cne') || c.includes('num'));
+          const nIdx = r.findIndex(c => c === 'nom' || c.includes('nom &') || c.includes('nom et') || c.includes('etudiant') || c.includes('étudiant'));
+          const pIdx = r.findIndex(c => c.includes('prénom') || c.includes('prenom'));
+
+          if (aIdx !== -1 && (nIdx !== -1 || pIdx !== -1)) {
+            headerRowIdx = i;
+            apogeeCol = aIdx;
+            nomCol = nIdx !== -1 ? nIdx : (aIdx + 1);
+            prenomCol = pIdx;
+            break;
+          }
+        }
+
+        const imported = [];
+        const startRow = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
+
+        for (let i = startRow; i < rows.length; i++) {
+          const cols = rows[i];
+          if (!cols || cols.length < 2) continue;
+
+          const apogee = String(cols[apogeeCol] ?? '').trim();
+          const nom = String(cols[nomCol] ?? '').trim();
+          const prenom = prenomCol !== -1 ? String(cols[prenomCol] ?? '').trim() : '';
+          const fullName = [nom, prenom].filter(Boolean).join(' ').replace(/\s+/g, ' ').toUpperCase();
+
+          if (!apogee || !fullName) continue;
+          if (apogee.startsWith('PK')) continue;
+          if (headerRowIdx === -1 && i === 0 && (apogee.toLowerCase().includes('apog') || apogee.toLowerCase().includes('code'))) continue;
+
+          imported.push({
+            apogee,
+            name: fullName,
+            status: 'pending',
+            mode: state.mode,
+            score: null,
+            pages: 0,
+            group: [],
+            breakdown: []
+          });
+        }
+
+        if (imported.length > 0) {
+          state.students = imported;
+          state.activeIndex = 0;
+          saveState();
+          renderStudentsList();
+          renderActiveStudent();
+          renderNotes();
+          showToast(`${imported.length} étudiant(s) importé(s) avec succès !`, 'success');
+        } else {
+          showToast('Aucun étudiant valide trouvé dans ce fichier.', 'error');
+        }
+      };
+
+      if (isExcel) reader.readAsArrayBuffer(file);
+      else reader.readAsText(file);
       e.target.value = '';
     }
 
@@ -995,7 +1102,6 @@
       s.score = finalScore;
       s.breakdown = breakdown;
 
-      // Propagation automatique au binôme / trinôme
       if (s.group && s.group.length > 0 && state.mode !== 'exam') {
         state.students.forEach(other => {
           if (other !== s && s.group.some(g => other.name.toUpperCase().includes(g))) {
@@ -1040,32 +1146,6 @@
       saveState();
       renderStudentsList();
       showToast(`${name} ajouté à la liste.`, 'success');
-    }
-
-    function importStudentsCsv(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const lines = String(reader.result || '').split(/\r?\n/).filter(Boolean);
-        let added = 0;
-        lines.forEach(line => {
-          const cols = line.split(/[;,\t]/);
-          if (cols.length >= 2) {
-            const apogee = cols[0].trim();
-            const name = cols[1].trim().toUpperCase();
-            if (apogee && name && !apogee.toLowerCase().includes('apog')) {
-              state.students.push({ apogee, name, status: 'pending', mode: state.mode, score: null, pages: 0, group: [], breakdown: [] });
-              added++;
-            }
-          }
-        });
-        saveState();
-        renderStudentsList();
-        showToast(`${added} étudiant(s) importé(s).`, 'success');
-      };
-      reader.readAsText(file);
-      e.target.value = '';
     }
 
     function exportJson() {
