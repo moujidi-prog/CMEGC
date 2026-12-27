@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CMEGC — Plateforme d'Appel, Scan & Correction IA</title>
   <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Crect x='36' y='36' width='440' height='440' rx='88' fill='%2310b981' fill-opacity='0.14' stroke='%2334d399' stroke-opacity='0.45' stroke-width='12'/%3E%3Ctext x='256' y='315' font-family='Arial,sans-serif' font-size='190' font-weight='900' text-anchor='middle' fill='%236ee7b7'%3ECM%3C/text%3E%3C/svg%3E" />
   <meta name="theme-color" content="#0f172a" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,6 +16,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     body { font-family: 'Inter', sans-serif; }
@@ -264,10 +266,30 @@
 
     <!-- ONGLET 3 : BARÈME & CONFIGURATION -->
     <section id="tab-rubric" class="hidden space-y-5">
+      <!-- Configuration Supabase (Multi-API Edge Function) -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+            <i data-lucide="database" class="w-4 h-4 text-emerald-600"></i>
+            Moteur Supabase (IA Multi-Fournisseurs — recommandé)
+          </h3>
+          <span id="supabase-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">Non configuré</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="supabase-url-input" type="text" placeholder="Project URL (https://xxxx.supabase.co)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input id="supabase-anon-input" type="password" placeholder="Clé anon / public (eyJ...)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="saveSupabaseConfig()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Enregistrer Supabase</button>
+          <button onclick="clearSupabaseConfig()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">Désactiver</button>
+        </div>
+        <p class="text-[11px] text-slate-500">Une fois renseigné, l'application appelle automatiquement votre Edge Function <strong><code>grade-copy</code></strong> (bascule Gemini → Groq → OpenRouter → Mistral) sans exposer vos clés API.</p>
+      </div>
+
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
         <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
           <i data-lucide="key" class="w-4 h-4 text-indigo-600"></i>
-          Clé API Google Gemini & Modèle IA
+          Clé API Google Gemini & Modèle IA (secours direct)
         </h3>
         <div class="flex flex-wrap gap-2">
           <input id="gemini-key-input" type="password" placeholder="Collez votre clé API Gemini (AIza...)" class="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -279,7 +301,7 @@
           </select>
           <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Enregistrer</button>
         </div>
-        <p class="text-[11px] text-slate-500">Si le quota d'un modèle est atteint, l'application bascule automatiquement sur le modèle de secours suivant.</p>
+        <p class="text-[11px] text-slate-500">Utilisé uniquement si Supabase n'est pas encore configuré.</p>
         <div class="pt-3 border-t border-slate-100 space-y-2">
           <p class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
             <i data-lucide="cloud" class="w-3.5 h-3.5 text-blue-600"></i>
@@ -399,6 +421,10 @@
             <i data-lucide="camera" class="w-3.5 h-3.5"></i>
             + Ajouter des pages
           </button>
+          <button onclick="clearStudentPages()" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            Effacer les anciennes pages
+          </button>
           <button onclick="openTransferCopyModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 transition">
             <i data-lucide="arrow-right-left" class="w-3.5 h-3.5"></i>
             Transférer la copie
@@ -497,6 +523,7 @@
     let mediaStream = null;
     let pcSyncEnabled = true;
 
+    let supabaseClient = null;
     let googleAccessToken = null;
     let driveTokenClient = null;
     let driveFolderId = null;
@@ -510,6 +537,44 @@
       { id: 'Q3', label: 'Question 3', max: 6, expected: '' },
       { id: 'Q4', label: 'Question 4', max: 6, expected: '' }
     ];
+
+    function initSupabaseClient() {
+      const url = (localStorage.getItem('cmegc_supabase_url') || '').trim();
+      const anon = (localStorage.getItem('cmegc_supabase_anon') || '').trim();
+      const badge = document.getElementById('supabase-status-badge');
+      if (url && anon && window.supabase?.createClient) {
+        supabaseClient = window.supabase.createClient(url, anon);
+        if (badge) {
+          badge.textContent = 'Connecté';
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700';
+        }
+      } else {
+        supabaseClient = null;
+        if (badge) {
+          badge.textContent = 'Non configuré';
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500';
+        }
+      }
+    }
+
+    window.saveSupabaseConfig = () => {
+      const url = (document.getElementById('supabase-url-input')?.value || '').trim();
+      const anon = (document.getElementById('supabase-anon-input')?.value || '').trim();
+      if (!url || !anon) return showToast('Renseignez le Project URL et la clé anon.', 'warning');
+      localStorage.setItem('cmegc_supabase_url', url);
+      localStorage.setItem('cmegc_supabase_anon', anon);
+      initSupabaseClient();
+      showToast('Supabase configuré ! L\'IA utilisera grade-copy (multi-API).', 'success');
+    };
+
+    window.clearSupabaseConfig = () => {
+      localStorage.removeItem('cmegc_supabase_url');
+      localStorage.removeItem('cmegc_supabase_anon');
+      const u = document.getElementById('supabase-url-input'); if (u) u.value = '';
+      const a = document.getElementById('supabase-anon-input'); if (a) a.value = '';
+      initSupabaseClient();
+      showToast('Supabase désactivé (mode Gemini direct).', 'info');
+    };
 
     function showToast(msg, type = 'info') {
       const container = document.getElementById('toast-container');
@@ -552,6 +617,12 @@
 
     function loadLocalState() {
       updateSessionLabels();
+      const sbUrl = document.getElementById('supabase-url-input');
+      if (sbUrl) sbUrl.value = localStorage.getItem('cmegc_supabase_url') || '';
+      const sbAnon = document.getElementById('supabase-anon-input');
+      if (sbAnon) sbAnon.value = localStorage.getItem('cmegc_supabase_anon') || '';
+      initSupabaseClient();
+
       const keyInput = document.getElementById('gemini-key-input');
       if (keyInput) keyInput.value = localStorage.getItem('slgc_gemini_key') || '';
       const modelSelect = document.getElementById('gemini-model-select');
@@ -1127,6 +1198,16 @@
       currentPages = Array.isArray(records[detailApogee]?.pages) ? [...records[detailApogee].pages] : [];
       closeDetailModal(); switchTab('scan'); refreshAllUI();
     };
+    window.clearStudentPages = () => {
+      if (!detailApogee || !records[detailApogee]) return;
+      records[detailApogee].pages = [];
+      records[detailApogee].stamps = {};
+      records[detailApogee].status = 'pending';
+      persistLocalState();
+      renderDetailPages();
+      refreshAllUI();
+      showToast('Anciennes pages effacées ! Vous pouvez scanner les nouvelles.', 'success');
+    };
     window.openTransferCopyModal = () => {
       const src = students.find(s => String(s.apogee) === String(detailApogee));
       document.getElementById('transfer-source-name').textContent = src ? `${src.name} (${src.apogee})` : detailApogee;
@@ -1149,7 +1230,7 @@
       closeDetailModal(); switchTab('scan'); await finishAndAnalyze();
     };
 
-    // CORRECTION IA COMPLÈTE EN UNE SEULE REQUÊTE (TOUTES QUESTIONS + SOUS-QUESTIONS + TAMPONS V / 0)
+    // CORRECTION IA COMPLÈTE (SUPABASE EDGE FUNCTION MULTI-API EN PRIORITÉ, SINON GEMINI DIRECT)
     window.finishAndAnalyze = async () => {
       if (!students.length) return showToast('Aucun étudiant sélectionné.', 'warning');
       const st = students[currentStudentIndex];
@@ -1157,17 +1238,21 @@
       const pagesToGrade = currentPages.length ? [...currentPages] : (existing.pages || []);
       if (!pagesToGrade.length) return showToast('Aucune page scannée.', 'warning');
       const apiKey = localStorage.getItem('slgc_gemini_key') || '';
-      if (!apiKey) {
+      if (!supabaseClient && !apiKey) {
         cloudSaveRecord(st.apogee, { ...existing, pages: pagesToGrade });
         currentPages = []; refreshAllUI();
-        return showToast('Pages sauvegardées ! Ajoutez votre clé API Gemini dans Barème.', 'warning');
+        return showToast('Pages sauvegardées ! Configurez Supabase ou votre clé Gemini dans Barème.', 'warning');
       }
       const pEl = document.getElementById('grading-progress-text');
       pEl.classList.remove('hidden');
-      pEl.textContent = `Analyse globale de toutes les questions et sous-questions pour ${st.name}...`;
+      pEl.textContent = supabaseClient
+        ? `Analyse multi-API via Supabase pour ${st.name}...`
+        : `Analyse globale de toutes les questions et sous-questions pour ${st.name}...`;
       try {
         const rubricText = rubric.map(q => `- ${q.id} (${q.label}, barème ${q.max} pts) : ${q.expected || 'N/A'}`).join('\n');
         const prompt = `Tu es un enseignant correcteur rigoureux. Examine TOUTES les pages de la copie manuscrite ci-jointe (${pagesToGrade.length} page(s), numérotées de 0 à ${pagesToGrade.length - 1}).
+IMPORTANT : IGNORE TOTALEMENT les annotations manuscrites du professeur déjà présentes sur la copie (en particulier les « V » bleus, les traits bleus, les coches, les ratures de correction et les chiffres dans la marge). Évalue UNIQUEMENT les réponses originales rédigées par l'étudiant en toute indépendance.
+
 Corrige TOUTES les questions ET TOUTES leurs sous-questions d'un seul coup selon ce barème :
 ${rubricText}
 
@@ -1187,12 +1272,26 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
 }
 (x et y sont en pourcentage de 0 à 100 sur la page.)`;
 
-        const parts = [{ text: prompt }];
-        pagesToGrade.forEach(d => parts.push({ inline_data: { mime_type: (d.match(/^data:(.*?);base64/) || [])[1] || 'image/jpeg', data: d.split(',')[1] } }));
-        const { data, model: usedModel } = await callGeminiWithFallback(apiKey, parts);
-        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        let raw = '';
+        let usedModel = '';
+        if (supabaseClient) {
+          const { data, error } = await supabaseClient.functions.invoke('grade-copy', {
+            body: { prompt, images: pagesToGrade }
+          });
+          if (error) throw new Error(error.message || 'Erreur Edge Function Supabase');
+          if (data?.error) throw new Error(data.error);
+          raw = data?.text || '';
+          usedModel = `${data?.provider || 'supabase'} / ${data?.model || 'auto'}`;
+        } else {
+          const parts = [{ text: prompt }];
+          pagesToGrade.forEach(d => parts.push({ inline_data: { mime_type: (d.match(/^data:(.*?);base64/) || [])[1] || 'image/jpeg', data: d.split(',')[1] } }));
+          const res = await callGeminiWithFallback(apiKey, parts);
+          raw = res.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          usedModel = res.model;
+        }
+
         const match = raw.match(/\{[\s\S]*\}/);
-        if (!match) throw new Error('Format JSON invalide retourné par Gemini.');
+        if (!match) throw new Error('Format JSON invalide retourné par l\'IA.');
         const parsed = JSON.parse(match[0]);
 
         const questionsResults = rubric.map(q => {
