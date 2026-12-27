@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -236,18 +237,18 @@
 
           <!-- BLOC TÉLÉCHARGEMENT PDF (affiché uniquement en mode Rapport TP / PFE) -->
           <div id="report-pdf-panel" class="hidden">
-            <label class="w-full min-h-[260px] p-8 rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50/60 hover:bg-amber-50 text-amber-900 flex flex-col items-center justify-center gap-3 cursor-pointer transition text-center">
-              <div class="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center text-amber-600 shadow-sm">
-                <i data-lucide="file-up" class="w-8 h-8"></i>
-              </div>
-              <p class="text-base font-extrabold text-slate-900">Télécharger le rapport de TP / PFE (PDF)</p>
-              <p class="text-xs text-slate-600 max-w-sm">
-                Cliquez ici pour sélectionner votre fichier <strong>.pdf</strong>. Chaque page sera convertie automatiquement pour extraire le <strong>binôme / trinôme</strong> et évaluer la note entre <strong>10 et 16</strong> (mention <strong>LEGC</strong>).
-              </p>
-              <span class="mt-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-sm">
-                Choisir un fichier PDF
-              </span>
-              <input type="file" accept="application/pdf,.pdf" multiple onchange="handleNativeFileImport(event)" class="hidden" />
+          <div id="report-auto-notice" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 space-y-2">
+            <p class="font-extrabold flex items-center gap-1.5">
+              <i data-lucide="users" class="w-4 h-4 text-amber-600"></i>
+              Étape 1 : Liste des étudiants (Binôme / Trinôme)
+            </p>
+            <p class="text-[11px] text-amber-800">
+              Commencez par <strong>importer les noms des étudiants</strong> (Excel/CSV), puis chargez le <strong>PDF du rapport</strong>. L'IA extrait le binôme/trinôme et attribue <strong>la même note individuellement à chacun</strong> (10 à 16, mention <strong>LEGC</strong>).
+            </p>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] font-extrabold cursor-pointer shadow-sm transition">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+              <span>Importer la liste des étudiants (.xlsx / .csv)</span>
+              <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsFile(event)" class="hidden" />
             </label>
           </div>
 
@@ -270,7 +271,10 @@
               <span id="analyze-btn-label">Corriger toute la copie (IA)</span>
             </button>
           </div>
-          <p id="grading-progress-text" class="hidden text-center text-xs font-bold text-indigo-700 bg-indigo-50 py-2 rounded-xl"></p>
+          <div id="grading-progress-box" class="hidden flex items-center justify-center gap-3 text-xs font-extrabold text-indigo-800 bg-indigo-50 border border-indigo-200 py-3 px-4 rounded-2xl shadow-sm">
+            <span class="w-5 h-5 rounded-full border-2 border-indigo-300 border-t-indigo-600 animate-spin shrink-0"></span>
+            <span id="grading-progress-text">Correction IA en cours...</span>
+          </div>
         </div>
       </div>
     </section>
@@ -844,14 +848,15 @@
       const container = document.getElementById('toast-container');
       if (!container) return;
       const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', warning: 'bg-amber-500 text-white', info: 'bg-slate-900 text-white' };
-      const el = document.createElement('div');
-      el.className = `px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold max-w-md text-center ${colors[type] || colors.info}`;
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => el.remove(), 4500);
-    }
+      const pBox = document.getElementById('grading-progress-box');
+      const pEl = document.getElementById('grading-progress-text');
+      if (pBox) pBox.classList.remove('hidden');
+      if (pEl) {
+        pEl.textContent = isReport
+          ? 'Correction IA en cours... (extraction binôme / trinôme & évaluation 10 à 16)'
+          : `Correction IA en cours... (${activeStudent.name})`;
+      }
 
-    function persistLocalState() {
       try {
         localStorage.setItem(STORAGE_PREFIX() + 'students', JSON.stringify(students));
         localStorage.setItem(STORAGE_PREFIX() + 'rubric', JSON.stringify(rubric));
@@ -1409,6 +1414,7 @@
 
     /**
      * Recherche un étudiant dans la liste officielle par Apogée ou similarité de nom
+     * (gère les listes qui ne contiennent que le NOM de famille ou NOM + PRÉNOM)
      */
     function findStudentInList(rawName, rawApogee) {
       if (rawApogee) {
@@ -1416,6 +1422,30 @@
         const byApo = students.find(s => String(s.apogee).trim() === cleanApo);
         if (byApo) return byApo;
       }
+      const normTarget = normalizeName(rawName);
+      if (!normTarget) return null;
+      const targetTokens = normTarget.split(' ').filter(t => t.length >= 2);
+      let bestMatch = null;
+      let bestScore = 0;
+
+      for (const s of students) {
+        // Ignorer les entrées temporaires TP_xxx pour prioriser la liste officielle
+        if (String(s.apogee).startsWith('TP_')) continue;
+        const normS = normalizeName(s.name);
+        if (!normS) continue;
+        if (normS === normTarget || normTarget.includes(normS) || normS.includes(normTarget)) {
+          return s;
+        }
+        const sTokens = normS.split(' ').filter(t => t.length >= 2);
+        const common = targetTokens.filter(t => sTokens.includes(t)).length;
+        const score = common / Math.max(1, Math.min(targetTokens.length, sTokens.length));
+        if (common > 0 && score > bestScore) {
+          bestScore = score;
+          bestMatch = s;
+        }
+      }
+      return bestScore >= 0.5 ? bestMatch : null;
+    }
       const normTarget = normalizeName(rawName);
       if (!normTarget) return null;
       const targetTokens = normTarget.split(' ').filter(t => t.length >= 2);
@@ -1817,13 +1847,8 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
         }
       } catch (err) {
         showToast('Erreur IA : ' + err.message, 'error');
-      } finally { pEl.classList.add('hidden'); }
-    };
-
-    window.gradeAllPendingCopies = async () => {
-      for (const [apogee] of Object.entries(records).filter(([_, r]) => r.pages?.length && r.status !== 'graded')) {
-        const idx = students.findIndex(s => String(s.apogee) === String(apogee));
-        if (idx !== -1) { currentStudentIndex = idx; currentPages = [...records[apogee].pages]; await finishAndAnalyze(); }
+      } finally {
+        if (pBox) pBox.classList.add('hidden');
       }
     };
 
@@ -1867,13 +1892,17 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
       b.doc.save(b.fileName);
     };
     window.exportCSV = () => {
+      // Export dans l'ordre exact de votre liste officielle (Apogée, Nom, Statut, Note)
       const csv = ['Apogee;Nom;Statut;Note', ...students.map(s => {
         const rec = records[s.apogee];
         const status = rec?.status || 'pending';
-        const note = status === 'graded' ? rec.totalScore : (status === 'absent' ? '0 (ABS)' : '');
+        const note = status === 'graded' ? String(rec.totalScore).replace('.', ',') : (status === 'absent' ? '0 (ABS)' : '');
         return `${s.apogee};"${s.name}";${status};${note}`;
       })].join('\n');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = `Notes_${sessionId}.csv`; a.click();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `Notes_${sessionId}.csv`;
+      a.click();
     };
     window.exportAllPDFZip = async () => {
       const graded = students.filter(s => records[s.apogee]?.status === 'graded');
