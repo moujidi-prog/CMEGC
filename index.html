@@ -565,11 +565,10 @@
       { id: 'Q4', label: 'Question 4', max: 6, expected: '' }
     ];
     const DEFAULT_REPORT_RUBRIC = () => [
-      { id: 'C1', label: 'Page de garde (mention LEGC)', max: 1, expected: 'Présence obligatoire de la mention LEGC, titre complet, nom(s) étudiant(s), encadrant et année universitaire.' },
-      { id: 'C2', label: 'Cohérence du format du texte', max: 1, expected: 'Police homogène, tailles cohérentes des titres et paragraphes, texte justifié, interligne régulier et pagination propre.' },
-      { id: 'C3', label: 'Forme générale du rapport', max: 1, expected: 'Structure claire (sommaire, introduction, parties équilibrées, conclusion), soin visuel, tableaux lisibles, orthographe correcte.' },
-      { id: 'C4', label: 'Qualité des graphes et des photos', max: 1.5, expected: 'Netteté, légendes et numérotation des figures/photos, titres des axes, unités et échelles.' },
-      { id: 'C5', label: "Qualité d'analyse et de commentaire", max: 1.5, expected: "Pertinence de l'interprétation des résultats, commentaires scientifiques clairs, esprit critique et conclusion argumentée." }
+      { id: 'C1', label: 'Granulométrie', max: 1.25, expected: 'Conformité des formules avec les applications numériques ; conformité de l\'analyse des graphes et photos avec les commentaires et la conclusion.' },
+      { id: 'C2', label: 'Morphoscopie', max: 1.25, expected: 'Conformité des formules avec les applications numériques ; conformité de l\'analyse des graphes et photos avec les commentaires et la conclusion.' },
+      { id: 'C3', label: 'Morphométrie', max: 1.25, expected: 'Conformité des formules avec les applications numériques ; conformité de l\'analyse des graphes et photos avec les commentaires et la conclusion.' },
+      { id: 'C4', label: 'Figures sédimentaires', max: 1.25, expected: 'Conformité des formules avec les applications numériques ; conformité de l\'analyse des graphes et photos avec les commentaires et la conclusion.' }
     ];
 
     function showToast(msg, type = 'info') {
@@ -658,11 +657,11 @@
       if (scanBtnReport) scanBtnReport.className = isReport ? activeReportCls : inactiveReportCls;
       if (scanModeDesc) {
         scanModeDesc.innerHTML = isReport
-          ? 'Mode <strong>Rapport TP / PFE</strong> : importez le PDF, l\'IA extrait le <strong>binôme / trinôme</strong> et note de <strong>10 à 16</strong> (LEGC).'
+          ? 'Mode <strong>Rapport TP / PFE</strong> : importez le PDF, l\'IA extrait le <strong>binôme / trinôme</strong> et note de <strong>10 à 15</strong> (Granulométrie, Morphoscopie, Morphométrie, Figures sédimentaires).'
           : 'Mode <strong>Examen écrit</strong> : importez la liste des étudiants dans Barème et traitez-les un à un.';
       }
       if (badge) {
-        badge.textContent = isReport ? 'Rapport TP / PFE (10-16)' : 'Examen écrit';
+        badge.textContent = isReport ? 'Rapport TP / PFE (10-15)' : 'Examen écrit';
         badge.className = isReport
           ? 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800'
           : 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700';
@@ -674,7 +673,7 @@
       if (totalLabel) totalLabel.textContent = isReport ? 'Points bonus (socle 10)' : 'Total';
       if (hintText) {
         hintText.textContent = isReport
-          ? 'Mode Rapport TP/PFE actif : note finale = 10 + somme des critères (bornée automatiquement entre 10 et 16).'
+          ? 'Mode Rapport TP/PFE actif : note finale = 10 + somme des critères (bornée automatiquement entre 10 et 15). Page de garde et remerciements ignorés.'
           : 'Incluez toutes vos sous-questions dans le corrigé attendu pour une correction IA complète.';
       }
     }
@@ -690,7 +689,7 @@
 
     function computeFinalScore(rawCriteriaSum) {
       if (gradingMode === 'report') {
-        return { totalScore: Number(Math.max(10, Math.min(16, 10 + rawCriteriaSum)).toFixed(2)), maxScore: 16 };
+        return { totalScore: Number(Math.max(10, Math.min(15, 10 + rawCriteriaSum)).toFixed(2)), maxScore: 15 };
       }
       const maxSum = Number(rubric.reduce((a, b) => a + (Number(b.max) || 0), 0).toFixed(2));
       return { totalScore: Number(rawCriteriaSum.toFixed(2)), maxScore: maxSum };
@@ -1293,17 +1292,18 @@
       if (pBox) pBox.classList.remove('hidden');
       if (pEl) {
         pEl.textContent = isReport
-          ? 'Lecture de la page de garde (binôme / trinôme) et évaluation du rapport TP/PFE (10 à 16)...'
+          ? 'Lecture de la page de garde (binôme / trinôme) et évaluation du rapport TP/PFE (10 à 15)...'
           : `Analyse globale de toutes les questions pour ${activeStudent ? activeStudent.name : 'la copie'}...`;
       }
 
       try {
         const rubricText = rubric.map(q => `- ${q.id} (${q.label}, barème ${q.max} pts) : ${q.expected || 'N/A'}`).join('\n');
         const prompt = isReport
-          ? `Tu es un enseignant évaluateur de rapports de TP et PFE (filière LEGC). Examine TOUTES les pages ci-jointes.
-TÂCHE 1 : Lis la page de garde pour EXTRAIRE les noms complets des étudiants (binôme / trinôme) et leurs numéros Apogée éventuels.
-TÂCHE 2 : Note finale entre 10 (socle acquis) et 16 (max) selon :\n${rubricText}
-Renvoie UNIQUEMENT un JSON strict : {"students":["NOM 1","NOM 2"],"apogees":["",""],"questions":[{"id":"C1","score":0,"max":1,"comment":"..."}],"stamps":[{"page":0,"x":82,"y":20,"type":"V","label":"C1"}]}`
+          ? `Tu es un enseignant évaluateur de rapports de TP de sédimentologie. Examine TOUTES les pages ci-jointes.
+TÂCHE 1 : Lis TRÈS ATTENTIVEMENT l'intégralité de la page de garde (haut, milieu et bas) UNIQUEMENT pour EXTRAIRE ABSOLUMENT TOUS les noms complets des étudiants du groupe (binôme = 2 noms, trinôme = 3 noms, etc.) ainsi que leurs numéros Apogée éventuels. NE JAMAIS oublier un 2e ou 3e membre.
+TÂCHE 2 : IGNORE la page de garde et les remerciements pour l'évaluation. Évalue obligatoirement les 4 parties : granulométrie, morphoscopie, morphométrie et figures sédimentaires. Dans chaque cas, vérifie : (1) la conformité des formules avec les applications numériques, et (2) la conformité de l'analyse des graphes et des photos avec les commentaires et la conclusion.
+Note finale entre 10 (socle acquis) et 15 (max) selon :\n${rubricText}
+Renvoie UNIQUEMENT un JSON strict : {"students":["NOM COMPLET 1","NOM COMPLET 2"],"apogees":["",""],"questions":[{"id":"C1","score":0,"max":1.25,"comment":"..."}],"stamps":[{"page":0,"x":82,"y":20,"type":"V","label":"C1"}]}`
           : `Tu es un enseignant correcteur rigoureux. IGNORE les annotations manuscrites du professeur déjà présentes (V bleus, traits bleus).
 Corrige selon ce barème :\n${rubricText}
 Renvoie UNIQUEMENT un JSON strict : {"questions":[{"id":"Q1","score":0,"max":4,"comment":"..."}],"stamps":[{"page":0,"x":82,"y":25,"type":"V","label":"Q1"}]}`;
