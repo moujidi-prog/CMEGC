@@ -52,7 +52,7 @@
 
         <button onclick="promptChangeSession()" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-2 transition">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="session-badge">SEDIMENTOLOGY</span>
+          <span id="session-badge">EXAM_2026</span>
         </button>
       </div>
     </div>
@@ -181,7 +181,7 @@
             </button>
             <button onclick="shareCurrentCopyToDrive()" class="flex-1 min-w-[140px] py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow transition">
               <i data-lucide="cloud-upload" class="w-4 h-4"></i>
-              <span id="drive-btn-label">Drive (SEDIMENTOLOGY)</span>
+              <span id="drive-btn-label">Drive (EXAM_2026)</span>
             </button>
             <button onclick="finishAndAnalyze()" class="flex-1 min-w-[160px] py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow transition">
               <i data-lucide="sparkles" class="w-4 h-4"></i>
@@ -362,7 +362,7 @@
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 class="text-sm font-extrabold text-slate-800">Sauvegarde, Google Drive & Restauration</h3>
-          <p class="text-xs text-slate-500">Synchronisez ou sauvegardez toute la session (<strong id="drive-folder-hint">SEDIMENTOLOGY</strong>) pour la consulter sur PC et téléphone.</p>
+          <p class="text-xs text-slate-500">Synchronisez ou sauvegardez toute la session (<strong id="drive-folder-hint">EXAM_2026</strong>) pour la consulter sur PC et téléphone.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button onclick="syncSessionWithDrive(true)" class="px-3 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold flex items-center gap-1.5">
@@ -371,7 +371,7 @@
           </button>
           <button onclick="shareSessionToDrive()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5">
             <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
-            <span id="drive-session-btn-label">Sauvegarder sur Drive (SEDIMENTOLOGY)</span>
+            <span id="drive-session-btn-label">Sauvegarder sur Drive (EXAM_2026)</span>
           </button>
           <button onclick="exportSessionJSON()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
             Exporter JSON
@@ -472,36 +472,35 @@
   <!-- MODALE TRANSFERT DE COPIE -->
   <div id="transfer-copy-modal" class="hidden fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-slate-900 flex items-center gap-2">
-          <i data-lucide="arrow-right-left" class="w-4 h-4 text-amber-500"></i>
-          Transférer cette copie
-        </h3>
-        <button onclick="document.getElementById('transfer-copy-modal').classList.add('hidden')" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
+  <!-- MODALE IDENTIFICATION EMAIL ACADÉMIQUE (AU DÉMARRAGE) -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-slate-900 text-emerald-400 flex items-center justify-center font-extrabold text-lg">
+          CM
+        </div>
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">Bienvenue sur CMEGC</h2>
+          <p class="text-xs text-slate-500">Identifiez-vous pour ouvrir votre espace d'examen</p>
+        </div>
       </div>
-      <p class="text-xs text-slate-600">
-        Déplacer les photos, la note et les commentaires IA de <strong id="transfer-source-name"></strong> vers :
-      </p>
-      <select id="transfer-target-select" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-amber-500"></select>
-      <div class="flex justify-end gap-2 pt-2">
-        <button onclick="document.getElementById('transfer-copy-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Annuler</button>
-        <button onclick="confirmTransferCopy()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">Confirmer le transfert</button>
-      </div>
-    </div>
-  </div>
 
-  <!-- MODALE LISTE DES ÉTUDIANTS -->
-  <div id="students-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
-      <div class="p-5 border-b border-slate-100 flex items-center justify-between">
-        <h3 class="text-sm font-extrabold text-slate-900">Liste des étudiants (modifier Apogée)</h3>
-        <button onclick="document.getElementById('students-modal').classList.add('hidden')" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
-          <i data-lucide="x" class="w-4 h-4"></i>
+      <form onsubmit="submitAcademicLogin(event)" class="space-y-4">
+        <div class="space-y-1.5">
+          <label for="auth-email-input" class="text-xs font-bold text-slate-700">Email académique</label>
+          <input id="auth-email-input" type="email" required placeholder="prenom.nom@universite.ac.ma" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="auth-module-input" class="text-xs font-bold text-slate-700">Module / Session d'examen</label>
+          <input id="auth-module-input" type="text" placeholder="Ex : EXAM_2026 ou MECANIQUE_SOLS" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
+          <p class="text-[11px] text-slate-400">Laissez vide pour démarrer avec <strong id="auth-default-session">EXAM_2026</strong> (modifiable ensuite).</p>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow transition">
+          Accéder à mon espace
         </button>
-      </div>
-      <div class="p-4 overflow-y-auto divide-y divide-slate-100" id="students-modal-list"></div>
+      </form>
     </div>
   </div>
 
@@ -509,7 +508,9 @@
 
   <script>
     const urlParams = new URLSearchParams(window.location.search);
-    let sessionId = urlParams.get('session') || localStorage.getItem('cmegc_session') || 'SEDIMENTOLOGY';
+    const DEFAULT_SESSION_NAME = `EXAM_${new Date().getFullYear()}`;
+    let userEmail = localStorage.getItem('cmegc_user_email') || '';
+    let sessionId = urlParams.get('session') || localStorage.getItem('cmegc_session') || DEFAULT_SESSION_NAME;
     localStorage.setItem('cmegc_session', sessionId);
 
     let students = [];
@@ -1386,8 +1387,52 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
       const a = document.createElement('a'); a.href = URL.createObjectURL(await zip.generateAsync({ type: 'blob' })); a.download = `Copies_${sessionId}.zip`; a.click();
     };
 
+    /**
+     * Affiche la fenêtre d'identification académique si aucun email n'est encore enregistré
+     */
+    function checkAcademicAuth() {
+      const modal = document.getElementById('auth-modal');
+      if (!modal) return;
+      const defLabel = document.getElementById('auth-default-session');
+      if (defLabel) defLabel.textContent = DEFAULT_SESSION_NAME;
+
+      if (!userEmail) {
+        const modInput = document.getElementById('auth-module-input');
+        if (modInput) modInput.placeholder = DEFAULT_SESSION_NAME;
+        modal.classList.remove('hidden');
+      } else {
+        modal.classList.add('hidden');
+      }
+    }
+
+    /**
+     * Enregistre l'email académique et le module choisi puis ouvre l'application
+     */
+    window.submitAcademicLogin = (e) => {
+      e.preventDefault();
+      const email = (document.getElementById('auth-email-input')?.value || '').trim().toLowerCase();
+      const rawModule = (document.getElementById('auth-module-input')?.value || '').trim();
+      if (!email || !email.includes('@')) {
+        return showToast('Veuillez saisir une adresse email académique valide.', 'warning');
+      }
+
+      userEmail = email;
+      localStorage.setItem('cmegc_user_email', userEmail);
+
+      sessionId = rawModule
+        ? rawModule.toUpperCase().replace(/[^A-Z0-9_-]/g, '_')
+        : DEFAULT_SESSION_NAME;
+      localStorage.setItem('cmegc_session', sessionId);
+
+      document.getElementById('auth-modal')?.classList.add('hidden');
+      loadLocalState();
+      refreshAllUI();
+      showToast(`Bienvenue ${userEmail} — Session : ${sessionId}`, 'success');
+    };
+
     loadLocalState();
     refreshAllUI();
+    checkAcademicAuth();
   </script>
 </body>
 </html>
