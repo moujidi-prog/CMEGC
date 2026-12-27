@@ -236,19 +236,20 @@
 
           <!-- BLOC TÉLÉCHARGEMENT PDF (affiché uniquement en mode Rapport TP / PFE) -->
           <div id="report-pdf-panel" class="hidden">
-          <div id="report-auto-notice" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 space-y-2">
-            <p class="font-extrabold flex items-center gap-1.5">
-              <i data-lucide="users" class="w-4 h-4 text-amber-600"></i>
-              Étape 1 : Liste des étudiants (Binôme / Trinôme)
-            </p>
-            <p class="text-[11px] text-amber-800">
-              Commencez par <strong>importer les noms des étudiants</strong> (Excel/CSV), puis chargez le <strong>PDF du rapport</strong>. L'IA extrait le binôme/trinôme et attribue <strong>la même note individuellement à chacun</strong> (10 à 16, mention <strong>LEGC</strong>).
-            </p>
-            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] font-extrabold cursor-pointer shadow-sm transition">
-              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
-              <span>Importer la liste des étudiants (.xlsx / .csv)</span>
-              <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsFile(event)" class="hidden" />
-            </label>
+            <div id="report-auto-notice-pdf" class="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 space-y-2">
+              <p class="font-extrabold flex items-center gap-1.5">
+                <i data-lucide="users" class="w-4 h-4 text-amber-600"></i>
+                Étape 1 : Liste des étudiants (Binôme / Trinôme)
+              </p>
+              <p class="text-[11px] text-amber-800">
+                Commencez par <strong>importer les noms des étudiants</strong> (Excel/CSV), puis chargez le <strong>PDF du rapport</strong>. L'IA extrait le binôme/trinôme et attribue <strong>la même note individuellement à chacun</strong> (10 à 16, mention <strong>LEGC</strong>).
+              </p>
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] font-extrabold cursor-pointer shadow-sm transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                <span>Importer la liste des étudiants (.xlsx / .csv)</span>
+                <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsFile(event)" class="hidden" />
+              </label>
+            </div>
           </div>
 
           <div id="captured-pages-list" class="flex flex-wrap gap-2"></div>
@@ -846,16 +847,20 @@
     function showToast(msg, type = 'info') {
       const container = document.getElementById('toast-container');
       if (!container) return;
-      const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', warning: 'bg-amber-500 text-white', info: 'bg-slate-900 text-white' };
-      const pBox = document.getElementById('grading-progress-box');
-      const pEl = document.getElementById('grading-progress-text');
-      if (pBox) pBox.classList.remove('hidden');
-      if (pEl) {
-        pEl.textContent = isReport
-          ? 'Correction IA en cours... (extraction binôme / trinôme & évaluation 10 à 16)'
-          : `Correction IA en cours... (${activeStudent.name})`;
-      }
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      const toast = document.createElement('div');
+      toast.className = `px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold pointer-events-auto transition ${colors[type] || colors.info}`;
+      toast.textContent = msg;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3500);
+    }
 
+    function persistLocalState() {
       try {
         localStorage.setItem(STORAGE_PREFIX() + 'students', JSON.stringify(students));
         localStorage.setItem(STORAGE_PREFIX() + 'rubric', JSON.stringify(rubric));
