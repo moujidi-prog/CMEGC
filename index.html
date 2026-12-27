@@ -384,9 +384,9 @@
         <div class="flex flex-wrap gap-2">
           <input id="gemini-key-input" type="password" placeholder="AIza..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
           <select id="gemini-model-select" onchange="saveGeminiModel()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">
+            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
             <option value="gemini-2.0-flash">gemini-2.0-flash</option>
             <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite</option>
-            <option value="gemini-1.5-flash">gemini-1.5-flash</option>
           </select>
           <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Enregistrer</button>
         </div>
@@ -735,7 +735,7 @@
       const sbAnon = document.getElementById('supabase-anon-input'); if (sbAnon) sbAnon.value = localStorage.getItem('cmegc_supabase_anon') || '';
       initSupabaseClient();
       const keyInput = document.getElementById('gemini-key-input'); if (keyInput) keyInput.value = localStorage.getItem('slgc_gemini_key') || '';
-      const modelSelect = document.getElementById('gemini-model-select'); if (modelSelect) modelSelect.value = localStorage.getItem('cmegc_gemini_model') || 'gemini-2.0-flash';
+      const modelSelect = document.getElementById('gemini-model-select'); if (modelSelect) modelSelect.value = localStorage.getItem('cmegc_gemini_model') || 'gemini-2.5-flash';
       const clientInput = document.getElementById('google-client-id-input'); if (clientInput) clientInput.value = localStorage.getItem('cmegc_google_client_id') || '';
       try { students = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'students')) || []; } catch (err) { students = []; }
       try {
@@ -1058,14 +1058,14 @@
       `).join('');
     }
     window.saveGeminiKey = () => { localStorage.setItem('slgc_gemini_key', (document.getElementById('gemini-key-input')?.value || '').trim()); showToast('Clé API enregistrée !', 'success'); };
-    window.saveGeminiModel = () => { localStorage.setItem('cmegc_gemini_model', document.getElementById('gemini-model-select')?.value || 'gemini-2.0-flash'); };
+    window.saveGeminiModel = () => { localStorage.setItem('cmegc_gemini_model', document.getElementById('gemini-model-select')?.value || 'gemini-2.5-flash'); };
     window.saveRubricManually = () => { persistLocalState(); showToast('Barème enregistré !', 'success'); };
     window.addRubricQuestion = () => { rubric.push({ id: gradingMode === 'report' ? `C${rubric.length + 1}` : `Q${rubric.length + 1}`, label: gradingMode === 'report' ? `Critère ${rubric.length + 1}` : `Question ${rubric.length + 1}`, max: 1, expected: '' }); persistLocalState(); renderRubricTab(); };
     window.removeRubricQuestion = (idx) => { rubric.splice(idx, 1); persistLocalState(); renderRubricTab(); };
 
     async function callGeminiWithFallback(apiKey, parts) {
-      const preferred = localStorage.getItem('cmegc_gemini_model') || 'gemini-2.0-flash';
-      const candidates = [preferred, 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash'].filter((v, i, a) => a.indexOf(v) === i);
+      const preferred = localStorage.getItem('cmegc_gemini_model') || 'gemini-2.5-flash';
+      const candidates = [preferred, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'].filter((v, i, a) => a.indexOf(v) === i);
       let lastError = null;
       for (const model of candidates) {
         try {
