@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CMEGC — Plateforme d'Appel, Scan & Correction IA</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Crect x='36' y='36' width='440' height='440' rx='88' fill='%2310b981' fill-opacity='0.14' stroke='%2334d399' stroke-opacity='0.45' stroke-width='12'/%3E%3Ctext x='256' y='315' font-family='Arial,sans-serif' font-size='190' font-weight='900' text-anchor='middle' fill='%236ee7b7'%3ECM%3C/text%3E%3C/svg%3E" />
-  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%230b192c'/%3E%3Cstop offset='100%25' stop-color='%23040a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Crect x='28' y='28' width='456' height='456' rx='92' fill='none' stroke='%2334d399' stroke-width='12'/%3E%3Ccircle cx='245' cy='140' r='36' fill='%230f2038' stroke='%236ee7b7' stroke-width='5'/%3E%3Ccircle cx='245' cy='140' r='12' fill='%2334d399'/%3E%3Crect x='320' y='108' width='48' height='60' rx='8' fill='%230f2038' stroke='%23cbd5e1' stroke-width='4'/%3E%3Cpath d='M348 148l7 7 13-15' fill='none' stroke='%2334d399' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ctext x='256' y='330' font-family='Arial,sans-serif' font-size='175' font-weight='900' text-anchor='middle' fill='%236ee7b7'%3ECM%3C/text%3E%3Ctext x='256' y='405' font-family='Arial,sans-serif' font-size='52' font-weight='900' text-anchor='middle' fill='%23f8fafc'%3ECMEGC%3C/text%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#050C16" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CMEGC" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,25 +21,45 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     body { font-family: 'Inter', sans-serif; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .cmegc-grid-bg {
+      background-color: #050C16;
+      background-image:
+        linear-gradient(to right, rgba(16, 185, 129, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(16, 185, 129, 0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .cmegc-glass-card {
+      background: rgba(15, 32, 56, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 24px rgba(16, 185, 129, 0.14);
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
 
-  <!-- En-tête principal -->
-  <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-40">
+  <!-- En-tête principal harmonisé CMEGC -->
+  <header class="bg-[#050C16] text-white shadow-lg sticky top-0 z-40 border-b border-emerald-500/20">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center font-extrabold text-emerald-300">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/50 flex items-center justify-center font-extrabold text-emerald-300 shadow shadow-emerald-500/20">
           CM
         </div>
         <div>
-          <h1 class="text-sm sm:text-base font-extrabold tracking-tight">CMEGC — Correction IA</h1>
-          <p class="text-[11px] text-slate-300">Plateforme générale d'appel, scan et correction d'examens manuscrits</p>
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight">CMEGC — <span class="text-amber-400">Examens</span> &amp; <span class="text-emerald-400">TP / PFE</span></h1>
+          <p class="text-[11px] text-slate-400">Plateforme d'appel, scan PDF/photo et correction IA multi-API</p>
         </div>
       </div>
 
@@ -50,7 +74,7 @@
           <span id="pc-sync-label">PC ON</span>
         </button>
 
-        <button onclick="promptChangeSession()" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-2 transition">
+        <button onclick="promptChangeSession()" class="px-3 py-1.5 rounded-full bg-[#0B192C] hover:bg-slate-800 border border-emerald-500/30 text-xs font-bold flex items-center gap-2 transition">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span id="session-badge">EXAM_2026</span>
         </button>
@@ -58,7 +82,7 @@
     </div>
 
     <nav class="max-w-7xl mx-auto px-4 pb-3">
-      <div class="grid grid-cols-3 gap-2 bg-slate-800/80 p-1.5 rounded-2xl">
+      <div class="grid grid-cols-3 gap-2 bg-[#0B192C] border border-emerald-500/15 p-1.5 rounded-2xl">
         <button data-tab="scan" onclick="switchTab('scan')" class="tab-btn py-2.5 px-3 rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition bg-white text-slate-900 shadow">
           <i data-lucide="scan-line" class="w-4 h-4 sm:w-5 sm:h-5"></i>
           <span>Appel & Scan</span>
@@ -136,7 +160,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
               <i data-lucide="camera" class="w-4 h-4 text-emerald-600"></i>
-              Scanner de la copie
+              Scanner de la copie / Rapport PDF
             </h3>
             <div class="flex items-center gap-2">
               <button onclick="startCamera()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition">
@@ -153,19 +177,27 @@
             <video id="camera-video" autoplay playsinline class="hidden w-full h-full object-cover"></video>
             <div id="camera-placeholder" class="text-center text-slate-400 px-6 space-y-2">
               <i data-lucide="camera-off" class="w-10 h-10 mx-auto opacity-50"></i>
-              <p class="text-xs">Cliquez sur « Présent — Scanner » ou « Démarrer caméra » pour photographier les pages.</p>
+              <p class="text-xs">Cliquez sur « Présent — Scanner » ou « Télécharger depuis l'appareil » pour importer un rapport PDF de TP / PFE.</p>
             </div>
             <canvas id="capture-canvas" class="hidden"></canvas>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button id="capture-btn" onclick="capturePage()" class="flex-1 py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold transition">
+            <button id="capture-btn" onclick="capturePage()" class="w-full py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold transition">
               Capturer la page (Page <span id="next-page-num">1</span>)
             </button>
-            <label class="px-4 py-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold cursor-pointer flex items-center gap-1.5 transition">
-              <i data-lucide="upload" class="w-4 h-4"></i>
-              Importer photo
-              <input type="file" accept="image/*" multiple capture="environment" onchange="handleNativeFileImport(event)" class="hidden" />
+          </div>
+
+          <!-- Cartes d'action inspirées du modèle (Photo / Télécharger PDF ou Images) -->
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" onclick="startCamera()" class="p-4 rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50 text-emerald-700 flex flex-col items-center justify-center gap-2 transition">
+              <i data-lucide="camera" class="w-6 h-6 text-emerald-600"></i>
+              <span class="text-xs font-extrabold text-center leading-tight">Prendre<br>une photo</span>
+            </button>
+            <label class="p-4 rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50 text-emerald-700 flex flex-col items-center justify-center gap-2 cursor-pointer transition">
+              <i data-lucide="file-up" class="w-6 h-6 text-emerald-600"></i>
+              <span class="text-xs font-extrabold text-center leading-tight">Télécharger depuis l'appareil<br><span class="text-[10px] font-semibold text-emerald-600/80">(Photos ou PDF TP / PFE)</span></span>
+              <input type="file" accept="image/*,application/pdf,.pdf" multiple onchange="handleNativeFileImport(event)" class="hidden" />
             </label>
           </div>
 
@@ -266,6 +298,28 @@
 
     <!-- ONGLET 3 : BARÈME & CONFIGURATION -->
     <section id="tab-rubric" class="hidden space-y-5">
+      <!-- NOUVEAU : Mode d'évaluation (Examen écrit / Rapport TP - PFE LEGC) -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-amber-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+              <i data-lucide="award" class="w-4 h-4 text-amber-500"></i>
+              Mode d'évaluation (Examen écrit vs Rapport TP / PFE)
+            </h3>
+            <p class="text-xs text-slate-500">En mode <strong>Rapport TP / PFE (LEGC)</strong>, la note est automatiquement bornée entre <strong>10 et 16</strong> (socle de 10 + 6 pts de critères).</p>
+          </div>
+          <span id="grading-mode-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">Examen écrit</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="applyGradingMode('exam')" id="mode-btn-exam" class="px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-slate-900 text-white border-slate-900">
+            Examen écrit (barème libre)
+          </button>
+          <button type="button" onclick="applyGradingMode('report')" id="mode-btn-report" class="px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100">
+            Rapport TP / PFE (Min 10 — Max 16, mention LEGC)
+          </button>
+        </div>
+      </div>
+
       <!-- Configuration Supabase (Multi-API Edge Function) -->
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-200 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -386,15 +440,15 @@
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-extrabold text-slate-800">Barème de l'examen (Total : <span id="rubric-total-pts">22</span> pts)</h3>
-            <p class="text-xs text-slate-500">Incluez toutes vos sous-questions dans le corrigé attendu pour une correction IA complète.</p>
+            <h3 class="text-sm font-extrabold text-slate-800">Barème de l'évaluation (<span id="rubric-total-label">Total</span> : <span id="rubric-total-pts">22</span> pts)</h3>
+            <p id="rubric-hint-text" class="text-xs text-slate-500">Incluez toutes vos sous-questions dans le corrigé attendu pour une correction IA complète.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button onclick="saveRubricManually()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow transition">
               <i data-lucide="save" class="w-3.5 h-3.5"></i>
               Enregistrer les réponses
             </button>
-            <button onclick="addRubricQuestion()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ Ajouter question</button>
+            <button onclick="addRubricQuestion()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">+ Ajouter critère</button>
           </div>
         </div>
         <div id="rubric-list" class="space-y-3"></div>
@@ -448,59 +502,112 @@
         </div>
 
         <div class="flex items-center justify-between">
-          <p class="text-xs font-bold text-slate-600">Notes par question (modifiables à la main, sauvegarde automatique)</p>
+          <p class="text-xs font-bold text-slate-600">Notes par critère (modifiables à la main, sauvegarde automatique)</p>
           <button onclick="saveDetailGrades()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Enregistrer les notes</button>
         </div>
         <div id="detail-questions" class="space-y-2"></div>
 
-        <!-- Barre d'outils tampons V / 0 -->
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3">
-          <span class="text-xs font-bold text-slate-700">Tampons sur la copie :</span>
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="stamp-tool-V" onclick="setStampTool('V')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold">V (Juste)</button>
-            <button id="stamp-tool-0" onclick="setStampTool('0')" class="px-3 py-1 rounded-lg bg-white border border-rose-300 text-rose-600 text-xs font-extrabold">0 (Faux)</button>
+        <!-- Outils de tampon manuel V / 0 -->
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-600">Outil tampon :</span>
+            <button id="stamp-tool-V" onclick="setStampTool('V')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold">V</button>
+            <button id="stamp-tool-0" onclick="setStampTool('0')" class="px-3 py-1 rounded-lg bg-white border border-rose-300 text-rose-600 text-xs font-extrabold">0</button>
             <button id="stamp-tool-none" onclick="setStampTool('none')" class="px-3 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 text-xs font-bold">Zoom</button>
-            <button onclick="clearCurrentStamps()" class="px-3 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold">Effacer tampons</button>
           </div>
+          <button onclick="clearCurrentStamps()" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Effacer tampons</button>
         </div>
 
-        <div id="detail-pages" class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1"></div>
+        <div id="detail-pages" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"></div>
       </div>
     </div>
   </div>
 
-  <!-- MODALE TRANSFERT DE COPIE -->
-  <div id="transfer-copy-modal" class="hidden fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
-  <!-- MODALE IDENTIFICATION EMAIL ACADÉMIQUE (AU DÉMARRAGE) -->
-  <div id="auth-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 space-y-5">
-      <div class="flex items-center gap-3">
-        <div class="w-12 h-12 rounded-2xl bg-slate-900 text-emerald-400 flex items-center justify-center font-extrabold text-lg">
+  <!-- MODALE TRANSFERER UNE COPIE -->
+  <div id="transfer-copy-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-slate-900">Transférer la copie</h3>
+        <button onclick="document.getElementById('transfer-copy-modal').classList.add('hidden')" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">×</button>
+      </div>
+      <p class="text-xs text-slate-600">Copie source : <strong id="transfer-source-name"></strong></p>
+      <select id="transfer-target-select" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold outline-none"></select>
+      <div class="flex justify-end gap-2">
+        <button onclick="document.getElementById('transfer-copy-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Annuler</button>
+        <button onclick="confirmTransferCopy()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">Transférer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE LISTE DES ÉTUDIANTS -->
+  <div id="students-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-slate-900">Liste des étudiants &amp; Apogées</h3>
+        <button onclick="document.getElementById('students-modal').classList.add('hidden')" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">×</button>
+      </div>
+      <div id="students-modal-list" class="p-4 overflow-y-auto divide-y divide-slate-100"></div>
+    </div>
+  </div>
+
+  <!-- MODALE IDENTIFICATION ACADÉMIQUE (NÉON TECH & GLASSMORPHISM CMEGC) -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-[90] cmegc-grid-bg flex items-center justify-center p-5 overflow-y-auto">
+    <div class="w-full max-w-md cmegc-glass-card rounded-3xl p-6 sm:p-7 relative overflow-hidden my-auto">
+      <div class="pointer-events-none absolute -top-24 -left-24 w-48 h-48 bg-emerald-500/20 rounded-full blur-3xl"></div>
+      <div class="pointer-events-none absolute -bottom-24 -right-24 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl"></div>
+
+      <div class="relative z-10 text-center">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-400 text-emerald-300 text-3xl font-black mb-4 shadow-lg shadow-emerald-500/20">
           CM
         </div>
-        <div>
-          <h2 class="text-base font-extrabold text-slate-900">Bienvenue sur CMEGC</h2>
-          <p class="text-xs text-slate-500">Identifiez-vous pour ouvrir votre espace d'examen</p>
-        </div>
+
+        <h2 class="text-2xl font-extrabold tracking-wide text-white">CMEGC</h2>
+        <p class="text-[11px] mt-1 uppercase tracking-[0.2em] font-bold">
+          <span class="text-amber-400">Examens</span>
+          <span class="text-emerald-400"> &amp; Rapports de TP / PFE</span>
+        </p>
+        <p class="text-xs text-slate-300 mt-2 max-w-xs mx-auto">Plateforme d'appel, scan PDF/photo et correction IA multi-API</p>
+
+        <form onsubmit="submitAcademicLogin(event)" class="mt-6 text-left space-y-4">
+          <div>
+            <label for="auth-email-input" class="block text-[11px] font-bold text-emerald-400 uppercase tracking-wider mb-1.5">Email académique</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-emerald-400/70">
+                <i data-lucide="mail" class="w-4 h-4"></i>
+              </span>
+              <input id="auth-email-input" type="email" required placeholder="prenom.nom@universite.ac.ma"
+                class="w-full bg-[#0B192C] border border-emerald-500/30 rounded-xl py-3 pl-10 pr-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label for="auth-module-input" class="block text-[11px] font-bold text-emerald-400 uppercase tracking-wider mb-1.5">Module / Session</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-emerald-400/70">
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+              </span>
+              <input id="auth-module-input" type="text" placeholder="EXAM_2026"
+                class="w-full bg-[#0B192C] border border-emerald-500/30 rounded-xl py-3 pl-10 pr-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1 italic">Par défaut : <strong id="auth-default-session" class="text-slate-200">EXAM_2026</strong> (modifiable ensuite).</p>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-xs text-slate-300 font-medium">Mémoriser mon identifiant</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="auth-remember-toggle" checked class="sr-only peer" />
+              <span class="w-10 h-5 bg-[#0B192C] border border-emerald-500/30 rounded-full peer peer-checked:bg-emerald-500 transition-colors"></span>
+              <span class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-5"></span>
+            </label>
+          </div>
+
+          <button type="submit"
+            class="w-full mt-3 bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold py-3.5 px-4 rounded-xl shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98] text-sm">
+            <span>Se connecter à la session</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
       </div>
-
-      <form onsubmit="submitAcademicLogin(event)" class="space-y-4">
-        <div class="space-y-1.5">
-          <label for="auth-email-input" class="text-xs font-bold text-slate-700">Email académique</label>
-          <input id="auth-email-input" type="email" required placeholder="prenom.nom@universite.ac.ma" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
-        </div>
-
-        <div class="space-y-1.5">
-          <label for="auth-module-input" class="text-xs font-bold text-slate-700">Module / Session d'examen</label>
-          <input id="auth-module-input" type="text" placeholder="Ex : EXAM_2026 ou MECANIQUE_SOLS" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
-          <p class="text-[11px] text-slate-400">Laissez vide pour démarrer avec <strong id="auth-default-session">EXAM_2026</strong> (modifiable ensuite).</p>
-        </div>
-
-        <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow transition">
-          Accéder à mon espace
-        </button>
-      </form>
     </div>
   </div>
 
@@ -523,6 +630,7 @@
     let activeStampTool = 'V';
     let mediaStream = null;
     let pcSyncEnabled = true;
+    let gradingMode = localStorage.getItem(`cmegc_${sessionId}_mode`) || 'exam';
 
     let supabaseClient = null;
     let googleAccessToken = null;
@@ -538,6 +646,79 @@
       { id: 'Q3', label: 'Question 3', max: 6, expected: '' },
       { id: 'Q4', label: 'Question 4', max: 6, expected: '' }
     ];
+
+    /**
+     * Barème officiel pour les rapports de TP / PFE (note min = 10, max = 16)
+     * Socle : 10 pts + 6 pts répartis sur 5 critères
+     */
+    const DEFAULT_REPORT_RUBRIC = () => [
+      { id: 'C1', label: 'Page de garde (mention LEGC)', max: 1, expected: 'Présence obligatoire de la mention LEGC, titre complet, nom(s) étudiant(s), encadrant et année universitaire.' },
+      { id: 'C2', label: 'Cohérence du format du texte', max: 1, expected: 'Police homogène, tailles cohérentes des titres et paragraphes, texte justifié, interligne régulier et pagination propre.' },
+      { id: 'C3', label: 'Forme générale du rapport', max: 1, expected: 'Structure claire (sommaire, introduction, parties équilibrées, conclusion), soin visuel, tableaux lisibles, orthographe correcte.' },
+      { id: 'C4', label: 'Qualité des graphes et des photos', max: 1.5, expected: 'Netteté, légendes et numérotation des figures/photos, titres des axes, unités et échelles.' },
+      { id: 'C5', label: "Qualité d'analyse et de commentaire", max: 1.5, expected: "Pertinence de l'interprétation des résultats, commentaires scientifiques clairs, esprit critique et conclusion argumentée." }
+    ];
+
+    function updateGradingModeUI() {
+      const isReport = gradingMode === 'report';
+      const badge = document.getElementById('grading-mode-badge');
+      const btnExam = document.getElementById('mode-btn-exam');
+      const btnReport = document.getElementById('mode-btn-report');
+      const totalLabel = document.getElementById('rubric-total-label');
+      const hintText = document.getElementById('rubric-hint-text');
+
+      if (badge) {
+        badge.textContent = isReport ? 'Rapport TP / PFE (10 à 16)' : 'Examen écrit';
+        badge.className = isReport
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600';
+      }
+      if (btnExam) {
+        btnExam.className = !isReport
+          ? 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-slate-900 text-white border-slate-900'
+          : 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-white text-slate-700 border-slate-300 hover:bg-slate-50';
+      }
+      if (btnReport) {
+        btnReport.className = isReport
+          ? 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-amber-500 text-slate-950 border-amber-500 shadow'
+          : 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
+      }
+      if (totalLabel) totalLabel.textContent = isReport ? 'Points bonus (socle 10)' : 'Total';
+      if (hintText) {
+        hintText.textContent = isReport
+          ? 'Mode Rapport TP/PFE actif : note finale = 10 + somme des critères (bornée automatiquement entre 10 et 16).'
+          : 'Incluez toutes vos sous-questions dans le corrigé attendu pour une correction IA complète.';
+      }
+    }
+
+    window.applyGradingMode = (mode) => {
+      gradingMode = mode === 'report' ? 'report' : 'exam';
+      localStorage.setItem(STORAGE_PREFIX() + 'mode', gradingMode);
+      if (gradingMode === 'report') {
+        rubric = DEFAULT_REPORT_RUBRIC();
+        showToast('Mode Rapport TP/PFE activé (Min 10 — Max 16, mention LEGC).', 'success');
+      } else {
+        rubric = DEFAULT_RUBRIC();
+        showToast('Mode Examen écrit activé.', 'info');
+      }
+      persistLocalState();
+      updateGradingModeUI();
+      renderRubricTab();
+    };
+
+    function computeFinalScore(rawCriteriaSum) {
+      if (gradingMode === 'report') {
+        return {
+          totalScore: Number(Math.max(10, Math.min(16, 10 + rawCriteriaSum)).toFixed(2)),
+          maxScore: 16
+        };
+      }
+      const maxSum = Number(rubric.reduce((a, b) => a + (Number(b.max) || 0), 0).toFixed(2));
+      return {
+        totalScore: Number(rawCriteriaSum.toFixed(2)),
+        maxScore: maxSum
+      };
+    }
 
     function initSupabaseClient() {
       const url = (localStorage.getItem('cmegc_supabase_url') || '').trim();
@@ -593,6 +774,7 @@
         localStorage.setItem(STORAGE_PREFIX() + 'students', JSON.stringify(students));
         localStorage.setItem(STORAGE_PREFIX() + 'rubric', JSON.stringify(rubric));
         localStorage.setItem(STORAGE_PREFIX() + 'records', JSON.stringify(records));
+        localStorage.setItem(STORAGE_PREFIX() + 'mode', gradingMode);
         if (Array.isArray(rubric) && rubric.some(q => q.expected && q.expected.trim().length > 0)) {
           localStorage.setItem('cmegc_backup_rubric', JSON.stringify(rubric));
         }
@@ -618,6 +800,9 @@
 
     function loadLocalState() {
       updateSessionLabels();
+      gradingMode = localStorage.getItem(STORAGE_PREFIX() + 'mode') || 'exam';
+      updateGradingModeUI();
+
       const sbUrl = document.getElementById('supabase-url-input');
       if (sbUrl) sbUrl.value = localStorage.getItem('cmegc_supabase_url') || '';
       const sbAnon = document.getElementById('supabase-anon-input');
@@ -637,10 +822,11 @@
         const backupRubric = JSON.parse(localStorage.getItem('cmegc_backup_rubric'));
         const hasExpected = Array.isArray(savedRubric) && savedRubric.some(q => q.expected && q.expected.trim().length > 0);
         if (hasExpected) rubric = savedRubric;
-        else if (Array.isArray(backupRubric) && backupRubric.length > 0) rubric = backupRubric;
         else if (Array.isArray(savedRubric) && savedRubric.length > 0) rubric = savedRubric;
+        else if (gradingMode === 'report') rubric = DEFAULT_REPORT_RUBRIC();
+        else if (Array.isArray(backupRubric) && backupRubric.length > 0) rubric = backupRubric;
         else rubric = DEFAULT_RUBRIC();
-      } catch (err) { rubric = DEFAULT_RUBRIC(); }
+      } catch (err) { rubric = gradingMode === 'report' ? DEFAULT_REPORT_RUBRIC() : DEFAULT_RUBRIC(); }
       try { records = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'records')) || {}; } catch (err) { records = {}; }
     }
 
@@ -666,7 +852,7 @@
     };
 
     window.promptChangeSession = () => {
-      const next = prompt('Nom de la session d\'examen :', sessionId);
+      const next = prompt('Nom de la session d\'examen / TP / PFE :', sessionId);
       if (next && next.trim()) {
         sessionId = next.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_');
         localStorage.setItem('cmegc_session', sessionId);
@@ -677,6 +863,7 @@
 
     function refreshAllUI() {
       updateSessionLabels();
+      updateGradingModeUI();
       const graded = Object.values(records).filter(r => r.status === 'graded').length;
       document.getElementById('notes-tab-label').textContent = `Notes (${graded})`;
       const pendingBatch = Object.entries(records).filter(([_, r]) => r.pages && r.pages.length > 0 && r.status !== 'graded');
@@ -719,7 +906,7 @@
       if (rec.status === 'graded') {
         badge.textContent = 'Corrigé';
         badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold';
-        scoreEl.textContent = `Note : ${rec.totalScore} / ${rec.maxScore || 22}`;
+        scoreEl.textContent = `Note : ${rec.totalScore} / ${rec.maxScore || (gradingMode === 'report' ? 16 : 22)}`;
       } else if (rec.status === 'absent') {
         badge.textContent = 'Absent';
         badge.className = 'px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-xs font-bold';
@@ -740,7 +927,7 @@
     };
     window.markAbsentAndNext = () => {
       if (!students.length) return;
-      cloudSaveRecord(students[currentStudentIndex].apogee, { status: 'absent', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} });
+      cloudSaveRecord(students[currentStudentIndex].apogee, { status: 'absent', totalScore: 0, maxScore: gradingMode === 'report' ? 16 : 22, questions: [], pages: [], stamps: {} });
       nextStudent();
     };
 
@@ -775,9 +962,43 @@
     function fileToDataUrl(file) {
       return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
     }
+
+    async function convertPdfToImages(file, maxPages = 16) {
+      if (!window.pdfjsLib) throw new Error('Lecteur PDF (pdf.js) non chargé.');
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+      const pageCount = Math.min(pdf.numPages, maxPages);
+      const images = [];
+      for (let i = 1; i <= pageCount; i++) {
+        const page = await pdf.getPage(i);
+        const viewport = page.getViewport({ scale: 1.5 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        images.push(canvas.toDataURL('image/jpeg', 0.85));
+      }
+      return images;
+    }
+
     window.handleNativeFileImport = async (e) => {
       const files = Array.from(e.target.files || []);
-      for (const f of files) currentPages.push(await fileToDataUrl(f));
+      if (!files.length) return;
+      for (const f of files) {
+        const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+        if (isPdf) {
+          showToast(`Conversion du PDF « ${f.name} » en pages...`, 'info');
+          try {
+            const pdfPages = await convertPdfToImages(f);
+            currentPages.push(...pdfPages);
+            showToast(`${pdfPages.length} page(s) extraite(s) de ${f.name} !`, 'success');
+          } catch (err) {
+            showToast('Erreur lecture PDF : ' + err.message, 'error');
+          }
+        } else {
+          currentPages.push(await fileToDataUrl(f));
+        }
+      }
       renderCapturedPages();
       e.target.value = '';
     };
@@ -795,7 +1016,7 @@
     window.saveCurrentPagesOnly = () => {
       if (!students.length || !currentPages.length) return;
       const st = students[currentStudentIndex];
-      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} };
+      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: gradingMode === 'report' ? 16 : 22, questions: [], pages: [], stamps: {} };
       cloudSaveRecord(st.apogee, { ...existing, pages: [...currentPages] });
       currentPages = [];
       refreshAllUI();
@@ -803,19 +1024,19 @@
     window.sendCurrentCopyToPC = () => {
       if (!students.length) return;
       const st = students[currentStudentIndex];
-      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} };
+      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: gradingMode === 'report' ? 16 : 22, questions: [], pages: [], stamps: {} };
       const pagesToSend = currentPages.length ? [...currentPages] : (existing.pages || []);
       if (!pagesToSend.length) return showToast('Aucune photo.', 'warning');
       cloudSaveRecord(st.apogee, { ...existing, pages: pagesToSend });
       const fileName = `${sessionId}_Copie_${st.apogee}.json`;
-      const blob = new Blob([JSON.stringify({ folder: sessionId, sessionId, students: [st], rubric, records: { [st.apogee]: records[st.apogee] } }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ folder: sessionId, sessionId, gradingMode, students: [st], rubric, records: { [st.apogee]: records[st.apogee] } }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName; a.click();
       currentPages = []; refreshAllUI();
     };
     window.shareCurrentCopyToDrive = async () => {
       if (!students.length) return;
       const st = students[currentStudentIndex];
-      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} };
+      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: gradingMode === 'report' ? 16 : 22, questions: [], pages: [], stamps: {} };
       const pagesToSend = currentPages.length ? [...currentPages] : (existing.pages || []);
       if (!pagesToSend.length) return showToast('Aucune photo.', 'warning');
       cloudSaveRecord(st.apogee, { ...existing, pages: pagesToSend });
@@ -825,7 +1046,7 @@
       }
       const safeName = st.name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_-]/g, '');
       const fileName = `${sessionId}_${st.apogee}_${safeName}.json`;
-      const file = new File([JSON.stringify({ folder: sessionId, sessionId, students: [st], rubric, records: { [st.apogee]: records[st.apogee] } }, null, 2)], fileName, { type: 'application/json' });
+      const file = new File([JSON.stringify({ folder: sessionId, sessionId, gradingMode, students: [st], rubric, records: { [st.apogee]: records[st.apogee] } }, null, 2)], fileName, { type: 'application/json' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try { await navigator.share({ title: fileName, files: [file] }); currentPages = []; refreshAllUI(); return; } catch (err) { if (err.name === 'AbortError') return; }
       }
@@ -834,12 +1055,12 @@
     };
     window.shareSessionToDrive = async () => {
       if (googleAccessToken && await pushSessionToDriveAPI()) return showToast(`Session « ${sessionId} » sauvegardée !`, 'success');
-      const file = new File([JSON.stringify({ folder: sessionId, sessionId, students, rubric, records }, null, 2)], `Session_${sessionId}.json`, { type: 'application/json' });
+      const file = new File([JSON.stringify({ folder: sessionId, sessionId, gradingMode, students, rubric, records }, null, 2)], `Session_${sessionId}.json`, { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = `Session_${sessionId}.json`; a.click();
     };
     window.exportSessionJSON = () => {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ folder: sessionId, sessionId, students, rubric, records }, null, 2)], { type: 'application/json' }));
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ folder: sessionId, sessionId, gradingMode, students, rubric, records }, null, 2)], { type: 'application/json' }));
       a.download = `Session_${sessionId}.json`; a.click();
     };
     window.importSessionJSON = async (e) => {
@@ -847,6 +1068,7 @@
       if (!file) return;
       try {
         const data = JSON.parse(await file.text());
+        if (data.gradingMode) gradingMode = data.gradingMode;
         if (Array.isArray(data.students)) data.students.forEach(st => { if (!students.some(s => String(s.apogee) === String(st.apogee))) students.push(st); });
         if (Array.isArray(data.rubric) && data.rubric.length) rubric = data.rubric;
         if (data.records) Object.entries(data.records).forEach(([k, v]) => { records[k] = v; });
@@ -907,7 +1129,7 @@
         const info = await ensureDriveSessionFolderAndFile();
         const form = new FormData();
         form.append('metadata', new Blob([JSON.stringify(driveFileId ? { name: info.fileName } : { name: info.fileName, parents: [driveFolderId] })], { type: 'application/json' }));
-        form.append('file', new Blob([JSON.stringify({ folder: sessionId, sessionId, students, rubric, records })], { type: 'application/json' }));
+        form.append('file', new Blob([JSON.stringify({ folder: sessionId, sessionId, gradingMode, students, rubric, records })], { type: 'application/json' }));
         const url = driveFileId ? `https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=multipart` : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
         const res = await fetch(url, { method: driveFileId ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${googleAccessToken}` }, body: form });
         if (!res.ok) throw new Error();
@@ -924,6 +1146,7 @@
           const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${info.driveFileId}?alt=media`, { headers: { Authorization: `Bearer ${googleAccessToken}` } });
           if (dlRes.ok) {
             const remote = await dlRes.json();
+            if (remote.gradingMode) gradingMode = remote.gradingMode;
             if (Array.isArray(remote.students)) remote.students.forEach(st => { if (!students.some(s => String(s.apogee) === String(st.apogee))) students.push(st); });
             if (Array.isArray(remote.rubric) && remote.rubric.some(q => q.expected?.trim())) rubric = remote.rubric;
             if (remote.records) Object.entries(remote.records).forEach(([k, v]) => {
@@ -938,6 +1161,7 @@
     };
 
     function renderRubricTab() {
+      updateGradingModeUI();
       document.getElementById('rubric-students-count').textContent = students.length;
       document.getElementById('rubric-total-pts').textContent = Number(rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0).toFixed(2));
       const parts = [];
@@ -947,9 +1171,9 @@
       document.getElementById('rubric-list').innerHTML = rubric.map((q, idx) => `
         <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row gap-2 items-start sm:items-center">
           <input type="text" value="${(q.id || '').replace(/"/g, '&quot;')}" oninput="rubric[${idx}].id=this.value;persistLocalState();" class="w-full sm:w-20 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
-          <input type="text" value="${(q.label || '').replace(/"/g, '&quot;')}" oninput="rubric[${idx}].label=this.value;persistLocalState();" class="w-full sm:w-44 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+          <input type="text" value="${(q.label || '').replace(/"/g, '&quot;')}" oninput="rubric[${idx}].label=this.value;persistLocalState();" class="w-full sm:w-52 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold" />
           <input type="number" step="0.25" value="${q.max}" oninput="rubric[${idx}].max=Number(this.value)||0;persistLocalState();document.getElementById('rubric-total-pts').textContent=Number(rubric.reduce((a,r)=>a+(Number(r.max)||0),0).toFixed(2));" class="w-full sm:w-20 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
-          <textarea rows="2" oninput="rubric[${idx}].expected=this.value;persistLocalState();" class="w-full flex-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs" placeholder="Corrigé attendu (avec toutes les sous-questions)...">${q.expected || ''}</textarea>
+          <textarea rows="2" oninput="rubric[${idx}].expected=this.value;persistLocalState();" class="w-full flex-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs" placeholder="Critère attendu / détail d'évaluation...">${q.expected || ''}</textarea>
           <button onclick="removeRubricQuestion(${idx})" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">×</button>
         </div>
       `).join('');
@@ -990,7 +1214,7 @@
       throw lastError || new Error('Tous les modèles Gemini ont échoué.');
     }
     window.saveRubricManually = () => { persistLocalState(); showToast('Barème enregistré !', 'success'); };
-    window.addRubricQuestion = () => { rubric.push({ id: `Q${rubric.length + 1}`, label: `Question ${rubric.length + 1}`, max: 5, expected: '' }); persistLocalState(); renderRubricTab(); };
+    window.addRubricQuestion = () => { rubric.push({ id: gradingMode === 'report' ? `C${rubric.length + 1}` : `Q${rubric.length + 1}`, label: gradingMode === 'report' ? `Critère ${rubric.length + 1}` : `Question ${rubric.length + 1}`, max: 1, expected: '' }); persistLocalState(); renderRubricTab(); };
     window.removeRubricQuestion = (idx) => { rubric.splice(idx, 1); persistLocalState(); renderRubricTab(); };
     window.importStudentsFile = async (e) => {
       const file = e.target.files?.[0];
@@ -1146,17 +1370,18 @@
     window.openDetailModal = (apogee) => {
       detailApogee = apogee;
       const st = students.find(s => String(s.apogee) === String(apogee));
-      if (!records[apogee]) records[apogee] = { status: 'pending', totalScore: 0, maxScore: rubric.reduce((a, r) => a + (Number(r.max) || 0), 0), questions: [], pages: [], stamps: {} };
+      if (!records[apogee]) records[apogee] = { status: 'pending', totalScore: gradingMode === 'report' ? 10 : 0, maxScore: gradingMode === 'report' ? 16 : rubric.reduce((a, r) => a + (Number(r.max) || 0), 0), questions: [], pages: [], stamps: {} };
       const rec = records[apogee];
       if (!Array.isArray(rec.questions) || rec.questions.length === 0) {
-        rec.questions = rubric.map(q => ({ id: q.id, score: 0, max: Number(q.max) || 0, comment: '' }));
+        rec.questions = rubric.map(q => ({ id: q.id, label: q.label, score: 0, max: Number(q.max) || 0, comment: '' }));
       }
       document.getElementById('detail-title').textContent = st ? `${st.name} (${st.apogee})` : `Apogée : ${apogee}`;
-      document.getElementById('detail-subtitle').textContent = `Note totale : ${Number(rec.totalScore || 0).toFixed(2)} / ${rec.maxScore || 22}`;
+      const modeHint = gradingMode === 'report' ? ' (socle 10 + critères, max 16)' : '';
+      document.getElementById('detail-subtitle').textContent = `Note totale : ${Number(rec.totalScore || 0).toFixed(2)} / ${rec.maxScore || (gradingMode === 'report' ? 16 : 22)}${modeHint}`;
       document.getElementById('detail-questions').innerHTML = rec.questions.map((q, idx) => `
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-bold text-slate-900">${q.id}</span>
+            <span class="font-bold text-slate-900">${q.id}${q.label ? ' — ' + q.label : ''}</span>
             <div class="flex items-center gap-1.5">
               <input type="number" step="0.25" value="${q.score}" onchange="updateQuestionScore(${idx}, this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-extrabold text-right text-slate-900" />
               <span class="text-slate-500 font-bold">/ ${q.max}</span>
@@ -1173,10 +1398,13 @@
     window.updateQuestionScore = (idx, val) => {
       if (!detailApogee || !records[detailApogee]?.questions?.[idx]) return;
       records[detailApogee].questions[idx].score = Number(val) || 0;
-      const total = Number(records[detailApogee].questions.reduce((a, b) => a + (Number(b.score) || 0), 0).toFixed(2));
-      records[detailApogee].totalScore = total;
+      const rawSum = records[detailApogee].questions.reduce((a, b) => a + (Number(b.score) || 0), 0);
+      const { totalScore, maxScore } = computeFinalScore(rawSum);
+      records[detailApogee].totalScore = totalScore;
+      records[detailApogee].maxScore = maxScore;
       records[detailApogee].status = 'graded';
-      document.getElementById('detail-subtitle').textContent = `Note totale : ${total.toFixed(2)} / ${records[detailApogee].maxScore || 22}`;
+      const modeHint = gradingMode === 'report' ? ' (socle 10 + critères, max 16)' : '';
+      document.getElementById('detail-subtitle').textContent = `Note totale : ${totalScore.toFixed(2)} / ${maxScore}${modeHint}`;
       persistLocalState();
       refreshAllUI();
     };
@@ -1219,7 +1447,7 @@
       const target = document.getElementById('transfer-target-select').value;
       if (!detailApogee || !target) return;
       cloudSaveRecord(target, JSON.parse(JSON.stringify(records[detailApogee])));
-      cloudSaveRecord(detailApogee, { status: 'pending', totalScore: 0, maxScore: 22, questions: [], pages: [], stamps: {} });
+      cloudSaveRecord(detailApogee, { status: 'pending', totalScore: 0, maxScore: gradingMode === 'report' ? 16 : 22, questions: [], pages: [], stamps: {} });
       document.getElementById('transfer-copy-modal').classList.add('hidden');
       closeDetailModal(); refreshAllUI();
     };
@@ -1231,7 +1459,7 @@
       closeDetailModal(); switchTab('scan'); await finishAndAnalyze();
     };
 
-    // CORRECTION IA COMPLÈTE (SUPABASE EDGE FUNCTION MULTI-API EN PRIORITÉ, SINON GEMINI DIRECT)
+    // CORRECTION IA COMPLÈTE (S'ADAPTE AU MODE EXAMEN OU RAPPORT TP / PFE LEGC 10-16)
     window.finishAndAnalyze = async () => {
       if (!students.length) return showToast('Aucun étudiant sélectionné.', 'warning');
       const st = students[currentStudentIndex];
@@ -1248,10 +1476,34 @@
       pEl.classList.remove('hidden');
       pEl.textContent = supabaseClient
         ? `Analyse multi-API via Supabase pour ${st.name}...`
-        : `Analyse globale de toutes les questions et sous-questions pour ${st.name}...`;
+        : (gradingMode === 'report' ? `Évaluation du rapport TP/PFE (LEGC, 10 à 16) pour ${st.name}...` : `Analyse globale de toutes les questions pour ${st.name}...`);
       try {
         const rubricText = rubric.map(q => `- ${q.id} (${q.label}, barème ${q.max} pts) : ${q.expected || 'N/A'}`).join('\n');
-        const prompt = `Tu es un enseignant correcteur rigoureux. Examine TOUTES les pages de la copie manuscrite ci-jointe (${pagesToGrade.length} page(s), numérotées de 0 à ${pagesToGrade.length - 1}).
+        const prompt = gradingMode === 'report'
+          ? `Tu es un enseignant évaluateur exigeant et bienveillant de rapports de TP et PFE (filière LEGC). Examine TOUTES les pages du rapport ci-joint (${pagesToGrade.length} page(s), numérotées de 0 à ${pagesToGrade.length - 1}).
+IMPORTANT : La note finale d'un rapport est comprise entre 10 (minimum) et 16 (maximum). Un socle de 10 points est acquis automatiquement ; tu attribues donc uniquement les points bonus selon cette grille stricte :
+${rubricText}
+
+Évalue avec précision :
+1. La page de garde et la présence obligatoire de la mention "LEGC".
+2. La cohérence du format du texte (police, tailles, alignement, pagination).
+3. La forme générale du rapport (structure, sommaire, lisibilité, orthographe).
+4. La qualité des graphes et des photos (netteté, légendes, axes, unités, échelles).
+5. La qualité d'analyse et de commentaire (pertinence, esprit critique, conclusion).
+
+Pour chaque critère, attribue un score compris entre 0 et son maximum, un commentaire constructif en français, et place des tampons "V" (bien réalisé) ou "0" (manquant ou à améliorer).
+
+Renvoie UNIQUEMENT un JSON strict au format suivant :
+{
+  "questions": [
+    { "id": "C1", "score": 0, "max": 1, "comment": "Commentaire précis" }
+  ],
+  "stamps": [
+    { "page": 0, "x": 82, "y": 20, "type": "V", "label": "C1" }
+  ]
+}
+(x et y sont en pourcentage de 0 à 100 sur la page.)`
+          : `Tu es un enseignant correcteur rigoureux. Examine TOUTES les pages de la copie manuscrite ci-jointe (${pagesToGrade.length} page(s), numérotées de 0 à ${pagesToGrade.length - 1}).
 IMPORTANT : IGNORE TOTALEMENT les annotations manuscrites du professeur déjà présentes sur la copie (en particulier les « V » bleus, les traits bleus, les coches, les ratures de correction et les chiffres dans la marge). Évalue UNIQUEMENT les réponses originales rédigées par l'étudiant en toute indépendance.
 
 Corrige TOUTES les questions ET TOUTES leurs sous-questions d'un seul coup selon ce barème :
@@ -1297,9 +1549,11 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
 
         const questionsResults = rubric.map(q => {
           const found = (parsed.questions || []).find(pq => String(pq.id).toUpperCase() === String(q.id).toUpperCase());
+          const clampedScore = found ? Math.max(0, Math.min(Number(q.max) || 0, Number(found.score) || 0)) : 0;
           return {
             id: q.id,
-            score: found ? (Number(found.score) || 0) : 0,
+            label: q.label,
+            score: Number(clampedScore.toFixed(2)),
             max: Number(q.max) || 0,
             comment: found?.comment || 'Non analysé'
           };
@@ -1319,11 +1573,11 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
           });
         }
 
-        const totalScore = Number(questionsResults.reduce((a, b) => a + b.score, 0).toFixed(2));
-        const maxScore = Number(rubric.reduce((a, b) => a + (Number(b.max) || 0), 0).toFixed(2));
+        const rawSum = questionsResults.reduce((a, b) => a + b.score, 0);
+        const { totalScore, maxScore } = computeFinalScore(rawSum);
         cloudSaveRecord(st.apogee, { status: 'graded', totalScore, maxScore, questions: questionsResults, pages: pagesToGrade, stamps: stampsMap });
         currentPages = []; refreshAllUI();
-        showToast(`${st.name} corrigé (${usedModel}) : ${totalScore} / ${maxScore}`, 'success');
+        showToast(`${st.name} évalué (${usedModel}) : ${totalScore} / ${maxScore}`, 'success');
       } catch (err) {
         showToast('Erreur IA : ' + err.message, 'error');
       } finally { pEl.classList.add('hidden'); }
@@ -1341,13 +1595,13 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
       const rec = records[apogee];
       if (!rec || !window.jspdf) return null;
       const doc = new window.jspdf.jsPDF();
-      doc.setFontSize(16); doc.text(`Copie corrigée — ${sessionId}`, 14, 18);
+      doc.setFontSize(16); doc.text(`${gradingMode === 'report' ? 'Évaluation Rapport TP/PFE' : 'Copie corrigée'} — ${sessionId}`, 14, 18);
       doc.setFontSize(12); doc.text(`Étudiant : ${st ? st.name + ' (' + st.apogee + ')' : apogee}`, 14, 28);
-      doc.text(`Note : ${rec.status === 'graded' ? rec.totalScore + ' / ' + (rec.maxScore || 22) : 'En attente'}`, 14, 36);
+      doc.text(`Note : ${rec.status === 'graded' ? rec.totalScore + ' / ' + (rec.maxScore || (gradingMode === 'report' ? 16 : 22)) : 'En attente'}`, 14, 36);
       let y = 48; doc.setFontSize(10);
       (rec.questions || []).forEach(q => {
         if (y > 270) { doc.addPage(); y = 20; }
-        doc.setFont(undefined, 'bold'); doc.text(`${q.id} — ${q.score} / ${q.max}`, 14, y); y += 6;
+        doc.setFont(undefined, 'bold'); doc.text(`${q.id}${q.label ? ' (' + q.label + ')' : ''} — ${q.score} / ${q.max}`, 14, y); y += 6;
         doc.setFont(undefined, 'normal'); const lines = doc.splitTextToSize(q.comment || '', 180); doc.text(lines, 14, y); y += lines.length * 5 + 6;
       });
       const stamps = rec.stamps || {};
@@ -1387,9 +1641,6 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
       const a = document.createElement('a'); a.href = URL.createObjectURL(await zip.generateAsync({ type: 'blob' })); a.download = `Copies_${sessionId}.zip`; a.click();
     };
 
-    /**
-     * Affiche la fenêtre d'identification académique si aucun email n'est encore enregistré
-     */
     function checkAcademicAuth() {
       const modal = document.getElementById('auth-modal');
       if (!modal) return;
@@ -1405,19 +1656,18 @@ Renvoie UNIQUEMENT un JSON strict au format suivant :
       }
     }
 
-    /**
-     * Enregistre l'email académique et le module choisi puis ouvre l'application
-     */
     window.submitAcademicLogin = (e) => {
       e.preventDefault();
       const email = (document.getElementById('auth-email-input')?.value || '').trim().toLowerCase();
       const rawModule = (document.getElementById('auth-module-input')?.value || '').trim();
+      const remember = document.getElementById('auth-remember-toggle')?.checked !== false;
       if (!email || !email.includes('@')) {
         return showToast('Veuillez saisir une adresse email académique valide.', 'warning');
       }
 
       userEmail = email;
-      localStorage.setItem('cmegc_user_email', userEmail);
+      if (remember) localStorage.setItem('cmegc_user_email', userEmail);
+      else localStorage.removeItem('cmegc_user_email');
 
       sessionId = rawModule
         ? rawModule.toUpperCase().replace(/[^A-Z0-9_-]/g, '_')
