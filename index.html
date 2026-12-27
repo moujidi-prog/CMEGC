@@ -385,8 +385,8 @@
           <input id="gemini-key-input" type="password" placeholder="AIza..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
           <select id="gemini-model-select" onchange="saveGeminiModel()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">
             <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
             <option value="gemini-2.0-flash">gemini-2.0-flash</option>
-            <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite</option>
           </select>
           <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Enregistrer</button>
         </div>
@@ -1065,7 +1065,7 @@
 
     async function callGeminiWithFallback(apiKey, parts) {
       const preferred = localStorage.getItem('cmegc_gemini_model') || 'gemini-2.5-flash';
-      const candidates = [preferred, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'].filter((v, i, a) => a.indexOf(v) === i);
+      const candidates = [preferred, 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.0-flash'].filter((v, i, a) => a.indexOf(v) === i);
       let lastError = null;
       for (const model of candidates) {
         try {
