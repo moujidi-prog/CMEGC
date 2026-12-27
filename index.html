@@ -1445,27 +1445,6 @@
       }
       return bestScore >= 0.5 ? bestMatch : null;
     }
-      const normTarget = normalizeName(rawName);
-      if (!normTarget) return null;
-      const targetTokens = normTarget.split(' ').filter(t => t.length >= 2);
-      let bestMatch = null;
-      let bestScore = 0;
-      for (const s of students) {
-        const normS = normalizeName(s.name);
-        if (normS === normTarget) return s;
-        const sTokens = normS.split(' ').filter(t => t.length >= 2);
-        const common = targetTokens.filter(t => sTokens.includes(t)).length;
-        const score = common / Math.max(1, Math.min(targetTokens.length, sTokens.length));
-        if (common >= 2 && score > bestScore) {
-          bestScore = score;
-          bestMatch = s;
-        } else if (targetTokens.length === 1 && sTokens.includes(targetTokens[0]) && bestScore < 0.6) {
-          bestScore = 0.6;
-          bestMatch = s;
-        }
-      }
-      return bestMatch;
-    }
 
     function renderNotesTab() {
       const graded = Object.values(records).filter(r => r.status === 'graded');
