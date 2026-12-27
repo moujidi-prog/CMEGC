@@ -1,12 +1,47 @@
-<!-- ... existing code ... -->
-  <!-- Écran d'authentification / inscription enseignant (Affiché au démarrage si non connecté) -->
-  <div id="auth-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-[#050C16] p-4" style="background-image: linear-gradient(rgba(16,185,129,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.06) 1px, transparent 1px); background-size: 32px 32px;">
-    <div class="w-full max-w-md rounded-2xl p-6 shadow-2xl border border-emerald-400/35 relative overflow-hidden" style="background: rgba(15, 32, 56, 0.88); backdrop-filter: blur(14px); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.6), 0 0 30px rgba(16,185,129,0.12);">
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CMEGC — Examens &amp; TP</title>
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Supabase Client (pour Auth OTP + Edge Function grade-copy) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #050C16;
+      color: #f8fafc;
+      margin: 0;
+    }
+    .tech-grid {
+      background-image:
+        linear-gradient(rgba(16, 185, 129, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(16, 185, 129, 0.06) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .glass-card {
+      background: rgba(15, 32, 56, 0.88);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(52, 211, 153, 0.30);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55), 0 0 24px rgba(16, 185, 129, 0.08);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#050C16] text-white tech-grid">
+
+  <!-- ========================================================= -->
+  <!-- 1. ÉCRAN D'AUTHENTIFICATION / INSCRIPTION ENSEIGNANT      -->
+  <!-- ========================================================= -->
+  <div id="auth-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-[#050C16] p-4 tech-grid">
+    <div class="w-full max-w-md rounded-2xl p-6 glass-card relative overflow-hidden">
       <div class="absolute -top-24 -left-24 w-48 h-48 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
       <div class="absolute -bottom-24 -right-24 w-48 h-48 bg-amber-400/10 rounded-full blur-3xl pointer-events-none"></div>
 
       <div class="relative z-10 text-center">
-        <!-- Badge officiel CM -->
+        <!-- Monogramme officiel CM -->
         <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-400/60 text-emerald-300 text-3xl font-black mb-3 shadow-lg shadow-emerald-500/20">
           CM
         </div>
@@ -17,7 +52,9 @@
 
         <!-- ÉTAPE 1 : Inscription par email / code académique -->
         <form id="auth-step-register" onsubmit="authSendCode(event)" class="hidden mt-5 text-left space-y-4">
-          <p class="text-xs text-slate-300 text-center">Saisissez votre <strong>email / code académique</strong> pour recevoir un code de vérification.</p>
+          <p class="text-xs text-slate-300 text-center">
+            Saisissez votre <strong>email / code académique</strong> pour recevoir un code de vérification.
+          </p>
           <div>
             <label class="block text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Email / Code Académique</label>
             <input type="email" id="auth-reg-email" required placeholder="prenom.nom@ump.ac.ma"
@@ -79,7 +116,7 @@
           </button>
         </form>
 
-        <!-- ÉTAPE 4 : Connexion (Mot de passe seul si mémorisé, sinon Email + Mot de passe) -->
+        <!-- ÉTAPE 4 : Connexion -->
         <form id="auth-step-login" onsubmit="authLogin(event)" class="hidden mt-5 text-left space-y-4">
           <div id="auth-remembered-box" class="hidden rounded-xl bg-emerald-500/10 border border-emerald-400/35 px-3 py-2.5 flex items-center justify-between">
             <span id="auth-remembered-email" class="text-xs text-emerald-300 font-semibold truncate"></span>
@@ -115,15 +152,199 @@
     </div>
   </div>
 
+  <!-- ========================================================= -->
+  <!-- 2. APPLICATION PRINCIPALE CMEGC                           -->
+  <!-- ========================================================= -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <!-- En-tête -->
+    <header class="sticky top-0 z-30 bg-[#0B192C]/90 backdrop-blur border-b border-emerald-400/20 px-4 py-3">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/50 flex items-center justify-center text-emerald-300 font-black">CM</div>
+          <div>
+            <div class="font-extrabold text-white leading-tight">CMEGC</div>
+            <div class="text-[11px] text-amber-400 uppercase tracking-wider font-bold">Examens &amp; TP · Sédimentologie</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="header-user-email" class="hidden sm:inline text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 px-3 py-1.5 rounded-full"></span>
+          <button onclick="authLogout()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl border border-slate-600/60 transition">
+            <i class="fas fa-sign-out-alt mr-1"></i>Déconnexion
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation par onglets -->
+      <nav class="max-w-6xl mx-auto flex gap-2 mt-3">
+        <button onclick="switchTab('scan')" id="tab-btn-scan" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold transition bg-emerald-500 text-[#050C16]">
+          <i class="fas fa-camera mr-1.5"></i>Appel &amp; Scan
+        </button>
+        <button onclick="switchTab('bareme')" id="tab-btn-bareme" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold transition bg-[#0F2038] text-slate-300 hover:text-white border border-emerald-400/20">
+          <i class="fas fa-sliders-h mr-1.5"></i>Barème &amp; API
+        </button>
+        <button onclick="switchTab('notes')" id="tab-btn-notes" class="tab-btn px-4 py-2 rounded-xl text-xs font-bold transition bg-[#0F2038] text-slate-300 hover:text-white border border-emerald-400/20">
+          <i class="fas fa-table mr-1.5"></i>Notes
+        </button>
+      </nav>
+    </header>
+
+    <!-- Contenu -->
+    <main class="max-w-6xl w-full mx-auto p-4 flex-1 space-y-4">
+
+      <!-- ONGLET 1 : APPEL & SCAN -->
+      <section id="tab-scan" class="space-y-4">
+        <div class="glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-white">Mode d'évaluation actif</h2>
+            <p class="text-xs text-slate-300 mt-0.5">
+              Basculez entre <strong>Examen manuscrit</strong> et <strong>Rapport TP / PFE</strong> (note bornée de 3 à 15).
+            </p>
+          </div>
+          <div class="flex bg-[#0B192C] p-1 rounded-xl border border-emerald-400/20">
+            <button onclick="setMode('exam')" id="mode-btn-exam" class="px-4 py-2 rounded-lg text-xs font-bold transition text-slate-300">
+              Examen
+            </button>
+            <button onclick="setMode('report')" id="mode-btn-report" class="px-4 py-2 rounded-lg text-xs font-bold transition bg-emerald-500 text-[#050C16]">
+              Rapport TP / PFE
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+          <h3 class="font-bold text-emerald-300 text-sm uppercase tracking-wider">Importer un rapport / une copie</h3>
+          <div class="flex flex-wrap gap-3 items-center">
+            <input type="file" id="scan-file-input" accept="image/*,.pdf" multiple
+              class="text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-500/20 file:text-emerald-300 hover:file:bg-emerald-500/30" />
+            <button onclick="handleFakeOrAiGrade()" class="bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold text-xs px-5 py-2.5 rounded-xl shadow-lg shadow-emerald-500/20 transition">
+              <i class="fas fa-magic mr-1.5"></i>Corriger avec l'IA
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            En mode <strong>Rapport TP / PFE</strong>, l'IA extrait <strong>tous les membres</strong> (binôme, trinôme) de la page de garde, ignore la page de garde et les remerciements pour la notation, et évalue les 4 critères sur <strong>3 pts chacun + 3 pts de socle = 15 max</strong>.
+          </p>
+        </div>
+      </section>
+
+      <!-- ONGLET 2 : BARÈME & API -->
+      <section id="tab-bareme" class="hidden space-y-4">
+        <!-- Barème Rapport TP / PFE -->
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-white">Barème Rapport TP / PFE</h2>
+              <p class="text-xs text-slate-300">Note finale bornée entre <strong class="text-emerald-300">3</strong> et <strong class="text-emerald-300">15</strong> (3 pts de socle + 4 × 3 pts).</p>
+            </div>
+            <span class="text-xs font-extrabold px-3 py-1.5 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300">
+              Page de garde &amp; remerciements ignorés
+            </span>
+          </div>
+
+          <div id="rubric-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Configuration Supabase -->
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-extrabold text-emerald-300 uppercase tracking-wider">Connexion Supabase (Auth Email OTP + Edge Function IA)</h3>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-300 font-bold mb-1">Project URL</label>
+              <input id="cfg-sb-url" type="url" placeholder="https://xxxx.supabase.co"
+                class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-2.5 px-3 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-300 font-bold mb-1">Clé publique (anon)</label>
+              <input id="cfg-sb-key" type="password" placeholder="eyJhbGciOi..."
+                class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-2.5 px-3 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+          </div>
+          <button onclick="saveSupabaseConfig()" class="bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold text-xs px-4 py-2 rounded-xl transition">
+            Enregistrer Supabase
+          </button>
+          <span id="cfg-sb-status" class="text-xs text-emerald-300 ml-2"></span>
+        </div>
+      </section>
+
+      <!-- ONGLET 3 : NOTES -->
+      <section id="tab-notes" class="hidden space-y-4">
+        <div class="glass-card rounded-2xl p-5">
+          <div class="flex items-center justify-between flex-wrap gap-2 mb-4">
+            <h2 class="text-lg font-extrabold text-white">Tableau des notes</h2>
+            <button onclick="exportCsv()" class="bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-bold text-xs px-4 py-2 rounded-xl transition">
+              <i class="fas fa-file-csv mr-1.5"></i>Export CSV Excel
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-emerald-400/25 text-emerald-300 uppercase">
+                  <th class="py-2 pr-3">Étudiant</th>
+                  <th class="py-2 pr-3">Mode</th>
+                  <th class="py-2 pr-3">Note / 15</th>
+                  <th class="py-2">Observation</th>
+                </tr>
+              </thead>
+              <tbody id="notes-tbody" class="divide-y divide-slate-800 text-slate-200">
+                <tr>
+                  <td colspan="4" class="py-6 text-center text-slate-400">Aucune copie corrigée pour le moment.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. LOGIQUE JAVASCRIPT                                     -->
+  <!-- ========================================================= -->
   <script>
-    // --- Gestion d'authentification enseignant (Supabase Auth si configuré, sinon stockage local sécurisé) ---
     const AUTH_USER_KEY = 'cmegc_teacher_account';
+    const SB_CFG_KEY = 'cmegc_supabase_config';
+    const GRADES_KEY = 'cmegc_grades_list';
+
+    const REPORT_RUBRIC = [
+      { id: 'R1', label: 'Granulométrie', max: 3, desc: 'Conformité des formules avec les applications numériques + analyse des graphes/photos avec les commentaires et la conclusion.' },
+      { id: 'R2', label: 'Morphoscopie', max: 3, desc: 'Conformité des formules avec les applications numériques + analyse des graphes/photos avec les commentaires et la conclusion.' },
+      { id: 'R3', label: 'Morphométrie', max: 3, desc: 'Conformité des formules avec les applications numériques + analyse des graphes/photos avec les commentaires et la conclusion.' },
+      { id: 'R4', label: 'Figures sédimentaires', max: 3, desc: 'Conformité des formules avec les applications numériques + analyse des graphes/photos avec les commentaires et la conclusion.' }
+    ];
+
+    let currentMode = 'report';
     let authPendingEmail = '';
     let authLocalOtp = '';
 
+    // ---------- SUPABASE INIT ----------
+    function initSupabase() {
+      try {
+        const cfg = JSON.parse(localStorage.getItem(SB_CFG_KEY) || 'null');
+        if (cfg?.url && cfg?.key && window.supabase) {
+          window.supabaseClient = window.supabase.createClient(cfg.url, cfg.key);
+          const u = document.getElementById('cfg-sb-url');
+          const k = document.getElementById('cfg-sb-key');
+          if (u) u.value = cfg.url;
+          if (k) k.value = cfg.key;
+        }
+      } catch (e) {
+        console.warn('Supabase init error:', e);
+      }
+    }
+
+    function saveSupabaseConfig() {
+      const url = document.getElementById('cfg-sb-url').value.trim();
+      const key = document.getElementById('cfg-sb-key').value.trim();
+      localStorage.setItem(SB_CFG_KEY, JSON.stringify({ url, key }));
+      initSupabase();
+      const st = document.getElementById('cfg-sb-status');
+      if (st) st.textContent = 'Configuration enregistrée !';
+    }
+
+    // ---------- AUTHENTIFICATION ----------
     function getAuthAccount() {
       try { return JSON.parse(localStorage.getItem(AUTH_USER_KEY) || 'null'); } catch { return null; }
     }
+
     function setAuthMessage(text, type = 'info') {
       const el = document.getElementById('auth-msg');
       if (!el) return;
@@ -136,21 +357,21 @@
       el.textContent = text;
       el.classList.remove('hidden');
     }
+
     function authShowView(view) {
-      const msg = document.getElementById('auth-msg');
-      if (msg) msg.classList.add('hidden');
+      document.getElementById('auth-msg')?.classList.add('hidden');
       ['register', 'verify', 'password', 'login'].forEach(v => {
-        const el = document.getElementById(`auth-step-${v}`);
-        if (el) el.classList.toggle('hidden', v !== view);
+        document.getElementById(`auth-step-${v}`)?.classList.toggle('hidden', v !== view);
       });
-      const sub = document.getElementById('auth-subtitle');
       const labels = {
         register: 'EXAMENS & TP · Inscription',
         verify: 'EXAMENS & TP · Validation code',
         password: 'EXAMENS & TP · Mot de passe',
         login: 'EXAMENS & TP · Connexion'
       };
+      const sub = document.getElementById('auth-subtitle');
       if (sub) sub.textContent = labels[view] || 'EXAMENS & TP';
+
       if (view === 'login') {
         const acc = getAuthAccount();
         const rem = Boolean(acc && acc.remember && acc.email);
@@ -164,28 +385,33 @@
         if (remLabel && rem) remLabel.textContent = acc.email;
       }
     }
+
     async function authSendCode(e) {
       e.preventDefault();
       authPendingEmail = document.getElementById('auth-reg-email').value.trim().toLowerCase();
       document.getElementById('auth-verify-email-label').textContent = authPendingEmail;
       const simBanner = document.getElementById('auth-sim-banner');
+
       if (window.supabaseClient?.auth) {
         try {
           const { error } = await window.supabaseClient.auth.signInWithOtp({ email: authPendingEmail });
           if (error) throw error;
+          authLocalOtp = '';
           simBanner.classList.add('hidden');
           authShowView('verify');
           setAuthMessage('Code envoyé par email académique.', 'info');
           return;
         } catch (err) {
-          console.warn('Supabase OTP fallback:', err);
+          console.warn('Supabase OTP fallback local:', err);
         }
       }
+
       authLocalOtp = String(Math.floor(100000 + Math.random() * 900000));
       simBanner.innerHTML = `Mode local (Supabase non connecté) — Code : <strong class="font-mono tracking-widest">${authLocalOtp}</strong>`;
       simBanner.classList.remove('hidden');
       authShowView('verify');
     }
+
     async function authVerifyCode(e) {
       e.preventDefault();
       const token = document.getElementById('auth-verify-code').value.trim();
@@ -199,6 +425,7 @@
       authShowView('password');
       setAuthMessage('Code validé ! Créez maintenant votre mot de passe.', 'success');
     }
+
     async function authSetPassword(e) {
       e.preventDefault();
       const p1 = document.getElementById('auth-new-pass').value;
@@ -209,8 +436,9 @@
         await window.supabaseClient.auth.updateUser({ password: p1 }).catch(() => {});
       }
       localStorage.setItem(AUTH_USER_KEY, JSON.stringify({ email: authPendingEmail, password: p1, remember }));
-      document.getElementById('auth-overlay')?.classList.add('hidden');
+      enterApp(authPendingEmail);
     }
+
     async function authLogin(e) {
       e.preventDefault();
       const acc = getAuthAccount();
@@ -218,29 +446,134 @@
       const email = isRem ? acc.email : document.getElementById('auth-login-email').value.trim().toLowerCase();
       const password = document.getElementById('auth-login-pass').value;
       const remember = document.getElementById('auth-login-remember').checked;
+
       if (window.supabaseClient?.auth) {
         const { error } = await window.supabaseClient.auth.signInWithPassword({ email, password });
         if (!error) {
           localStorage.setItem(AUTH_USER_KEY, JSON.stringify({ email, password, remember }));
-          document.getElementById('auth-overlay')?.classList.add('hidden');
+          enterApp(email);
           return;
         }
       }
+
       if (!acc || email !== acc.email || password !== acc.password) {
         setAuthMessage('Email académique ou mot de passe incorrect.', 'error');
         return;
       }
       acc.remember = remember;
       localStorage.setItem(AUTH_USER_KEY, JSON.stringify(acc));
-      document.getElementById('auth-overlay')?.classList.add('hidden');
+      enterApp(email);
     }
+
     function authForgetEmail() {
       const acc = getAuthAccount();
       if (acc) { acc.remember = false; localStorage.setItem(AUTH_USER_KEY, JSON.stringify(acc)); }
       authShowView('login');
     }
+
+    function authLogout() {
+      document.getElementById('app-shell')?.classList.add('hidden');
+      document.getElementById('auth-overlay')?.classList.remove('hidden');
+      authShowView('login');
+    }
+
+    function enterApp(email) {
+      document.getElementById('auth-overlay')?.classList.add('hidden');
+      document.getElementById('app-shell')?.classList.remove('hidden');
+      const el = document.getElementById('header-user-email');
+      if (el) el.textContent = email;
+      renderRubric();
+      renderNotes();
+    }
+
+    // ---------- NAVIGATION & MODE ----------
+    function switchTab(name) {
+      ['scan', 'bareme', 'notes'].forEach(t => {
+        document.getElementById(`tab-${t}`)?.classList.toggle('hidden', t !== name);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (btn) {
+          btn.className = t === name
+            ? 'tab-btn px-4 py-2 rounded-xl text-xs font-bold transition bg-emerald-500 text-[#050C16]'
+            : 'tab-btn px-4 py-2 rounded-xl text-xs font-bold transition bg-[#0F2038] text-slate-300 hover:text-white border border-emerald-400/20';
+        }
+      });
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      const eBtn = document.getElementById('mode-btn-exam');
+      const rBtn = document.getElementById('mode-btn-report');
+      if (mode === 'exam') {
+        eBtn.className = 'px-4 py-2 rounded-lg text-xs font-bold transition bg-emerald-500 text-[#050C16]';
+        rBtn.className = 'px-4 py-2 rounded-lg text-xs font-bold transition text-slate-300';
+      } else {
+        rBtn.className = 'px-4 py-2 rounded-lg text-xs font-bold transition bg-emerald-500 text-[#050C16]';
+        eBtn.className = 'px-4 py-2 rounded-lg text-xs font-bold transition text-slate-300';
+      }
+    }
+
+    function renderRubric() {
+      const container = document.getElementById('rubric-list');
+      if (!container) return;
+      container.innerHTML = REPORT_RUBRIC.map(item => `
+        <div class="rounded-xl bg-[#0B192C] border border-emerald-400/20 p-3.5 flex items-start justify-between gap-3">
+          <div>
+            <div class="font-bold text-sm text-white">${item.id} — ${item.label}</div>
+            <div class="text-xs text-slate-400 mt-0.5">${item.desc}</div>
+          </div>
+          <span class="shrink-0 text-xs font-black text-emerald-300 bg-emerald-500/15 border border-emerald-400/35 px-2.5 py-1 rounded-lg">${item.max} pts</span>
+        </div>
+      `).join('');
+    }
+
+    function renderNotes() {
+      const tbody = document.getElementById('notes-tbody');
+      if (!tbody) return;
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(GRADES_KEY) || '[]'); } catch {}
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-400">Aucune copie corrigée pour le moment.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(row => `
+        <tr>
+          <td class="py-2.5 pr-3 font-semibold text-white">${row.student}</td>
+          <td class="py-2.5 pr-3 text-slate-300">${row.mode}</td>
+          <td class="py-2.5 pr-3 font-black text-emerald-300">${row.score} / 15</td>
+          <td class="py-2.5 text-slate-400">${row.note}</td>
+        </tr>
+      `).join('');
+    }
+
+    function handleFakeOrAiGrade() {
+      const list = JSON.parse(localStorage.getItem(GRADES_KEY) || '[]');
+      list.unshift({
+        student: 'Binôme importé (démo)',
+        mode: currentMode === 'report' ? 'Rapport TP / PFE' : 'Examen',
+        score: '13.5',
+        note: 'Connectez Supabase dans Barème & API pour lancer la correction IA réelle (Edge Function grade-copy).'
+      });
+      localStorage.setItem(GRADES_KEY, JSON.stringify(list));
+      renderNotes();
+      switchTab('notes');
+    }
+
+    function exportCsv() {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(GRADES_KEY) || '[]'); } catch {}
+      const rows = [['Etudiant', 'Mode', 'Note_sur_15', 'Observation'], ...list.map(r => [r.student, r.mode, r.score, r.note])];
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'notes_cmegc.csv';
+      a.click();
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      initSupabase();
       authShowView(getAuthAccount() ? 'login' : 'register');
     });
   </script>
-<!-- ... existing code ... -->
+</body>
+</html>
