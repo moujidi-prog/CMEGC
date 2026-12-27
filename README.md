@@ -1,123 +1,74 @@
-# CMEGC
-CMEGC — Plateforme d'Appel, Scan & Correction IA
+# CMEGC — Plateforme d'Appel, Scan & Correction IA
 
-Application web autonome (1 seul fichier index.html) conçue pour permettre aux enseignants de faire l'appel, scanner les copies manuscrites sur téléphone, corriger automatiquement avec l'IA Google Gemini et synchroniser toutes les copies via Google Drive (un dossier dédié par session d'examen).
+Application web autonome (1 seul fichier `index.html`, installable sur téléphone en PWA) conçue pour permettre aux enseignants de **faire l'appel**, **scanner les copies manuscrites**, **corriger automatiquement avec l'IA** (tampons `V` / `0` et commentaires) et **exporter les résultats** (PDF annotés, CSV Excel et archive ZIP).
 
-Fichiers du dépôt
+---
 
-index.html : Application complète (HTML + Tailwind CSS + JavaScript).
+## Démarrage rapide pour les collègues (2 minutes)
 
-manifest.json : Permet d'installer l'application sur l'écran d'accueil du téléphone (PWA).
+1. Ouvrez l'application : **`https://moujidi-prog.github.io/CMEGC/`**
+2. **Fenêtre d'identification** : saisissez votre **email académique** et le nom de votre **module** (ex. `MECANIQUE_DES_SOLS`, `BIOLOGIE`, etc.).
+   * Si vous laissez le champ module vide, la session par défaut sera **`EXAM_2026`** (et s'adaptera automatiquement à l'année en cours).
+   * Vous pourrez changer de module à tout moment en cliquant sur le badge en haut à droite.
+3. **Confidentialité** : toutes vos données (étudiants, copies, barème et clés API) sont stockées **localement sur votre propre appareil**. Personne d'autre n'y a accès et vous ne partagez aucun quota avec vos collègues.
 
-README.md : Ce guide d'installation et d'utilisation.
+---
 
-1. Déploiement sur GitHub Pages
+## 1. Configurer l'IA (dans l'onglet **Barème**)
 
-Déposez index.html, manifest.json et README.md dans votre dépôt GitHub (ex: moujidi-prog/CMEGC).
+Chaque enseignant utilise **sa propre configuration API gratuite**. Vous avez **2 choix** :
 
-Allez dans Settings → Pages et sélectionnez la branche main (/root).
+### Option A — Mode rapide (1 minute, 1 seule clé)
+1. Créez une clé API gratuite sur [**aistudio.google.com**](https://aistudio.google.com/) (*Get API key*).
+2. Dans **CMEGC → Barème → Clé API Google Gemini**, collez votre clé (`AIza...`) et cliquez sur **Enregistrer**.
 
-Votre application est accessible sur https://<votre-pseudo>.github.io/CMEGC/.
+### Option B — Mode complet Multi-API (recommandé, bascule automatique)
+Pour ne jamais être bloqué par les quotas d'un seul fournisseur, vous pouvez connecter votre propre projet gratuit **Supabase** avec l'Edge Function `grade-copy` :
+1. Créez un projet gratuit sur [**supabase.com**](https://supabase.com/).
+2. Ajoutez vos clés gratuites dans **Edge Functions → Secrets** :
+   * `GEMINI_API_KEY` (Google AI Studio)
+   * `GROQ_API_KEY` ([console.groq.com](https://console.groq.com/)) — secours rapide
+   * `OPENROUTER_API_KEY` ([openrouter.ai](https://openrouter.ai/)) — modèles gratuits `:free`
+   * `MISTRAL_API_KEY` ([console.mistral.ai](https://console.mistral.ai/)) — plan gratuit *Experiment*
+3. Déployez l'Edge Function **`grade-copy`** (et désactivez **Verify JWT** dans *Settings*).
+4. Dans **CMEGC → Barème → Moteur Supabase**, collez votre **Project URL** et votre clé **`anon` / public**, puis cliquez sur **Enregistrer Supabase**.
 
-2. Configuration initiale (dans l'onglet Barème)
+> L'application basculera automatiquement dans l'ordre : **Gemini → Groq → OpenRouter → Mistral**.
 
-Clé API Google Gemini : collez votre clé AIza... et cliquez sur Enregistrer (modèle utilisé : gemini-flash-latest).
+---
 
-Liste des étudiants : cliquez sur Importer Excel / CSV (colonne A : Code Apogée, colonne B : Nom & Prénom).
+## 2. Préparer votre examen (onglet **Barème**)
 
-Barème de l'examen :
+1. **Liste des étudiants** : cliquez sur **Importer Excel / CSV** (Colonne A : *Code Apogée*, Colonne B : *Nom & Prénom*).
+2. **Sujet & Corrigé** : importez votre examen et/ou corrigé (`.pdf`, `.docx` ou image) puis cliquez sur **Extraire réponses (IA)** (ou saisissez les questions/points directement à la main).
+3. Cliquez sur **Enregistrer les réponses**.
 
-Par défaut : Q1 (4 pts), Q2 (6 pts), Q3 (6 pts), Q4 (6 pts) — Total : 22 pts.
+---
 
-Vous pouvez aussi importer un Examen ou un Corrigé (.pdf, .docx, image) et cliquer sur Extraire réponses (IA).
+## 3. Utilisation au quotidien
 
-Cliquez sur Enregistrer les réponses (une copie de secours automatique est conservée dans le navigateur).
+1. **Onglet *Appel & Scan*** :
+   * Sélectionnez un étudiant, marquez-le **Absent — Suivant** ou cliquez sur **Présent — Scanner** (caméra ou import de photos).
+   * Cliquez sur **Corriger toute la copie (IA)** pour obtenir les notes, les commentaires et les tampons **`V` (juste)** / **`0` (faux)**.
+   * Vous pouvez aussi enregistrer plusieurs copies et cliquer sur **Corriger tout maintenant**.
+2. **Onglet *Notes*** :
+   * Consultez la moyenne, le min/max, le taux de réussite et l'histogramme.
+   * Cliquez sur **Voir** sur une copie pour modifier les notes à la main, poser des tampons `V`/`0`, ajouter/effacer des pages ou transférer la copie.
+   * Exportez toute la promotion en **Export CSV Excel** ou **Export tous PDF (.zip)**.
 
-3. Obtenir votre Client ID Google OAuth (gratuit, une seule fois)
+---
 
-Cette étape prend environ 3 minutes et permet la synchronisation directe avec votre Google Drive.
+## 4. Sauvegarde & Google Drive (Optionnel)
 
-Créer un projet sur Google Cloud
+**Google Drive n'est pas obligatoire** pour utiliser CMEGC.
+* **Sans Drive** : utilisez les boutons **Exporter JSON** et **Charger JSON** dans l'onglet **Barème** pour sauvegarder ou transférer votre session entre votre téléphone et votre PC.
+* **Avec Drive (optionnel)** : si vous souhaitez synchroniser automatiquement vos copies via votre Google Drive, ajoutez votre **Client ID Google OAuth** dans **Barème → Synchronisation directe Google Drive**, puis cliquez sur **Connecter Drive**.
 
-Allez sur console.cloud.google.com et connectez-vous avec votre compte Google (personnel ou académique @ump.ac.ma).
+---
 
-En haut à gauche, cliquez sur le sélecteur de projet → Nouveau projet.
+## Fichiers du dépôt
 
-Donnez-lui un nom (ex : CMEGC) puis cliquez sur Créer.
-
-Activer l'API Google Drive
-
-Dans la barre de recherche en haut, tapez Google Drive API.
-
-Cliquez sur Google Drive API puis sur le bouton bleu Activer.
-
-Configurer l'écran de consentement OAuth
-
-Dans le menu de gauche, allez dans API et services → Écran de consentement OAuth (ou Google Auth Platform).
-
-Choisissez Externe → Créer.
-
-Remplissez uniquement les champs obligatoires :
-
-Nom de l'application : CMEGC
-
-Adresse e-mail d'assistance et Coordonnées du développeur : votre adresse e-mail.
-
-Cliquez sur Enregistrer et continuer jusqu'au bout.
-
-(Important) Si l'application est en mode « Test », ajoutez votre adresse e-mail (et celles de vos collègues si besoin) dans la section Utilisateurs tests.
-
-Créer le Client ID OAuth
-
-Allez dans API et services → Identifiants (Credentials).
-
-Cliquez en haut sur + Créer des identifiants → ID client OAuth.
-
-Dans Type d'application, choisissez Application Web.
-
-Dans la section Origines JavaScript autorisées, cliquez sur + Ajouter un URI et collez l'adresse exacte de votre site GitHub Pages :
-
-https://moujidi-prog.github.io
-
-
-(Sans le /CMEGC/ à la fin, et sans barre oblique / finale.)
-
-Cliquez sur Créer.
-
-Copier et coller dans CMEGC
-
-Une fenêtre s'affiche avec votre ID client (ex : 1234567890-abcdef.apps.googleusercontent.com).
-
-Copiez-le.
-
-Dans CMEGC, allez dans l'onglet Barème, collez-le dans Synchronisation directe Google Drive → Client ID Google OAuth, puis cliquez sur Enregistrer Client ID.
-
-4. Synchronisation directe Google Drive (PC ↔ Téléphone)
-
-Chaque enseignant utilise son propre compte Google Drive et le dossier est nommé automatiquement selon la session ouverte (ex: SEDIMENTOLOGY, MECANIQUE_SOLS, etc.) :
-
-Mode Direct (recommandé) :
-
-Après avoir enregistré votre Client ID Google OAuth, cliquez sur Connecter Drive en haut à droite sur le PC et sur le Téléphone.
-
-L'application crée/retrouve automatiquement le dossier <SESSION> et synchronise Session_<SESSION>.json directement à l'intérieur de l'application.
-
-Mode Partage rapide (sans OAuth) :
-
-Sur téléphone, utilisez le bouton Drive (<SESSION>) après avoir scanné une copie pour l'enregistrer dans votre Google Drive.
-
-Sur PC, importez le fichier via Barème → Charger JSON / Drive.
-
-5. Utilisation au quotidien
-
-Changer de session : cliquez sur le badge vert en haut à droite (SEDIMENTOLOGY).
-
-Appel & Scan : sélectionnez un étudiant, marquez-le Absent ou photographiez ses pages, puis cliquez sur Drive, Envoyer au PC ou Terminer et corriger.
-
-Notes & Détail d'une copie :
-
-Consultez la moyenne, le min/max, le taux de réussite et l'histogramme.
-
-Cliquez sur Voir pour ouvrir la copie : Visionner la copie, + Ajouter des pages, Transférer la copie, Re-corriger, Export PDF annoté ou Drive (PDF).
-
-Exportez toute la promotion en CSV Excel ou en archive ZIP de PDF.
+* **`index.html`** : Application complète autonome (HTML + Tailwind CSS + JavaScript).
+* **`manifest.json`** : Configuration PWA pour installer l'application sur l'écran d'accueil du téléphone.
+* **`grade-copy.ts`** : Code de l'Edge Function Supabase (IA multi-fournisseurs).
+* **`README.md`** : Ce guide d'utilisation pour les enseignants.
