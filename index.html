@@ -1,1453 +1,246 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CMEGC — Plateforme d'Appel, Scan & Correction IA</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%230b192c'/%3E%3Cstop offset='100%25' stop-color='%23040a12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Crect x='28' y='28' width='456' height='456' rx='92' fill='none' stroke='%2334d399' stroke-width='12'/%3E%3Ctext x='256' y='330' font-family='Arial,sans-serif' font-size='175' font-weight='900' text-anchor='middle' fill='%236ee7b7'%3ECM%3C/text%3E%3Ctext x='256' y='405' font-family='Arial,sans-serif' font-size='52' font-weight='900' text-anchor='middle' fill='%23f8fafc'%3ECMEGC%3C/text%3E%3C/svg%3E" />
-  <meta name="theme-color" content="#050C16" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="CMEGC" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script>
-    if (window.pdfjsLib) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    }
-  </script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <style>
-    body { font-family: 'Inter', sans-serif; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
-    .cmegc-grid-bg {
-      background-color: #050C16;
-      background-image:
-        linear-gradient(to right, rgba(16, 185, 129, 0.06) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(16, 185, 129, 0.06) 1px, transparent 1px);
-      background-size: 28px 28px;
-    }
-    .cmegc-glass-card {
-      background: rgba(15, 32, 56, 0.85);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(52, 211, 153, 0.35);
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 24px rgba(16, 185, 129, 0.14);
-    }
-  </style>
-</head>
-<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+<!-- ... existing code ... -->
+  <!-- Écran d'authentification / inscription enseignant (Affiché au démarrage si non connecté) -->
+  <div id="auth-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-[#050C16] p-4" style="background-image: linear-gradient(rgba(16,185,129,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.06) 1px, transparent 1px); background-size: 32px 32px;">
+    <div class="w-full max-w-md rounded-2xl p-6 shadow-2xl border border-emerald-400/35 relative overflow-hidden" style="background: rgba(15, 32, 56, 0.88); backdrop-filter: blur(14px); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.6), 0 0 30px rgba(16,185,129,0.12);">
+      <div class="absolute -top-24 -left-24 w-48 h-48 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -right-24 w-48 h-48 bg-amber-400/10 rounded-full blur-3xl pointer-events-none"></div>
 
-  <!-- En-tête principal harmonisé CMEGC -->
-  <header class="bg-[#050C16] text-white shadow-lg sticky top-0 z-40 border-b border-emerald-500/20">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/50 flex items-center justify-center font-extrabold text-emerald-300 shadow shadow-emerald-500/20">
+      <div class="relative z-10 text-center">
+        <!-- Badge officiel CM -->
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-400/60 text-emerald-300 text-3xl font-black mb-3 shadow-lg shadow-emerald-500/20">
           CM
         </div>
-        <div>
-          <h1 class="text-sm sm:text-base font-extrabold tracking-tight">CMEGC — <span class="text-amber-400">Examens</span> &amp; <span class="text-emerald-400">TP / PFE</span></h1>
-          <p class="text-[11px] text-slate-400">Plateforme d'appel, scan PDF/photo et correction IA multi-API</p>
-        </div>
-      </div>
+        <h1 class="text-2xl font-extrabold tracking-wide text-white">CMEGC</h1>
+        <p id="auth-subtitle" class="text-[11px] mt-1 uppercase tracking-widest font-bold text-amber-400">EXAMENS &amp; TP · Connexion</p>
 
-      <div class="flex items-center gap-2">
-        <button id="google-drive-btn" onclick="connectGoogleDrive()" class="px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-blue-600/20 text-blue-200 border-blue-400/40 hover:bg-blue-600/40">
-          <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
-          <span id="google-drive-label">Connecter Drive</span>
-        </button>
+        <div id="auth-msg" class="hidden mt-4 rounded-xl px-4 py-2.5 text-xs font-semibold text-center"></div>
 
-        <button id="pc-sync-btn" onclick="togglePcSync()" class="px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-emerald-500/20 text-emerald-300 border-emerald-400/40">
-          <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
-          <span id="pc-sync-label">PC ON</span>
-        </button>
+        <!-- ÉTAPE 1 : Inscription par email / code académique -->
+        <form id="auth-step-register" onsubmit="authSendCode(event)" class="hidden mt-5 text-left space-y-4">
+          <p class="text-xs text-slate-300 text-center">Saisissez votre <strong>email / code académique</strong> pour recevoir un code de vérification.</p>
+          <div>
+            <label class="block text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Email / Code Académique</label>
+            <input type="email" id="auth-reg-email" required placeholder="prenom.nom@ump.ac.ma"
+              class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
+          </div>
+          <button type="submit"
+            class="w-full bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/25 transition active:scale-95">
+            Envoyer le code de vérification
+          </button>
+          <p class="text-center text-xs text-slate-400">
+            Déjà inscrit ?
+            <button type="button" onclick="authShowView('login')" class="text-emerald-400 font-semibold hover:underline">Se connecter</button>
+          </p>
+        </form>
 
-        <button onclick="promptChangeSession()" class="px-3 py-1.5 rounded-full bg-[#0B192C] hover:bg-slate-800 border border-emerald-500/30 text-xs font-bold flex items-center gap-2 transition">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="session-badge">EXAM_2026</span>
-        </button>
-      </div>
-    </div>
+        <!-- ÉTAPE 2 : Validation du code reçu par email -->
+        <form id="auth-step-verify" onsubmit="authVerifyCode(event)" class="hidden mt-5 text-left space-y-4">
+          <p class="text-xs text-slate-300 text-center">
+            Un code à 6 chiffres a été envoyé à <strong id="auth-verify-email-label" class="text-emerald-300"></strong>.
+          </p>
+          <div id="auth-sim-banner" class="hidden rounded-xl bg-amber-500/15 border border-amber-400/35 px-3 py-2 text-[11px] text-amber-300 text-center"></div>
+          <div>
+            <label class="block text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Code de vérification</label>
+            <input type="text" id="auth-verify-code" maxlength="6" required placeholder="123456"
+              class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-3 px-4 text-center tracking-[0.4em] font-mono text-lg text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition" />
+          </div>
+          <button type="submit"
+            class="w-full bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/25 transition active:scale-95">
+            Valider le code
+          </button>
+          <button type="button" onclick="authShowView('register')" class="w-full text-xs text-slate-400 hover:text-white transition">
+            ← Changer d'email académique
+          </button>
+        </form>
 
-    <nav class="max-w-7xl mx-auto px-4 pb-3">
-      <div class="grid grid-cols-3 gap-2 bg-[#0B192C] border border-emerald-500/15 p-1.5 rounded-2xl">
-        <button data-tab="scan" onclick="switchTab('scan')" class="tab-btn py-2.5 px-3 rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition bg-white text-slate-900 shadow">
-          <i data-lucide="scan-line" class="w-4 h-4 sm:w-5 sm:h-5"></i>
-          <span>Appel &amp; Scan</span>
-        </button>
-        <button data-tab="notes" onclick="switchTab('notes')" class="tab-btn py-2.5 px-3 rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition text-slate-300 hover:text-white">
-          <i data-lucide="table-2" class="w-4 h-4 sm:w-5 sm:h-5"></i>
-          <span id="notes-tab-label">Notes (0)</span>
-        </button>
-        <button data-tab="rubric" onclick="switchTab('rubric')" class="tab-btn py-2.5 px-3 rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition text-slate-300 hover:text-white">
-          <i data-lucide="clipboard-list" class="w-4 h-4 sm:w-5 sm:h-5"></i>
-          <span>Barème</span>
-        </button>
-      </div>
-    </nav>
-  </header>
-
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
-
-    <!-- ONGLET 1 : APPEL & SCAN -->
-    <section id="tab-scan" class="space-y-4">
-      <!-- SÉLECTEUR DE MODE -->
-      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
-            <i data-lucide="layers" class="w-4 h-4"></i>
+        <!-- ÉTAPE 3 : Création & confirmation du mot de passe (2 champs) -->
+        <form id="auth-step-password" onsubmit="authSetPassword(event)" class="hidden mt-5 text-left space-y-4">
+          <p class="text-xs text-slate-300 text-center">Inscription validée ! Créez votre mot de passe.</p>
+          <div>
+            <label class="block text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Mot de passe</label>
+            <input type="password" id="auth-new-pass" required minlength="6" placeholder="Minimum 6 caractères"
+              class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
           </div>
           <div>
-            <p class="text-xs font-extrabold text-slate-800">Type de travail à corriger</p>
-            <p id="scan-mode-desc" class="text-[11px] text-slate-500">Mode <strong>Examen écrit</strong> : importez la liste des étudiants dans Barème et traitez-les un à un.</p>
+            <label class="block text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Confirmer le mot de passe</label>
+            <input type="password" id="auth-confirm-pass" required minlength="6" placeholder="Retapez le mot de passe"
+              class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
           </div>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="applyGradingMode('exam')" id="scan-mode-btn-exam" class="px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-slate-900 text-white border-slate-900 shadow-sm">
-            Examen écrit (liste requise)
-          </button>
-          <button type="button" onclick="applyGradingMode('report')" id="scan-mode-btn-report" class="px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100">
-            Rapport TP / PFE (binôme / trinôme auto)
-          </button>
-        </div>
-      </div>
-
-      <div id="pending-batch-banner" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2 text-indigo-800 text-xs font-bold">
-          <i data-lucide="layers" class="w-4 h-4"></i>
-          <span id="pending-batch-text">0 copie(s) photographiée(s) en attente de correction IA</span>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="exportSessionJSON()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow transition">
-            <i data-lucide="send" class="w-3.5 h-3.5"></i>
-            Envoyer toutes au PC (.json)
-          </button>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <!-- Colonne gauche : Étudiant / Appel -->
-        <div class="lg:col-span-5 bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <button onclick="prevStudent()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold transition">&lt; Préc.</button>
-            <span id="student-counter" class="text-xs font-bold text-slate-500">0 / 0</span>
-            <button onclick="nextStudent()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold transition">Suiv. &gt;</button>
-          </div>
-
-          <select id="student-select" onchange="selectStudentByIndex(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold outline-none focus:ring-2 focus:ring-slate-900"></select>
-
-          <div id="report-auto-notice" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 space-y-2">
-            <p class="font-extrabold flex items-center gap-1.5">
-              <i data-lucide="users" class="w-4 h-4 text-amber-600"></i>
-              Attribution automatique Binôme / Trinôme
-            </p>
-            <p class="text-[11px] text-amber-800">
-              Importez d'abord votre liste des étudiants, puis chargez le <strong>PDF du rapport</strong>. L'IA extrait les membres et attribue <strong>la même note individuellement à chacun</strong> (10 à 16, mention <strong>LEGC</strong>).
-            </p>
-            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] font-extrabold cursor-pointer shadow-sm transition">
-              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
-              <span>Importer la liste des étudiants (.xlsx / .csv)</span>
-              <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsFile(event)" class="hidden" />
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-xs text-slate-300 font-medium">Se rappeler de moi</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="auth-reg-remember" checked class="sr-only peer" />
+              <div class="w-10 h-5 bg-[#0B192C] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
             </label>
           </div>
-
-          <div class="bg-slate-900 text-white rounded-2xl p-5 space-y-2 shadow-inner">
-            <div class="flex items-center justify-between gap-2">
-              <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold">Apogée / ID : <span id="card-apogee">—</span></span>
-              <span id="card-status-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold">En attente</span>
-            </div>
-            <h2 id="card-name" class="text-xl font-extrabold tracking-tight pt-1">Aucun étudiant</h2>
-            <p id="card-score" class="text-sm font-bold text-emerald-400"></p>
-          </div>
-
-          <div id="exam-attendance-actions" class="grid grid-cols-2 gap-3">
-            <button onclick="startCamera()" class="py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow transition">
-              <i data-lucide="camera" class="w-4 h-4"></i>
-              Présent — Scanner
-            </button>
-            <button onclick="markAbsentAndNext()" class="py-3 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center justify-center gap-2 transition">
-              <i data-lucide="user-x" class="w-4 h-4"></i>
-              Absent — Suivant
-            </button>
-          </div>
-
-          <button onclick="goToNextPendingStudent()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-2 transition">
-            <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
-            Aller au prochain étudiant non traité
+          <button type="submit"
+            class="w-full bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/25 transition active:scale-95">
+            Enregistrer &amp; Entrer
           </button>
-        </div>
+        </form>
 
-        <!-- Colonne droite : Scanner / Import PDF + Boutons d'action -->
-        <div class="lg:col-span-7 bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
-              <i id="scanner-panel-icon" data-lucide="camera" class="w-4 h-4 text-emerald-600"></i>
-              <span id="scanner-panel-title">Scanner de la copie (Appareil photo)</span>
-            </h3>
-            <div id="camera-header-controls" class="flex items-center gap-2">
-              <button onclick="startCamera()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition">
-                <i data-lucide="video" class="w-3.5 h-3.5"></i>
-                Démarrer caméra
-              </button>
-              <button id="stop-cam-btn" onclick="stopCamera()" class="hidden px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold transition">
-                Arrêter
-              </button>
-            </div>
+        <!-- ÉTAPE 4 : Connexion (Mot de passe seul si mémorisé, sinon Email + Mot de passe) -->
+        <form id="auth-step-login" onsubmit="authLogin(event)" class="hidden mt-5 text-left space-y-4">
+          <div id="auth-remembered-box" class="hidden rounded-xl bg-emerald-500/10 border border-emerald-400/35 px-3 py-2.5 flex items-center justify-between">
+            <span id="auth-remembered-email" class="text-xs text-emerald-300 font-semibold truncate"></span>
+            <button type="button" onclick="authForgetEmail()" class="text-[11px] text-slate-300 hover:text-white underline ml-2 shrink-0">Changer</button>
           </div>
-
-          <!-- BLOC CAMÉRA (Examen écrit) -->
-          <div id="exam-camera-panel" class="space-y-4">
-            <div class="relative bg-slate-950 rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center">
-              <video id="camera-video" autoplay playsinline class="hidden w-full h-full object-cover"></video>
-              <div id="camera-placeholder" class="text-center text-slate-400 px-6 space-y-2">
-                <i data-lucide="camera-off" class="w-10 h-10 mx-auto opacity-50"></i>
-                <p class="text-xs">Cliquez sur « Présent — Scanner » ou « Démarrer caméra » pour photographier la copie manuscrite.</p>
-              </div>
-              <canvas id="capture-canvas" class="hidden"></canvas>
-            </div>
-
-            <button id="capture-btn" onclick="capturePage()" class="w-full py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold transition">
-              Capturer la page (Page <span id="next-page-num">1</span>)
-            </button>
-
-            <div class="grid grid-cols-2 gap-3">
-              <button type="button" onclick="startCamera()" class="p-4 rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50 text-emerald-700 flex flex-col items-center justify-center gap-2 transition">
-                <i data-lucide="camera" class="w-6 h-6 text-emerald-600"></i>
-                <span class="text-xs font-extrabold text-center leading-tight">Prendre<br>une photo</span>
-              </button>
-              <label class="p-4 rounded-2xl border-2 border-dashed border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50 text-emerald-700 flex flex-col items-center justify-center gap-2 cursor-pointer transition">
-                <i data-lucide="file-up" class="w-6 h-6 text-emerald-600"></i>
-                <span class="text-xs font-extrabold text-center leading-tight">Importer photo(s)<br><span class="text-[10px] font-semibold text-emerald-600/80">(depuis l'appareil)</span></span>
-                <input type="file" accept="image/*" multiple onchange="handleNativeFileImport(event)" class="hidden" />
-              </label>
-            </div>
+          <div id="auth-login-email-group">
+            <label class="block text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Email Académique</label>
+            <input type="email" id="auth-login-email" placeholder="prenom.nom@ump.ac.ma"
+              class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
           </div>
-
-          <!-- BLOC PDF (Rapport TP / PFE) -->
-          <div id="report-pdf-panel" class="hidden space-y-4">
-            <label class="block rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50/40 hover:bg-amber-50 p-8 text-center cursor-pointer transition space-y-3">
-              <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
-                <i data-lucide="file-up" class="w-6 h-6"></i>
-              </div>
-              <div class="space-y-1">
-                <p class="text-sm font-extrabold text-slate-800">Télécharger le rapport de TP / PFE (PDF)</p>
-                <p class="text-[11px] text-slate-500">Chaque page sera convertie automatiquement pour extraire le binôme / trinôme et évaluer la note entre <strong>10 et 16</strong> (mention <strong>LEGC</strong>).</p>
-              </div>
-              <span class="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold shadow-sm">
-                Choisir un fichier PDF
-              </span>
-              <input type="file" accept="application/pdf,.pdf" multiple onchange="handleNativeFileImport(event)" class="hidden" />
+          <div>
+            <label class="block text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Mot de passe</label>
+            <input type="password" id="auth-login-pass" required placeholder="Votre mot de passe"
+              class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-xs text-slate-300 font-medium">Se rappeler de moi</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="auth-login-remember" class="sr-only peer" />
+              <div class="w-10 h-5 bg-[#0B192C] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
             </label>
           </div>
-
-          <!-- Liste des pages capturées -->
-          <div id="captured-pages-list" class="flex flex-wrap gap-2"></div>
-
-          <!-- Indicateur animé Correction IA en cours -->
-          <div id="grading-progress-box" class="hidden flex items-center gap-3 p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-900">
-            <svg class="animate-spin h-5 w-5 text-indigo-600 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-            </svg>
-            <div>
-              <p class="text-xs font-extrabold">Correction IA en cours...</p>
-              <p id="grading-progress-text" class="text-[11px] text-indigo-700"></p>
-            </div>
-          </div>
-
-          <!-- Boutons d'action -->
-          <div class="grid grid-cols-2 gap-2.5 pt-2">
-            <button onclick="saveCurrentPagesOnly()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
-              Enregistrer pour plus tard
-            </button>
-            <button onclick="sendCurrentCopyToPC()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="send" class="w-3.5 h-3.5"></i>
-              Envoyer au PC
-            </button>
-            <button onclick="shareCurrentCopyToDrive()" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
-              <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
-              <span id="drive-btn-label">Drive (EXAM_2026)</span>
-            </button>
-            <button onclick="finishAndAnalyze()" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow transition">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-              <span id="analyze-btn-label">Corriger toute la copie (IA)</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ONGLET 2 : NOTES -->
-    <section id="tab-notes" class="hidden space-y-5">
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
-          <p class="text-[11px] font-bold text-slate-500 uppercase">Moyenne</p>
-          <p id="kpi-avg" class="text-2xl font-extrabold text-slate-900 mt-1">—</p>
-        </div>
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
-          <p class="text-[11px] font-bold text-slate-500 uppercase">Note Min / Max</p>
-          <p id="kpi-minmax" class="text-2xl font-extrabold text-slate-900 mt-1">—</p>
-        </div>
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
-          <p class="text-[11px] font-bold text-slate-500 uppercase">Réussite (&ge; 10)</p>
-          <p id="kpi-pass" class="text-2xl font-extrabold text-emerald-600 mt-1">—</p>
-        </div>
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
-          <p class="text-[11px] font-bold text-slate-500 uppercase">Copies corrigées</p>
-          <p id="kpi-count" class="text-2xl font-extrabold text-indigo-600 mt-1">0</p>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-extrabold uppercase text-slate-500">Répartition des notes</h3>
-          <span id="hist-total" class="text-xs font-bold text-slate-500">0 copie(s)</span>
-        </div>
-        <div class="grid grid-cols-5 gap-3 text-center text-xs font-bold">
-          <div class="space-y-1"><p id="h-b1">0</p><div class="h-1.5 rounded-full bg-rose-500"></div><p class="text-[10px] text-slate-400">&lt; 5</p></div>
-          <div class="space-y-1"><p id="h-b2">0</p><div class="h-1.5 rounded-full bg-amber-500"></div><p class="text-[10px] text-slate-400">5 - 10</p></div>
-          <div class="space-y-1"><p id="h-b3">0</p><div class="h-1.5 rounded-full bg-yellow-400"></div><p class="text-[10px] text-slate-400">10 - 12</p></div>
-          <div class="space-y-1"><p id="h-b4">0</p><div class="h-1.5 rounded-full bg-teal-500"></div><p class="text-[10px] text-slate-400">12 - 15</p></div>
-          <div class="space-y-1"><p id="h-b5">0</p><div class="h-1.5 rounded-full bg-emerald-500"></div><p class="text-[10px] text-slate-400">&ge; 15</p></div>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <input id="notes-search" oninput="renderNotesTable()" type="text" placeholder="Rechercher nom ou Apogée" class="px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-slate-900" />
-            <select id="notes-filter" onchange="renderNotesTable()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">
-              <option value="ALL">Tous</option>
-              <option value="graded">Corrigé</option>
-              <option value="pending">En attente</option>
-              <option value="absent">Absent</option>
-            </select>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button onclick="markRemainingAsAbsent()" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Marquer non-rendus (0 / ABS)</button>
-            <button onclick="openAddStudentModal()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ Étudiant</button>
-            <button onclick="exportCSV()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Export CSV Excel</button>
-            <button onclick="exportAllPDFZip()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Export tous PDF (.zip)</button>
-          </div>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-slate-50 text-slate-500 uppercase text-[11px]">
-              <tr>
-                <th class="px-3 py-2.5">Apogée / ID</th>
-                <th class="px-3 py-2.5">Nom(s) / Binôme / Trinôme</th>
-                <th class="px-3 py-2.5">Statut</th>
-                <th class="px-3 py-2.5">Note</th>
-                <th class="px-3 py-2.5">Pages</th>
-                <th class="px-3 py-2.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="notes-table-body" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ONGLET 3 : BARÈME & CONFIGURATION -->
-    <section id="tab-rubric" class="hidden space-y-5">
-      <!-- Moteur Supabase -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-extrabold text-slate-800">Moteur Supabase (Multi-API automatique)</h3>
-          <span id="supabase-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">Non configuré</span>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <input id="supabase-url-input" type="text" placeholder="Project URL (https://xxx.supabase.co)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-          <input id="supabase-anon-input" type="text" placeholder="Clé anon / public" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <button onclick="saveSupabaseConfig()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Enregistrer Supabase</button>
-          <button onclick="clearSupabaseConfig()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Désactiver</button>
-        </div>
-      </div>
-
-      <!-- Clé Gemini de secours direct -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
-        <h3 class="text-sm font-extrabold text-slate-800">Clé API Google Gemini (secours direct)</h3>
-        <div class="flex flex-wrap gap-2">
-          <input id="gemini-key-input" type="password" placeholder="AIza..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-          <select id="gemini-model-select" onchange="saveGeminiModel()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">
-            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
-            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
-          </select>
-          <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Enregistrer</button>
-        </div>
-      </div>
-
-      <!-- Liste des étudiants & Sauvegarde JSON -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-extrabold text-slate-800">Liste des étudiants (<span id="rubric-students-count">0</span>)</h3>
-          <div class="flex flex-wrap gap-2">
-            <label class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">
-              Importer Excel / CSV
-              <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsFile(event)" class="hidden" />
-            </label>
-            <button onclick="openStudentsModal()" class="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold">Voir la liste</button>
-            <button onclick="exportSessionJSON()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Exporter JSON</button>
-            <label class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer">
-              Charger JSON
-              <input type="file" accept=".json" onchange="importSessionJSON(event)" class="hidden" />
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <!-- Barème d'évaluation -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <h3 class="text-sm font-extrabold text-slate-800">Barème d'évaluation</h3>
-            <span id="grading-mode-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">Examen écrit</span>
-          </div>
-          <p class="text-xs font-bold text-slate-600"><span id="rubric-total-label">Total</span> : <span id="rubric-total-pts">0</span> pts</p>
-        </div>
-        <p id="rubric-hint-text" class="text-[11px] text-slate-500">Incluez toutes vos sous-questions dans le corrigé attendu pour une correction IA complète.</p>
-        <div id="rubric-list" class="space-y-2"></div>
-        <div class="flex flex-wrap gap-2 pt-2">
-          <button onclick="addRubricQuestion()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">+ Ajouter une question / critère</button>
-          <button onclick="saveRubricManually()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Enregistrer le barème</button>
-        </div>
-      </div>
-
-      <!-- Google Drive (Optionnel) -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
-        <h3 class="text-sm font-extrabold text-slate-800">Synchronisation directe Google Drive (optionnel)</h3>
-        <div class="flex flex-wrap gap-2">
-          <input id="google-client-id-input" type="text" placeholder="Client ID Google OAuth" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-          <button onclick="saveGoogleClientId()" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Enregistrer Client ID</button>
-          <button onclick="shareSessionToDrive()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"><span id="drive-session-btn-label">Sauvegarder sur Drive (EXAM_2026)</span></button>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- MODALE CONNEXION ACADÉMIQUE -->
-  <div id="auth-modal" class="hidden fixed inset-0 z-50 cmegc-grid-bg flex items-center justify-center p-4">
-    <div class="w-full max-w-md cmegc-glass-card rounded-3xl p-6 text-white space-y-4">
-      <div class="text-center space-y-1">
-        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-400 text-emerald-300 text-2xl font-extrabold mb-2">CM</div>
-        <h2 class="text-2xl font-extrabold tracking-tight">CMEGC</h2>
-        <p class="text-[11px] uppercase tracking-widest font-bold text-emerald-400">Examens &amp; Rapports de TP</p>
-      </div>
-      <form onsubmit="submitAcademicLogin(event)" class="space-y-3">
-        <div>
-          <label class="block text-xs font-bold text-emerald-300 mb-1">Email Académique</label>
-          <input id="auth-email-input" type="email" required placeholder="prenom.nom@univ-..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B192C] border border-emerald-500/30 text-white text-sm outline-none focus:border-emerald-400" />
-        </div>
-        <div>
-          <label class="block text-xs font-bold text-emerald-300 mb-1">Module / Session</label>
-          <input id="auth-module-input" type="text" placeholder="EXAM_2026" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B192C] border border-emerald-500/30 text-white text-sm outline-none focus:border-emerald-400" />
-          <p class="text-[10px] text-slate-400 mt-1">Défaut : <span id="auth-default-session">EXAM_2026</span></p>
-        </div>
-        <label class="flex items-center justify-between text-xs text-slate-300 pt-1">
-          <span>Mémoriser mon identifiant</span>
-          <input id="auth-remember-toggle" type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
-        </label>
-        <button type="submit" class="w-full mt-2 bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold py-3 px-4 rounded-xl shadow-lg flex items-center justify-center gap-2 transition text-sm">
-          <span>Se connecter à la session</span>
-          <i data-lucide="arrow-right" class="w-4 h-4"></i>
-        </button>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODALE DÉTAIL COPIE -->
-  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-4xl max-h-[90vh] rounded-3xl shadow-2xl overflow-y-auto p-6 space-y-4">
-      <div class="flex items-start justify-between gap-2">
-        <div>
-          <h3 id="detail-title" class="text-lg font-extrabold text-slate-900">Étudiant</h3>
-          <p id="detail-subtitle" class="text-xs font-bold text-emerald-700"></p>
-        </div>
-        <button onclick="closeDetailModal()" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500 font-bold">✕</button>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <button onclick="addMorePagesToStudent()" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold">+ Ajouter des pages</button>
-        <button onclick="clearStudentPages()" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold">Effacer les anciennes pages</button>
-        <button onclick="openTransferCopyModal()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-bold">Transférer la copie</button>
-        <button onclick="regradeCurrentStudent()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">Re-corriger tout (IA)</button>
-        <button onclick="exportStudentPDF(detailApogee)" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Export PDF annoté</button>
-        <button onclick="scrollToDetailPages()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Visionner la copie (<span id="detail-pages-count">0</span>)</button>
-      </div>
-      <div class="flex items-center justify-between pt-2">
-        <p class="text-xs font-bold text-slate-500">Notes par critère (sauvegarde automatique)</p>
-        <button onclick="saveDetailGrades()" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">Enregistrer les notes</button>
-      </div>
-      <div id="detail-questions" class="space-y-2"></div>
-      <div class="flex items-center justify-between pt-2">
-        <div class="flex items-center gap-1.5 text-xs">
-          <span class="font-bold text-slate-500">Outil tampon :</span>
-          <button id="stamp-tool-V" onclick="setStampTool('V')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold">V</button>
-          <button id="stamp-tool-0" onclick="setStampTool('0')" class="px-3 py-1 rounded-lg bg-white border border-rose-300 text-rose-600 text-xs font-extrabold">0</button>
-          <button id="stamp-tool-none" onclick="setStampTool('none')" class="px-3 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 text-xs font-bold">Zoom</button>
-        </div>
-        <button onclick="clearCurrentStamps()" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Effacer tampons</button>
-      </div>
-      <div id="detail-pages" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-    </div>
-  </div>
-
-  <!-- MODALE LISTE ÉTUDIANTS -->
-  <div id="students-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-lg max-h-[80vh] rounded-3xl p-5 overflow-y-auto space-y-3">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-extrabold">Liste des étudiants</h3>
-        <button onclick="document.getElementById('students-modal').classList.add('hidden')" class="font-bold text-slate-500">✕</button>
-      </div>
-      <div id="students-modal-list" class="divide-y divide-slate-100"></div>
-    </div>
-  </div>
-
-  <!-- MODALE TRANSFERT COPIE -->
-  <div id="transfer-copy-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3">
-      <h3 class="text-sm font-extrabold">Transférer la copie</h3>
-      <p class="text-xs text-slate-600">Source : <strong id="transfer-source-name"></strong></p>
-      <select id="transfer-target-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"></select>
-      <div class="flex justify-end gap-2">
-        <button onclick="document.getElementById('transfer-copy-modal').classList.add('hidden')" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">Annuler</button>
-        <button onclick="confirmTransferCopy()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-bold">Transférer</button>
+          <button type="submit"
+            class="w-full bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/25 transition active:scale-95">
+            Se connecter
+          </button>
+          <p class="text-center text-xs text-slate-400">
+            Nouvel enseignant ?
+            <button type="button" onclick="authShowView('register')" class="text-emerald-400 font-semibold hover:underline">S'inscrire</button>
+          </p>
+        </form>
       </div>
     </div>
   </div>
-
-  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 items-center pointer-events-none"></div>
 
   <script>
-    const urlParams = new URLSearchParams(window.location.search);
-    const DEFAULT_SESSION_NAME = `EXAM_${new Date().getFullYear()}`;
-    let userEmail = localStorage.getItem('cmegc_user_email') || '';
-    let sessionId = urlParams.get('session') || localStorage.getItem('cmegc_session') || DEFAULT_SESSION_NAME;
-    localStorage.setItem('cmegc_session', sessionId);
+    // --- Gestion d'authentification enseignant (Supabase Auth si configuré, sinon stockage local sécurisé) ---
+    const AUTH_USER_KEY = 'cmegc_teacher_account';
+    let authPendingEmail = '';
+    let authLocalOtp = '';
 
-    let students = [];
-    let rubric = [];
-    let records = {};
-    let currentStudentIndex = 0;
-    let currentPages = [];
-    let detailApogee = null;
-    let activeStampTool = 'V';
-    let mediaStream = null;
-    let pcSyncEnabled = true;
-    let gradingMode = localStorage.getItem(`cmegc_${sessionId}_mode`) || 'exam';
-
-    let supabaseClient = null;
-    let googleAccessToken = null;
-    let driveTokenClient = null;
-    let driveFolderId = null;
-    let driveFileId = null;
-    let driveSyncInProgress = false;
-
-    const STORAGE_PREFIX = () => `cmegc_${sessionId}_`;
-    const DEFAULT_RUBRIC = () => [
-      { id: 'Q1', label: 'Question 1', max: 4, expected: '' },
-      { id: 'Q2', label: 'Question 2', max: 6, expected: '' },
-      { id: 'Q3', label: 'Question 3', max: 6, expected: '' },
-      { id: 'Q4', label: 'Question 4', max: 6, expected: '' }
-    ];
-    const DEFAULT_REPORT_RUBRIC = () => [
-      { id: 'C1', label: 'Granulométrie', max: 1.25, expected: 'Conformité des formules avec les applications numériques ; conformité de l\'analyse des graphes et photos avec les commentaires et la conclusion.' },
-      { id: 'C2', label: 'Morphoscopie', max: 1.25, expected: 'Conformité des formules avec les applications numériques ; conformité de l\'analyse des graphes et photos avec les commentaires et la conclusion.' },
-      { id: 'C3', label: 'Morphométrie', max: 1.25, expected: 'Conformité des formules avec les applications numériques ; conformité de l\'analyse des graphes et photos avec les commentaires et la conclusion.' },
-      { id: 'C4', label: 'Figures sédimentaires', max: 1.25, expected: 'Conformité des formules avec les applications numériques ; conformité de l\'analyse des graphes et photos avec les commentaires et la conclusion.' }
-    ];
-
-    function showToast(msg, type = 'info') {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-      const colors = {
-        success: 'bg-emerald-600 text-white',
-        error: 'bg-rose-600 text-white',
-        warning: 'bg-amber-500 text-white',
-        info: 'bg-slate-900 text-white'
+    function getAuthAccount() {
+      try { return JSON.parse(localStorage.getItem(AUTH_USER_KEY) || 'null'); } catch { return null; }
+    }
+    function setAuthMessage(text, type = 'info') {
+      const el = document.getElementById('auth-msg');
+      if (!el) return;
+      const cls = {
+        info: 'bg-emerald-500/15 border border-emerald-400/30 text-emerald-300',
+        error: 'bg-rose-500/15 border border-rose-400/30 text-rose-300',
+        success: 'bg-emerald-500/20 border border-emerald-400 text-emerald-200'
       };
-      const el = document.createElement('div');
-      el.className = `px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold ${colors[type] || colors.info}`;
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => el.remove(), 3500);
+      el.className = `mt-4 rounded-xl px-4 py-2.5 text-xs font-semibold text-center ${cls[type] || cls.info}`;
+      el.textContent = text;
+      el.classList.remove('hidden');
     }
-
-    function persistLocalState() {
-      try {
-        localStorage.setItem(STORAGE_PREFIX() + 'students', JSON.stringify(students));
-        localStorage.setItem(STORAGE_PREFIX() + 'rubric', JSON.stringify(rubric));
-        localStorage.setItem(STORAGE_PREFIX() + 'records', JSON.stringify(records));
-        localStorage.setItem(STORAGE_PREFIX() + 'mode', gradingMode);
-      } catch (err) {}
-    }
-
-    function cloudSaveRecord(apogee, data) {
-      records[apogee] = data;
-      persistLocalState();
-    }
-
-    function updateSessionLabels() {
-      const badge = document.getElementById('session-badge');
-      if (badge) badge.textContent = sessionId;
-      const driveLbl = document.getElementById('drive-btn-label');
-      if (driveLbl) driveLbl.textContent = `Drive (${sessionId})`;
-      const driveSessionLbl = document.getElementById('drive-session-btn-label');
-      if (driveSessionLbl) driveSessionLbl.textContent = `Sauvegarder sur Drive (${sessionId})`;
-    }
-
-    window.promptChangeSession = () => {
-      const next = prompt('Nom de la nouvelle session / module :', sessionId);
-      if (!next?.trim()) return;
-      sessionId = next.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_');
-      localStorage.setItem('cmegc_session', sessionId);
-      loadLocalState();
-      refreshAllUI();
-      showToast(`Session active : ${sessionId}`, 'info');
-    };
-
-    function updateGradingModeUI() {
-      const isReport = gradingMode === 'report';
-      const badge = document.getElementById('grading-mode-badge');
-      const scanBtnExam = document.getElementById('scan-mode-btn-exam');
-      const scanBtnReport = document.getElementById('scan-mode-btn-report');
-      const scanModeDesc = document.getElementById('scan-mode-desc');
-      const reportNotice = document.getElementById('report-auto-notice');
-      const analyzeBtnLabel = document.getElementById('analyze-btn-label');
-      const totalLabel = document.getElementById('rubric-total-label');
-      const hintText = document.getElementById('rubric-hint-text');
-
-      const examCameraPanel = document.getElementById('exam-camera-panel');
-      const reportPdfPanel = document.getElementById('report-pdf-panel');
-      const cameraHeaderControls = document.getElementById('camera-header-controls');
-      const scannerPanelTitle = document.getElementById('scanner-panel-title');
-      const examAttendanceActions = document.getElementById('exam-attendance-actions');
-
-      if (examCameraPanel) examCameraPanel.classList.toggle('hidden', isReport);
-      if (reportPdfPanel) reportPdfPanel.classList.toggle('hidden', !isReport);
-      if (cameraHeaderControls) cameraHeaderControls.classList.toggle('hidden', isReport);
-      if (examAttendanceActions) examAttendanceActions.classList.toggle('hidden', isReport);
-      if (scannerPanelTitle) {
-        scannerPanelTitle.textContent = isReport
-          ? 'Importation du rapport de TP / PFE (PDF)'
-          : 'Scanner de la copie (Appareil photo)';
-      }
-      if (isReport && mediaStream) stopCamera();
-
-      const activeExamCls = 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-slate-900 text-white border-slate-900 shadow-sm';
-      const inactiveExamCls = 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-white text-slate-700 border-slate-300 hover:bg-slate-50';
-      const activeReportCls = 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-amber-500 text-slate-950 border-amber-500 shadow';
-      const inactiveReportCls = 'px-4 py-2 rounded-xl border text-xs font-extrabold transition bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
-
-      if (scanBtnExam) scanBtnExam.className = !isReport ? activeExamCls : inactiveExamCls;
-      if (scanBtnReport) scanBtnReport.className = isReport ? activeReportCls : inactiveReportCls;
-      if (scanModeDesc) {
-        scanModeDesc.innerHTML = isReport
-          ? 'Mode <strong>Rapport TP / PFE</strong> : importez le PDF, l\'IA extrait le <strong>binôme / trinôme</strong> et note de <strong>10 à 15</strong> (Granulométrie, Morphoscopie, Morphométrie, Figures sédimentaires).'
-          : 'Mode <strong>Examen écrit</strong> : importez la liste des étudiants dans Barème et traitez-les un à un.';
-      }
-      if (badge) {
-        badge.textContent = isReport ? 'Rapport TP / PFE (10-15)' : 'Examen écrit';
-        badge.className = isReport
-          ? 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800'
-          : 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700';
-      }
-      if (reportNotice) reportNotice.classList.toggle('hidden', !isReport);
-      if (analyzeBtnLabel) {
-        analyzeBtnLabel.textContent = isReport ? 'Extraire noms & Évaluer rapport (IA)' : 'Corriger toute la copie (IA)';
-      }
-      if (totalLabel) totalLabel.textContent = isReport ? 'Points bonus (socle 10)' : 'Total';
-      if (hintText) {
-        hintText.textContent = isReport
-          ? 'Mode Rapport TP/PFE actif : note finale = 10 + somme des critères (bornée automatiquement entre 10 et 15). Page de garde et remerciements ignorés.'
-          : 'Incluez toutes vos sous-questions dans le corrigé attendu pour une correction IA complète.';
-      }
-    }
-
-    window.applyGradingMode = (mode) => {
-      gradingMode = mode === 'report' ? 'report' : 'exam';
-      localStorage.setItem(STORAGE_PREFIX() + 'mode', gradingMode);
-      rubric = gradingMode === 'report' ? DEFAULT_REPORT_RUBRIC() : DEFAULT_RUBRIC();
-      persistLocalState();
-      refreshAllUI();
-      showToast(gradingMode === 'report' ? 'Mode Rapport TP/PFE activé.' : 'Mode Examen écrit activé.', 'info');
-    };
-
-    function computeFinalScore(rawCriteriaSum) {
-      if (gradingMode === 'report') {
-        return { totalScore: Number(Math.max(10, Math.min(15, 10 + rawCriteriaSum)).toFixed(2)), maxScore: 15 };
-      }
-      const maxSum = Number(rubric.reduce((a, b) => a + (Number(b.max) || 0), 0).toFixed(2));
-      return { totalScore: Number(rawCriteriaSum.toFixed(2)), maxScore: maxSum };
-    }
-
-    function initSupabaseClient() {
-      const url = (localStorage.getItem('cmegc_supabase_url') || '').trim();
-      const anon = (localStorage.getItem('cmegc_supabase_anon') || '').trim();
-      const badge = document.getElementById('supabase-status-badge');
-      if (url && anon && window.supabase?.createClient) {
-        supabaseClient = window.supabase.createClient(url, anon);
-        if (badge) { badge.textContent = 'Connecté'; badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700'; }
-      } else {
-        supabaseClient = null;
-        if (badge) { badge.textContent = 'Non configuré'; badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500'; }
-      }
-    }
-
-    window.saveSupabaseConfig = () => {
-      const url = (document.getElementById('supabase-url-input')?.value || '').trim();
-      const anon = (document.getElementById('supabase-anon-input')?.value || '').trim();
-      if (!url || !anon) return showToast('Renseignez le Project URL et la clé anon.', 'warning');
-      localStorage.setItem('cmegc_supabase_url', url);
-      localStorage.setItem('cmegc_supabase_anon', anon);
-      initSupabaseClient();
-      showToast('Supabase configuré !', 'success');
-    };
-    window.clearSupabaseConfig = () => {
-      localStorage.removeItem('cmegc_supabase_url');
-      localStorage.removeItem('cmegc_supabase_anon');
-      document.getElementById('supabase-url-input').value = '';
-      document.getElementById('supabase-anon-input').value = '';
-      initSupabaseClient();
-      showToast('Supabase désactivé.', 'info');
-    };
-
-    function loadLocalState() {
-      updateSessionLabels();
-      gradingMode = localStorage.getItem(STORAGE_PREFIX() + 'mode') || 'exam';
-      updateGradingModeUI();
-      const sbUrl = document.getElementById('supabase-url-input'); if (sbUrl) sbUrl.value = localStorage.getItem('cmegc_supabase_url') || '';
-      const sbAnon = document.getElementById('supabase-anon-input'); if (sbAnon) sbAnon.value = localStorage.getItem('cmegc_supabase_anon') || '';
-      initSupabaseClient();
-      const keyInput = document.getElementById('gemini-key-input'); if (keyInput) keyInput.value = localStorage.getItem('slgc_gemini_key') || '';
-      const modelSelect = document.getElementById('gemini-model-select'); if (modelSelect) modelSelect.value = localStorage.getItem('cmegc_gemini_model') || 'gemini-2.5-flash';
-      const clientInput = document.getElementById('google-client-id-input'); if (clientInput) clientInput.value = localStorage.getItem('cmegc_google_client_id') || '';
-      try { students = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'students')) || []; } catch (err) { students = []; }
-      try {
-        const savedRubric = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'rubric'));
-        rubric = (Array.isArray(savedRubric) && savedRubric.length > 0) ? savedRubric : (gradingMode === 'report' ? DEFAULT_REPORT_RUBRIC() : DEFAULT_RUBRIC());
-      } catch (err) { rubric = gradingMode === 'report' ? DEFAULT_REPORT_RUBRIC() : DEFAULT_RUBRIC(); }
-      try { records = JSON.parse(localStorage.getItem(STORAGE_PREFIX() + 'records')) || {}; } catch (err) { records = {}; }
-    }
-
-    window.switchTab = (tab) => {
-      ['scan', 'notes', 'rubric'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab));
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        const active = btn.dataset.tab === tab;
-        btn.className = `tab-btn py-2.5 px-3 rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition ${active ? 'bg-white text-slate-900 shadow' : 'text-slate-300 hover:text-white'}`;
+    function authShowView(view) {
+      const msg = document.getElementById('auth-msg');
+      if (msg) msg.classList.add('hidden');
+      ['register', 'verify', 'password', 'login'].forEach(v => {
+        const el = document.getElementById(`auth-step-${v}`);
+        if (el) el.classList.toggle('hidden', v !== view);
       });
-      if (tab === 'notes') renderNotesTab();
-      if (tab === 'rubric') renderRubricTab();
-      if (window.lucide) lucide.createIcons();
-    };
-
-    window.togglePcSync = () => {
-      pcSyncEnabled = !pcSyncEnabled;
-      const btn = document.getElementById('pc-sync-btn');
-      const lbl = document.getElementById('pc-sync-label');
-      btn.className = pcSyncEnabled
-        ? 'px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-        : 'px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-slate-700 text-slate-300 border-slate-600';
-      lbl.textContent = pcSyncEnabled ? 'PC ON' : 'PC OFF';
-    };
-
-    function refreshAllUI() {
-      updateSessionLabels();
-      updateGradingModeUI();
-      const graded = Object.values(records).filter(r => r.status === 'graded').length;
-      document.getElementById('notes-tab-label').textContent = `Notes (${graded})`;
-      const pendingBatch = Object.entries(records).filter(([_, r]) => r.pages && r.pages.length > 0 && r.status !== 'graded');
-      const banner = document.getElementById('pending-batch-banner');
-      if (banner) {
-        banner.classList.toggle('hidden', pendingBatch.length === 0);
-        document.getElementById('pending-batch-text').textContent = `${pendingBatch.length} copie(s) photographiée(s) en attente de correction IA`;
+      const sub = document.getElementById('auth-subtitle');
+      const labels = {
+        register: 'EXAMENS & TP · Inscription',
+        verify: 'EXAMENS & TP · Validation code',
+        password: 'EXAMENS & TP · Mot de passe',
+        login: 'EXAMENS & TP · Connexion'
+      };
+      if (sub) sub.textContent = labels[view] || 'EXAMENS & TP';
+      if (view === 'login') {
+        const acc = getAuthAccount();
+        const rem = Boolean(acc && acc.remember && acc.email);
+        document.getElementById('auth-remembered-box')?.classList.toggle('hidden', !rem);
+        document.getElementById('auth-login-email-group')?.classList.toggle('hidden', rem);
+        const emailInput = document.getElementById('auth-login-email');
+        if (emailInput) emailInput.required = !rem;
+        const remToggle = document.getElementById('auth-login-remember');
+        if (remToggle) remToggle.checked = rem;
+        const remLabel = document.getElementById('auth-remembered-email');
+        if (remLabel && rem) remLabel.textContent = acc.email;
       }
-      renderStudentCard();
-      renderCapturedPages();
-      if (!document.getElementById('tab-notes').classList.contains('hidden')) renderNotesTab();
-      if (!document.getElementById('tab-rubric').classList.contains('hidden')) renderRubricTab();
-      if (window.lucide) lucide.createIcons();
     }
-
-    function renderStudentCard() {
-      const sel = document.getElementById('student-select');
-      sel.innerHTML = students.map((s, i) => {
-        const rec = records[s.apogee];
-        const icon = rec?.status === 'graded' ? '✅' : rec?.status === 'absent' ? '❌' : '⏳';
-        return `<option value="${i}">${icon} — ${s.name} (${s.apogee})</option>`;
-      }).join('');
-      if (!students.length) {
-        document.getElementById('student-counter').textContent = '0 / 0';
-        document.getElementById('card-apogee').textContent = gradingMode === 'report' ? 'AUTO' : '—';
-        document.getElementById('card-name').textContent = gradingMode === 'report' ? 'Importez le PDF du rapport' : 'Importez la liste dans Barème';
-        document.getElementById('card-status-badge').textContent = gradingMode === 'report' ? 'Prêt (PDF)' : 'Vide';
-        document.getElementById('card-score').textContent = '';
+    async function authSendCode(e) {
+      e.preventDefault();
+      authPendingEmail = document.getElementById('auth-reg-email').value.trim().toLowerCase();
+      document.getElementById('auth-verify-email-label').textContent = authPendingEmail;
+      const simBanner = document.getElementById('auth-sim-banner');
+      if (window.supabaseClient?.auth) {
+        try {
+          const { error } = await window.supabaseClient.auth.signInWithOtp({ email: authPendingEmail });
+          if (error) throw error;
+          simBanner.classList.add('hidden');
+          authShowView('verify');
+          setAuthMessage('Code envoyé par email académique.', 'info');
+          return;
+        } catch (err) {
+          console.warn('Supabase OTP fallback:', err);
+        }
+      }
+      authLocalOtp = String(Math.floor(100000 + Math.random() * 900000));
+      simBanner.innerHTML = `Mode local (Supabase non connecté) — Code : <strong class="font-mono tracking-widest">${authLocalOtp}</strong>`;
+      simBanner.classList.remove('hidden');
+      authShowView('verify');
+    }
+    async function authVerifyCode(e) {
+      e.preventDefault();
+      const token = document.getElementById('auth-verify-code').value.trim();
+      if (window.supabaseClient?.auth && !authLocalOtp) {
+        const { error } = await window.supabaseClient.auth.verifyOtp({ email: authPendingEmail, token, type: 'email' });
+        if (error) { setAuthMessage('Code invalide ou expiré.', 'error'); return; }
+      } else if (token !== authLocalOtp) {
+        setAuthMessage('Code invalide. Vérifiez le code reçu.', 'error');
         return;
       }
-      currentStudentIndex = Math.max(0, Math.min(currentStudentIndex, students.length - 1));
-      sel.value = currentStudentIndex;
-      const st = students[currentStudentIndex];
-      const rec = records[st.apogee] || {};
-      document.getElementById('student-counter').textContent = `${currentStudentIndex + 1} / ${students.length}`;
-      document.getElementById('card-apogee').textContent = st.apogee;
-      document.getElementById('card-name').textContent = st.name;
-      const badge = document.getElementById('card-status-badge');
-      const scoreEl = document.getElementById('card-score');
-      if (rec.status === 'graded') {
-        badge.textContent = 'Corrigé'; badge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold';
-        scoreEl.textContent = `Note : ${rec.totalScore} / ${rec.maxScore || (gradingMode === 'report' ? 16 : 22)}`;
-      } else if (rec.status === 'absent') {
-        badge.textContent = 'Absent'; badge.className = 'px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-xs font-bold';
-        scoreEl.textContent = '';
-      } else {
-        badge.textContent = 'En attente'; badge.className = 'px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-bold';
-        scoreEl.textContent = rec.pages?.length ? `${rec.pages.length} page(s) sauvegardée(s)` : '';
-      }
+      authShowView('password');
+      setAuthMessage('Code validé ! Créez maintenant votre mot de passe.', 'success');
     }
-
-    window.prevStudent = () => { if (students.length) { currentStudentIndex = (currentStudentIndex - 1 + students.length) % students.length; currentPages = []; refreshAllUI(); } };
-    window.nextStudent = () => { if (students.length) { currentStudentIndex = (currentStudentIndex + 1) % students.length; currentPages = []; refreshAllUI(); } };
-    window.selectStudentByIndex = (i) => { currentStudentIndex = Number(i); currentPages = []; refreshAllUI(); };
-    window.goToNextPendingStudent = () => {
-      const idx = students.findIndex((s, i) => i > currentStudentIndex && (!records[s.apogee] || records[s.apogee].status === 'pending'));
-      if (idx !== -1) { currentStudentIndex = idx; currentPages = []; refreshAllUI(); }
-      else showToast('Tous les étudiants suivants sont traités.', 'info');
-    };
-    window.markAbsentAndNext = () => {
-      if (!students.length) return;
-      const st = students[currentStudentIndex];
-      cloudSaveRecord(st.apogee, { status: 'absent', totalScore: 0, maxScore: gradingMode === 'report' ? 16 : 22, questions: [], pages: [], stamps: {} });
-      nextStudent();
-    };
-
-    window.startCamera = async () => {
-      try {
-        if (mediaStream) stopCamera();
-        mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-        const video = document.getElementById('camera-video');
-        video.srcObject = mediaStream;
-        video.classList.remove('hidden');
-        document.getElementById('camera-placeholder').classList.add('hidden');
-        document.getElementById('stop-cam-btn').classList.remove('hidden');
-      } catch (err) { showToast('Impossible d\'ouvrir la caméra.', 'warning'); }
-    };
-    window.stopCamera = () => {
-      if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
-      const video = document.getElementById('camera-video');
-      if (video) { video.srcObject = null; video.classList.add('hidden'); }
-      document.getElementById('camera-placeholder')?.classList.remove('hidden');
-      document.getElementById('stop-cam-btn')?.classList.add('hidden');
-    };
-    window.capturePage = () => {
-      const video = document.getElementById('camera-video');
-      const canvas = document.getElementById('capture-canvas');
-      if (!video || !mediaStream || video.classList.contains('hidden')) return showToast('Démarrez d\'abord la caméra.', 'warning');
-      canvas.width = video.videoWidth || 1280;
-      canvas.height = video.videoHeight || 960;
-      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-      currentPages.push(canvas.toDataURL('image/jpeg', 0.85));
-      renderCapturedPages();
-    };
-
-    function fileToDataUrl(file) {
-      return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
-    }
-    async function convertPdfToImages(file, maxPages = 16) {
-      if (!window.pdfjsLib) throw new Error('Lecteur PDF (pdf.js) non chargé.');
-      const buffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
-      const pageCount = Math.min(pdf.numPages, maxPages);
-      const images = [];
-      for (let i = 1; i <= pageCount; i++) {
-        const page = await pdf.getPage(i);
-        const viewport = page.getViewport({ scale: 1.1 });
-        const canvas = document.createElement('canvas');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-        images.push(canvas.toDataURL('image/jpeg', 0.65));
-      }
-      return images;
-    }
-    function pickRepresentativePages(pages, maxCount = 6) {
-      if (!Array.isArray(pages) || pages.length <= maxCount) return pages;
-      const indices = new Set([0, 1, pages.length - 1]);
-      const step = (pages.length - 1) / (maxCount - 1);
-      for (let i = 0; i < maxCount; i++) indices.add(Math.round(i * step));
-      return Array.from(indices).sort((a, b) => a - b).slice(0, maxCount).map(i => pages[i]);
-    }
-    window.handleNativeFileImport = async (e) => {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-      for (const f of files) {
-        const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
-        if (isPdf) {
-          showToast(`Conversion du PDF « ${f.name} » en pages...`, 'info');
-          try {
-            const pdfPages = await convertPdfToImages(f);
-            currentPages.push(...pdfPages);
-            showToast(`${pdfPages.length} page(s) extraite(s) de ${f.name} !`, 'success');
-          } catch (err) { showToast('Erreur lecture PDF : ' + err.message, 'error'); }
-        } else {
-          currentPages.push(await fileToDataUrl(f));
-        }
-      }
-      renderCapturedPages();
-      e.target.value = '';
-    };
-    function renderCapturedPages() {
-      const list = document.getElementById('captured-pages-list');
-      const nextNum = document.getElementById('next-page-num');
-      if (nextNum) nextNum.textContent = currentPages.length + 1;
-      if (!list) return;
-      list.innerHTML = currentPages.map((src, i) => `
-        <div class="relative w-16 h-20 rounded-xl overflow-hidden border border-slate-300 shadow-sm">
-          <img src="${src}" class="w-full h-full object-cover" />
-          <span class="absolute bottom-0 left-0 right-0 bg-slate-900/70 text-white text-[9px] text-center font-bold">P.${i + 1}</span>
-          <button onclick="currentPages.splice(${i}, 1); renderCapturedPages();" class="absolute top-0.5 right-0.5 bg-rose-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">×</button>
-        </div>
-      `).join('');
-    }
-
-    window.saveCurrentPagesOnly = () => {
-      if (!students.length || !currentPages.length) return;
-      const st = students[currentStudentIndex];
-      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: gradingMode === 'report' ? 16 : 22, questions: [], pages: [], stamps: {} };
-      cloudSaveRecord(st.apogee, { ...existing, pages: [...currentPages] });
-      currentPages = []; refreshAllUI();
-    };
-    window.sendCurrentCopyToPC = () => {
-      if (!students.length) return;
-      const st = students[currentStudentIndex];
-      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: gradingMode === 'report' ? 16 : 22, questions: [], pages: [], stamps: {} };
-      const pagesToSend = currentPages.length ? [...currentPages] : (existing.pages || []);
-      if (!pagesToSend.length) return showToast('Aucune photo.', 'warning');
-      cloudSaveRecord(st.apogee, { ...existing, pages: pagesToSend });
-      const blob = new Blob([JSON.stringify({ folder: sessionId, sessionId, gradingMode, students: [st], rubric, records: { [st.apogee]: records[st.apogee] } }, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${sessionId}_Copie_${st.apogee}.json`; a.click();
-      currentPages = []; refreshAllUI();
-    };
-    window.shareCurrentCopyToDrive = async () => {
-      if (!students.length) return;
-      const st = students[currentStudentIndex];
-      const existing = records[st.apogee] || { status: 'pending', totalScore: 0, maxScore: gradingMode === 'report' ? 16 : 22, questions: [], pages: [], stamps: {} };
-      const pagesToSend = currentPages.length ? [...currentPages] : (existing.pages || []);
-      if (!pagesToSend.length) return showToast('Aucune photo.', 'warning');
-      cloudSaveRecord(st.apogee, { ...existing, pages: pagesToSend });
-      if (googleAccessToken && await pushSessionToDriveAPI()) {
-        currentPages = []; refreshAllUI();
-        return showToast(`Copie enregistrée dans Google Drive (${sessionId}) !`, 'success');
-      }
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ folder: sessionId, sessionId, gradingMode, students: [st], rubric, records: { [st.apogee]: records[st.apogee] } }, null, 2)], { type: 'application/json' }));
-      a.download = `${sessionId}_${st.apogee}.json`; a.click();
-      currentPages = []; refreshAllUI();
-    };
-    window.shareSessionToDrive = async () => {
-      if (googleAccessToken && await pushSessionToDriveAPI()) return showToast(`Session « ${sessionId} » sauvegardée !`, 'success');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ folder: sessionId, sessionId, gradingMode, students, rubric, records }, null, 2)], { type: 'application/json' }));
-      a.download = `Session_${sessionId}.json`; a.click();
-    };
-    window.exportSessionJSON = () => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ folder: sessionId, sessionId, gradingMode, students, rubric, records }, null, 2)], { type: 'application/json' }));
-      a.download = `Session_${sessionId}.json`; a.click();
-    };
-    window.importSessionJSON = async (e) => {
-      const file = e.target.files?.[0]; if (!file) return;
-      try {
-        const data = JSON.parse(await file.text());
-        if (data.gradingMode) gradingMode = data.gradingMode;
-        if (Array.isArray(data.students)) data.students.forEach(st => { if (!students.some(s => String(s.apogee) === String(st.apogee))) students.push(st); });
-        if (Array.isArray(data.rubric) && data.rubric.length) rubric = data.rubric;
-        if (data.records) Object.entries(data.records).forEach(([k, v]) => { records[k] = v; });
-        persistLocalState(); refreshAllUI(); showToast('Importé !', 'success');
-      } catch (err) { showToast('JSON invalide.', 'error'); }
-      finally { e.target.value = ''; }
-    };
-
-    window.saveGoogleClientId = () => {
-      localStorage.setItem('cmegc_google_client_id', (document.getElementById('google-client-id-input')?.value || '').trim());
-      showToast('Client ID enregistré !', 'success');
-    };
-    function updateDriveButtonUI(connected) {
-      const btn = document.getElementById('google-drive-btn');
-      const lbl = document.getElementById('google-drive-label');
-      btn.className = connected
-        ? 'px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-        : 'px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition bg-blue-600/20 text-blue-200 border-blue-400/40 hover:bg-blue-600/40';
-      lbl.textContent = connected ? `Drive : ${sessionId}` : 'Connecter Drive';
-    }
-    window.connectGoogleDrive = () => {
-      const clientId = (localStorage.getItem('cmegc_google_client_id') || '').trim();
-      if (!clientId) { switchTab('rubric'); return showToast('Collez votre Client ID Google OAuth.', 'warning'); }
-      driveTokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: 'https://www.googleapis.com/auth/drive.file',
-        callback: async (resp) => {
-          if (resp.error) return;
-          googleAccessToken = resp.access_token;
-          updateDriveButtonUI(true);
-        }
-      });
-      driveTokenClient.requestAccessToken({ prompt: googleAccessToken ? '' : 'consent' });
-    };
-    async function ensureDriveSessionFolderAndFile() {
-      const headers = { Authorization: `Bearer ${googleAccessToken}` };
-      const qFolder = encodeURIComponent(`name = '${sessionId}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-      const fData = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${qFolder}&fields=files(id,name)`, { headers })).json();
-      if (fData.files?.length) driveFolderId = fData.files[0].id;
-      else {
-        const created = await (await fetch('https://www.googleapis.com/drive/v3/files', {
-          method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: sessionId, mimeType: 'application/vnd.google-apps.folder' })
-        })).json();
-        driveFolderId = created.id;
-      }
-      const fileName = `Session_${sessionId}.json`;
-      const qFile = encodeURIComponent(`name = '${fileName}' and '${driveFolderId}' in parents and trashed = false`);
-      const rData = await (await fetch(`https://www.googleapis.com/drive/v3/files?q=${qFile}&fields=files(id,name)`, { headers })).json();
-      driveFileId = rData.files?.length ? rData.files[0].id : null;
-      return { driveFolderId, driveFileId, fileName };
-    }
-    async function pushSessionToDriveAPI() {
-      if (!googleAccessToken || driveSyncInProgress) return false;
-      driveSyncInProgress = true;
-      try {
-        const info = await ensureDriveSessionFolderAndFile();
-        const form = new FormData();
-        form.append('metadata', new Blob([JSON.stringify(driveFileId ? { name: info.fileName } : { name: info.fileName, parents: [driveFolderId] })], { type: 'application/json' }));
-        form.append('file', new Blob([JSON.stringify({ folder: sessionId, sessionId, gradingMode, students, rubric, records })], { type: 'application/json' }));
-        const url = driveFileId ? `https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=multipart` : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-        const res = await fetch(url, { method: driveFileId ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${googleAccessToken}` }, body: form });
-        if (!res.ok) throw new Error();
-        driveFileId = (await res.json()).id || driveFileId;
-        return true;
-      } catch (err) { return false; }
-      finally { driveSyncInProgress = false; }
-    }
-
-    function renderRubricTab() {
-      updateGradingModeUI();
-      document.getElementById('rubric-students-count').textContent = students.length;
-      document.getElementById('rubric-total-pts').textContent = Number(rubric.reduce((acc, r) => acc + (Number(r.max) || 0), 0).toFixed(2));
-      document.getElementById('rubric-list').innerHTML = rubric.map((q, idx) => `
-        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row gap-2 items-start sm:items-center">
-          <input type="text" value="${(q.id || '').replace(/"/g, '&quot;')}" oninput="rubric[${idx}].id=this.value;persistLocalState();" class="w-full sm:w-20 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
-          <input type="text" value="${(q.label || '').replace(/"/g, '&quot;')}" oninput="rubric[${idx}].label=this.value;persistLocalState();" class="w-full sm:w-52 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold" />
-          <input type="number" step="0.25" value="${q.max}" oninput="rubric[${idx}].max=Number(this.value)||0;persistLocalState();document.getElementById('rubric-total-pts').textContent=Number(rubric.reduce((a,r)=>a+(Number(r.max)||0),0).toFixed(2));" class="w-full sm:w-20 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
-          <textarea rows="2" oninput="rubric[${idx}].expected=this.value;persistLocalState();" class="w-full flex-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs" placeholder="Critère attendu / détail d'évaluation...">${q.expected || ''}</textarea>
-          <button onclick="removeRubricQuestion(${idx})" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">×</button>
-        </div>
-      `).join('');
-    }
-    window.saveGeminiKey = () => { localStorage.setItem('slgc_gemini_key', (document.getElementById('gemini-key-input')?.value || '').trim()); showToast('Clé API enregistrée !', 'success'); };
-    window.saveGeminiModel = () => { localStorage.setItem('cmegc_gemini_model', document.getElementById('gemini-model-select')?.value || 'gemini-2.5-flash'); };
-    window.saveRubricManually = () => { persistLocalState(); showToast('Barème enregistré !', 'success'); };
-    window.addRubricQuestion = () => { rubric.push({ id: gradingMode === 'report' ? `C${rubric.length + 1}` : `Q${rubric.length + 1}`, label: gradingMode === 'report' ? `Critère ${rubric.length + 1}` : `Question ${rubric.length + 1}`, max: 1, expected: '' }); persistLocalState(); renderRubricTab(); };
-    window.removeRubricQuestion = (idx) => { rubric.splice(idx, 1); persistLocalState(); renderRubricTab(); };
-
-    async function callGeminiWithFallback(apiKey, parts) {
-      const preferred = localStorage.getItem('cmegc_gemini_model') || 'gemini-2.5-flash';
-      const candidates = [preferred, 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.0-flash'].filter((v, i, a) => a.indexOf(v) === i);
-      let lastError = null;
-      for (const model of candidates) {
-        try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts }] })
-          });
-          const data = await res.json();
-          if (res.ok) return { data, model };
-          lastError = new Error(`[${model}] ${data?.error?.message || res.status}`);
-        } catch (err) { lastError = err; }
-      }
-      throw lastError || new Error('Tous les modèles Gemini ont échoué.');
-    }
-
-    window.importStudentsFile = async (e) => {
-      const file = e.target.files?.[0];
-      if (!file || !window.XLSX) return;
-      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
-      const imported = [];
-      rows.forEach((r, i) => { if (!(i === 0 && isNaN(Number(String(r[0] || '').trim()))) && r[0] && r[1]) imported.push({ apogee: String(r[0]).trim(), name: String(r[1]).trim() }); });
-      if (imported.length) { students = imported; persistLocalState(); refreshAllUI(); showToast(`${imported.length} étudiants importés !`, 'success'); }
-      e.target.value = '';
-    };
-    window.openStudentsModal = () => {
-      document.getElementById('students-modal-list').innerHTML = students.map((s, i) => `
-        <div class="py-2.5 flex items-center justify-between text-xs">
-          <div><p class="font-bold text-slate-900">${s.name}</p><p class="text-slate-500">Apogée : <span class="font-mono font-bold">${s.apogee}</span></p></div>
-          <button onclick="editStudentApogee(${i})" class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 font-bold">✎ Modifier</button>
-        </div>`).join('');
-      document.getElementById('students-modal').classList.remove('hidden');
-    };
-    window.editStudentApogee = (idx) => {
-      const st = students[idx];
-      const next = prompt(`Nouveau code Apogée pour ${st.name} :`, st.apogee);
-      if (!next?.trim() || next.trim() === st.apogee) return;
-      const old = st.apogee; st.apogee = next.trim();
-      if (records[old] && !records[st.apogee]) records[st.apogee] = records[old];
-      persistLocalState(); openStudentsModal(); refreshAllUI();
-    };
-    window.openAddStudentModal = () => {
-      const name = prompt('Nom & Prénom :'); if (!name?.trim()) return;
-      const apogee = prompt('Code Apogée :'); if (!apogee?.trim()) return;
-      students.push({ apogee: apogee.trim(), name: name.trim() }); persistLocalState(); refreshAllUI();
-    };
-    window.markRemainingAsAbsent = () => {
-      let count = 0;
-      students.forEach(s => {
-        const rec = records[s.apogee];
-        if (!rec || rec.status === 'pending') {
-          records[s.apogee] = { status: 'absent', totalScore: 0, maxScore: gradingMode === 'report' ? 16 : 20, questions: [], pages: [], stamps: {} };
-          count++;
-        }
-      });
-      persistLocalState(); refreshAllUI();
-      showToast(count > 0 ? `${count} étudiant(s) non-rendu(s) marqué(s) Absent (0).` : 'Aucun étudiant en attente.', count > 0 ? 'warning' : 'info');
-    };
-
-    function normalizeName(str) {
-      return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-    }
-    function findStudentInList(rawName, rawApogee) {
-      if (rawApogee) {
-        const cleanApo = String(rawApogee).trim();
-        const byApo = students.find(s => String(s.apogee).trim() === cleanApo);
-        if (byApo) return byApo;
-      }
-      const normTarget = normalizeName(rawName);
-      if (!normTarget) return null;
-      const targetTokens = normTarget.split(' ').filter(t => t.length >= 2);
-      let bestMatch = null, bestScore = 0;
-      for (const s of students) {
-        if (String(s.apogee).startsWith('TP_')) continue;
-        const normS = normalizeName(s.name);
-        if (!normS) continue;
-        if (normS === normTarget || normTarget.includes(normS) || normS.includes(normTarget)) return s;
-        const sTokens = normS.split(' ').filter(t => t.length >= 2);
-        const common = targetTokens.filter(t => sTokens.includes(t)).length;
-        const score = common / Math.max(1, Math.min(targetTokens.length, sTokens.length));
-        if (common > 0 && score > bestScore) { bestScore = score; bestMatch = s; }
-      }
-      return bestScore >= 0.5 ? bestMatch : null;
-    }
-
-    function renderNotesTab() {
-      const graded = Object.values(records).filter(r => r.status === 'graded');
-      document.getElementById('kpi-count').textContent = graded.length;
-      document.getElementById('hist-total').textContent = `${graded.length} copie(s)`;
-      const buckets = [0, 0, 0, 0, 0];
-      if (graded.length) {
-        const scores = graded.map(r => Number(r.totalScore) || 0);
-        scores.forEach(s => { if (s < 5) buckets[0]++; else if (s < 10) buckets[1]++; else if (s < 12) buckets[2]++; else if (s < 15) buckets[3]++; else buckets[4]++; });
-        document.getElementById('kpi-avg').textContent = (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2);
-        document.getElementById('kpi-minmax').textContent = `${Math.min(...scores).toFixed(2)} / ${Math.max(...scores).toFixed(2)}`;
-        document.getElementById('kpi-pass').textContent = `${Math.round((scores.filter(s => s >= 10).length / scores.length) * 100)}%`;
-      } else {
-        document.getElementById('kpi-avg').textContent = '—';
-        document.getElementById('kpi-minmax').textContent = '—';
-        document.getElementById('kpi-pass').textContent = '—';
-      }
-      buckets.forEach((v, i) => { document.getElementById(`h-b${i + 1}`).textContent = v; });
-      renderNotesTable();
-    }
-    window.renderNotesTable = () => {
-      const q = (document.getElementById('notes-search')?.value || '').toLowerCase();
-      const filter = document.getElementById('notes-filter')?.value || 'ALL';
-      document.getElementById('notes-table-body').innerHTML = students.filter(s => {
-        const rec = records[s.apogee] || { status: 'pending' };
-        return (s.name.toLowerCase().includes(q) || String(s.apogee).includes(q)) && (filter === 'ALL' || rec.status === filter);
-      }).map(s => {
-        const rec = records[s.apogee] || { status: 'pending' };
-        const badge = rec.status === 'graded' ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Corrigé</span>' : rec.status === 'absent' ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">Absent</span>' : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold">En attente</span>';
-        const pc = Array.isArray(rec.pages) ? rec.pages.length : 0;
-        return `<tr class="hover:bg-slate-50"><td class="px-3 py-2.5 font-mono text-slate-500">${s.apogee}</td><td class="px-3 py-2.5 font-bold text-slate-900">${s.name}</td><td class="px-3 py-2.5">${badge}</td><td class="px-3 py-2.5 font-extrabold">${rec.status === 'graded' ? Number(rec.totalScore).toFixed(2) : '—'}</td><td class="px-3 py-2.5">${pc ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold text-[10px]">${pc} p.</span>` : '—'}</td><td class="px-3 py-2.5 text-right"><button onclick="openDetailModal('${s.apogee}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold">Voir</button></td></tr>`;
-      }).join('');
-    };
-
-    window.scrollToDetailPages = () => document.getElementById('detail-pages')?.scrollIntoView({ behavior: 'smooth' });
-    window.setStampTool = (tool) => {
-      activeStampTool = tool;
-      ['V', '0', 'none'].forEach(t => {
-        const el = document.getElementById(`stamp-tool-${t}`); if (!el) return;
-        if (t === tool) el.className = t === 'V' ? 'px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold' : t === '0' ? 'px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-extrabold' : 'px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold';
-        else el.className = t === 'V' ? 'px-3 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-700 text-xs font-extrabold' : t === '0' ? 'px-3 py-1 rounded-lg bg-white border border-rose-300 text-rose-600 text-xs font-extrabold' : 'px-3 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 text-xs font-bold';
-      });
-    };
-    window.clearCurrentStamps = () => { if (detailApogee && records[detailApogee]) { records[detailApogee].stamps = {}; persistLocalState(); renderDetailPages(); } };
-    window.handlePageClick = (event, pageIdx) => {
-      if (activeStampTool === 'none') { const src = records[detailApogee]?.pages?.[pageIdx]; if (src) window.open(src, '_blank'); return; }
-      const rect = event.currentTarget.getBoundingClientRect();
-      const x = Number(((event.clientX - rect.left) / rect.width * 100).toFixed(1));
-      const y = Number(((event.clientY - rect.top) / rect.height * 100).toFixed(1));
-      if (!records[detailApogee].stamps) records[detailApogee].stamps = {};
-      if (!records[detailApogee].stamps[pageIdx]) records[detailApogee].stamps[pageIdx] = [];
-      records[detailApogee].stamps[pageIdx].push({ type: activeStampTool, x, y, label: '' });
-      persistLocalState(); renderDetailPages();
-    };
-    function renderDetailPages() {
-      const rec = records[detailApogee] || {};
-      const pages = Array.isArray(rec.pages) ? rec.pages : [];
-      const stamps = rec.stamps || {};
-      document.getElementById('detail-pages-count').textContent = pages.length;
-      document.getElementById('detail-pages').innerHTML = pages.length
-        ? pages.map((src, i) => {
-            const pageStamps = (stamps[i] || []).map(st => `<span style="left:${st.x}%;top:${st.y}%;transform:translate(-50%,-50%);" class="absolute pointer-events-none select-none font-black text-2xl sm:text-3xl ${st.type === 'V' ? 'text-emerald-600' : 'text-rose-600'}">${st.type === 'V' ? 'V' : '0'}</span>`).join('');
-            return `<div class="space-y-1"><p class="text-[11px] font-bold text-slate-500">Page ${i + 1}</p><div onclick="handlePageClick(event, ${i})" class="relative overflow-hidden rounded-xl border border-slate-200 cursor-crosshair"><img src="${src}" class="w-full block" />${pageStamps}</div></div>`;
-          }).join('')
-        : '<div class="col-span-full text-center py-6 text-xs text-slate-400">Aucune page scannée.</div>';
-    }
-    window.openDetailModal = (apogee) => {
-      detailApogee = apogee;
-      const st = students.find(s => String(s.apogee) === String(apogee));
-      if (!records[apogee]) records[apogee] = { status: 'pending', totalScore: gradingMode === 'report' ? 10 : 0, maxScore: gradingMode === 'report' ? 16 : 22, questions: [], pages: [], stamps: {} };
-      const rec = records[apogee];
-      if (!Array.isArray(rec.questions) || !rec.questions.length) rec.questions = rubric.map(q => ({ id: q.id, label: q.label, score: 0, max: Number(q.max) || 0, comment: '' }));
-      document.getElementById('detail-title').textContent = st ? `${st.name} (${st.apogee})` : `Apogée : ${apogee}`;
-      document.getElementById('detail-subtitle').textContent = `Note totale : ${Number(rec.totalScore || 0).toFixed(2)} / ${rec.maxScore || (gradingMode === 'report' ? 16 : 22)}`;
-      document.getElementById('detail-questions').innerHTML = rec.questions.map((q, idx) => `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-slate-900">${q.id}${q.label ? ' — ' + q.label : ''}</span>
-            <div class="flex items-center gap-1.5"><input type="number" step="0.25" value="${q.score}" onchange="updateQuestionScore(${idx}, this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-extrabold text-right" /><span class="text-slate-500 font-bold">/ ${q.max}</span></div>
-          </div>
-          <textarea rows="2" onchange="updateQuestionComment(${idx}, this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">${q.comment || ''}</textarea>
-        </div>`).join('');
-      renderDetailPages();
-      document.getElementById('detail-modal').classList.remove('hidden');
-    };
-    window.updateQuestionScore = (idx, val) => {
-      if (!detailApogee || !records[detailApogee]?.questions?.[idx]) return;
-      records[detailApogee].questions[idx].score = Number(val) || 0;
-      const rawSum = records[detailApogee].questions.reduce((a, b) => a + (Number(b.score) || 0), 0);
-      const { totalScore, maxScore } = computeFinalScore(rawSum);
-      records[detailApogee].totalScore = totalScore; records[detailApogee].maxScore = maxScore; records[detailApogee].status = 'graded';
-      document.getElementById('detail-subtitle').textContent = `Note totale : ${totalScore.toFixed(2)} / ${maxScore}`;
-      persistLocalState(); refreshAllUI();
-    };
-    window.updateQuestionComment = (idx, val) => { if (detailApogee && records[detailApogee]?.questions?.[idx]) { records[detailApogee].questions[idx].comment = val; persistLocalState(); } };
-    window.saveDetailGrades = () => { persistLocalState(); refreshAllUI(); showToast('Notes enregistrées !', 'success'); };
-    window.closeDetailModal = () => document.getElementById('detail-modal').classList.add('hidden');
-    window.addMorePagesToStudent = () => {
-      const idx = students.findIndex(s => String(s.apogee) === String(detailApogee)); if (idx === -1) return;
-      currentStudentIndex = idx; currentPages = Array.isArray(records[detailApogee]?.pages) ? [...records[detailApogee].pages] : [];
-      closeDetailModal(); switchTab('scan'); refreshAllUI();
-    };
-    window.clearStudentPages = () => {
-      if (!detailApogee || !records[detailApogee]) return;
-      records[detailApogee].pages = []; records[detailApogee].stamps = {}; records[detailApogee].status = 'pending';
-      persistLocalState(); renderDetailPages(); refreshAllUI(); showToast('Anciennes pages effacées !', 'success');
-    };
-    window.openTransferCopyModal = () => {
-      const src = students.find(s => String(s.apogee) === String(detailApogee));
-      document.getElementById('transfer-source-name').textContent = src ? `${src.name} (${src.apogee})` : detailApogee;
-      document.getElementById('transfer-target-select').innerHTML = students.filter(s => String(s.apogee) !== String(detailApogee)).map(s => `<option value="${s.apogee}">${s.name} (${s.apogee})</option>`).join('');
-      document.getElementById('transfer-copy-modal').classList.remove('hidden');
-    };
-    window.confirmTransferCopy = () => {
-      const target = document.getElementById('transfer-target-select').value;
-      if (!detailApogee || !target) return;
-      cloudSaveRecord(target, JSON.parse(JSON.stringify(records[detailApogee])));
-      cloudSaveRecord(detailApogee, { status: 'pending', totalScore: 0, maxScore: gradingMode === 'report' ? 16 : 22, questions: [], pages: [], stamps: {} });
-      document.getElementById('transfer-copy-modal').classList.add('hidden'); closeDetailModal(); refreshAllUI();
-    };
-    window.regradeCurrentStudent = async () => {
-      const rec = records[detailApogee]; if (!rec?.pages?.length) return showToast('Aucune page scannée.', 'warning');
-      currentStudentIndex = students.findIndex(s => String(s.apogee) === String(detailApogee));
-      currentPages = [...rec.pages]; closeDetailModal(); switchTab('scan'); await finishAndAnalyze();
-    };
-
-    // CORRECTION IA COMPLÈTE
-    window.finishAndAnalyze = async () => {
-      const isReport = gradingMode === 'report';
-      if (!isReport && !students.length) return showToast('En mode Examen écrit, importez d\'abord la liste des étudiants dans Barème.', 'warning');
-      const activeStudent = students[currentStudentIndex] || null;
-      const existing = activeStudent ? (records[activeStudent.apogee] || { status: 'pending', pages: [], stamps: {} }) : { status: 'pending', pages: [], stamps: {} };
-      const pagesToGrade = currentPages.length ? [...currentPages] : (existing.pages || []);
-      if (!pagesToGrade.length) return showToast('Aucune page ou PDF importé.', 'warning');
-
-      const apiKey = localStorage.getItem('slgc_gemini_key') || '';
-      if (!supabaseClient && !apiKey) return showToast('Configurez Supabase ou votre clé Gemini dans Barème.', 'warning');
-
-      const pBox = document.getElementById('grading-progress-box');
-      const pEl = document.getElementById('grading-progress-text');
-      if (pBox) pBox.classList.remove('hidden');
-      if (pEl) {
-        pEl.textContent = isReport
-          ? 'Lecture de la page de garde (binôme / trinôme) et évaluation du rapport TP/PFE (10 à 15)...'
-          : `Analyse globale de toutes les questions pour ${activeStudent ? activeStudent.name : 'la copie'}...`;
-      }
-
-      try {
-        const rubricText = rubric.map(q => `- ${q.id} (${q.label}, barème ${q.max} pts) : ${q.expected || 'N/A'}`).join('\n');
-        const prompt = isReport
-          ? `Tu es un enseignant évaluateur de rapports de TP de sédimentologie. Examine TOUTES les pages ci-jointes.
-TÂCHE 1 : Lis TRÈS ATTENTIVEMENT l'intégralité de la page de garde (haut, milieu et bas) UNIQUEMENT pour EXTRAIRE ABSOLUMENT TOUS les noms complets des étudiants du groupe (binôme = 2 noms, trinôme = 3 noms, etc.) ainsi que leurs numéros Apogée éventuels. NE JAMAIS oublier un 2e ou 3e membre.
-TÂCHE 2 : IGNORE la page de garde et les remerciements pour l'évaluation. Évalue obligatoirement les 4 parties : granulométrie, morphoscopie, morphométrie et figures sédimentaires. Dans chaque cas, vérifie : (1) la conformité des formules avec les applications numériques, et (2) la conformité de l'analyse des graphes et des photos avec les commentaires et la conclusion.
-Note finale entre 10 (socle acquis) et 15 (max) selon :\n${rubricText}
-Renvoie UNIQUEMENT un JSON strict : {"students":["NOM COMPLET 1","NOM COMPLET 2"],"apogees":["",""],"questions":[{"id":"C1","score":0,"max":1.25,"comment":"..."}],"stamps":[{"page":0,"x":82,"y":20,"type":"V","label":"C1"}]}`
-          : `Tu es un enseignant correcteur rigoureux. IGNORE les annotations manuscrites du professeur déjà présentes (V bleus, traits bleus).
-Corrige selon ce barème :\n${rubricText}
-Renvoie UNIQUEMENT un JSON strict : {"questions":[{"id":"Q1","score":0,"max":4,"comment":"..."}],"stamps":[{"page":0,"x":82,"y":25,"type":"V","label":"Q1"}]}`;
-
-        let raw = '', usedModel = '';
-        const imagesForAI = isReport ? pickRepresentativePages(pagesToGrade, 6) : pagesToGrade;
-        if (supabaseClient) {
-          try {
-            const { data, error } = await supabaseClient.functions.invoke('grade-copy', { body: { prompt, images: imagesForAI } });
-            if (error) throw new Error(error.message || 'Erreur Edge Function Supabase');
-            if (data?.error) throw new Error(data.error);
-            raw = data?.text || ''; usedModel = `${data?.provider || 'supabase'} / ${data?.model || 'auto'}`;
-          } catch (sbErr) {
-            if (apiKey) {
-              const parts = [{ text: prompt }];
-              imagesForAI.forEach(d => parts.push({ inline_data: { mime_type: (d.match(/^data:(.*?);base64/) || [])[1] || 'image/jpeg', data: d.split(',')[1] } }));
-              const res = await callGeminiWithFallback(apiKey, parts);
-              raw = res.data?.candidates?.[0]?.content?.parts?.[0]?.text || ''; usedModel = `${res.model} (secours direct)`;
-            } else throw new Error(`Supabase (${sbErr.message}).`);
-          }
-        } else {
-          const parts = [{ text: prompt }];
-          imagesForAI.forEach(d => parts.push({ inline_data: { mime_type: (d.match(/^data:(.*?);base64/) || [])[1] || 'image/jpeg', data: d.split(',')[1] } }));
-          const res = await callGeminiWithFallback(apiKey, parts);
-          raw = res.data?.candidates?.[0]?.content?.parts?.[0]?.text || ''; usedModel = res.model;
-        }
-
-        const match = raw.match(/\{[\s\S]*\}/);
-        if (!match) throw new Error('Format JSON invalide retourné par l\'IA.');
-        const parsed = JSON.parse(match[0]);
-
-        const questionsResults = rubric.map(q => {
-          const found = (parsed.questions || []).find(pq => String(pq.id).toUpperCase() === String(q.id).toUpperCase());
-          const clamped = found ? Math.max(0, Math.min(Number(q.max) || 0, Number(found.score) || 0)) : 0;
-          return { id: q.id, label: q.label, score: Number(clamped.toFixed(2)), max: Number(q.max) || 0, comment: found?.comment || 'Non analysé' };
-        });
-
-        const stampsMap = {};
-        if (Array.isArray(parsed.stamps)) {
-          parsed.stamps.forEach(s => {
-            const pIdx = Math.max(0, Math.min(pagesToGrade.length - 1, Number(s.page) || 0));
-            if (!stampsMap[pIdx]) stampsMap[pIdx] = [];
-            stampsMap[pIdx].push({ type: String(s.type).toUpperCase() === 'V' ? 'V' : '0', x: Math.max(5, Math.min(95, Number(s.x) || 85)), y: Math.max(5, Math.min(95, Number(s.y) || 20)), label: s.label || '' });
-          });
-        }
-
-        const rawSum = questionsResults.reduce((a, b) => a + b.score, 0);
-        const { totalScore, maxScore } = computeFinalScore(rawSum);
-        const recordPayload = { status: 'graded', totalScore, maxScore, questions: questionsResults, pages: pagesToGrade, stamps: stampsMap };
-
-        if (isReport) {
-          const extractedNames = Array.isArray(parsed.students) ? parsed.students.map(n => String(n || '').trim()).filter(Boolean) : [];
-          const extractedApogees = Array.isArray(parsed.apogees) ? parsed.apogees.map(a => String(a || '').trim()) : [];
-          const updatedMembers = [];
-          const countMembers = Math.max(extractedNames.length, extractedApogees.length);
-          if (countMembers > 0) {
-            for (let i = 0; i < countMembers; i++) {
-              const rawName = extractedNames[i] || '', rawApo = extractedApogees[i] || '';
-              let member = findStudentInList(rawName, rawApo);
-              if (!member) {
-                member = { apogee: rawApo || `TP_${String(students.length + 1).padStart(3, '0')}`, name: rawName || `Étudiant_${students.length + 1}` };
-                students.push(member);
-              }
-              cloudSaveRecord(member.apogee, JSON.parse(JSON.stringify(recordPayload)));
-              updatedMembers.push(member.name);
-            }
-            const lastIdx = students.findIndex(s => s.name === updatedMembers[updatedMembers.length - 1]);
-            if (lastIdx !== -1) currentStudentIndex = lastIdx;
-          } else {
-            let fallback = activeStudent || { apogee: `TP_${String(students.length + 1).padStart(3, '0')}`, name: `Groupe_${students.length + 1}` };
-            if (!students.some(s => s.apogee === fallback.apogee)) students.push(fallback);
-            cloudSaveRecord(fallback.apogee, recordPayload); updatedMembers.push(fallback.name);
-          }
-          currentPages = []; refreshAllUI();
-          showToast(`Note ${totalScore}/${maxScore} attribuée à : ${updatedMembers.join(', ')} (${usedModel})`, 'success');
-        } else {
-          cloudSaveRecord(activeStudent.apogee, recordPayload);
-          currentPages = []; refreshAllUI();
-          showToast(`${activeStudent.name} évalué (${usedModel}) : ${totalScore} / ${maxScore}`, 'success');
-        }
-      } catch (err) {
-        showToast('Erreur IA : ' + err.message, 'error');
-      } finally {
-        if (pBox) pBox.classList.add('hidden');
-      }
-    };
-
-    function buildStudentPDFDoc(apogee) {
-      const st = students.find(s => String(s.apogee) === String(apogee));
-      const rec = records[apogee]; if (!rec || !window.jspdf) return null;
-      const doc = new window.jspdf.jsPDF();
-      doc.setFontSize(16); doc.text(`${gradingMode === 'report' ? 'Évaluation Rapport TP/PFE' : 'Copie corrigée'} — ${sessionId}`, 14, 18);
-      doc.setFontSize(12); doc.text(`Étudiant(s) : ${st ? st.name + ' (' + st.apogee + ')' : apogee}`, 14, 28);
-      doc.text(`Note : ${rec.status === 'graded' ? rec.totalScore + ' / ' + (rec.maxScore || 16) : 'En attente'}`, 14, 36);
-      let y = 48; doc.setFontSize(10);
-      (rec.questions || []).forEach(q => {
-        if (y > 270) { doc.addPage(); y = 20; }
-        doc.setFont(undefined, 'bold'); doc.text(`${q.id}${q.label ? ' (' + q.label + ')' : ''} — ${q.score} / ${q.max}`, 14, y); y += 6;
-        doc.setFont(undefined, 'normal'); const lines = doc.splitTextToSize(q.comment || '', 180); doc.text(lines, 14, y); y += lines.length * 5 + 6;
-      });
-      return { doc, fileName: `${sessionId}_Copie_${st ? st.apogee : apogee}.pdf` };
-    }
-    window.exportStudentPDF = (apogee) => { const b = buildStudentPDFDoc(apogee); if (b) b.doc.save(b.fileName); };
-    window.exportCSV = () => {
-      const csv = ['Apogee;Nom;Statut;Note', ...students.map(s => {
-        const rec = records[s.apogee];
-        const status = rec?.status || 'pending';
-        const note = status === 'graded' ? String(rec.totalScore).replace('.', ',') : (status === 'absent' ? '0 (ABS)' : '');
-        return `${s.apogee};"${s.name}";${status};${note}`;
-      })].join('\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
-      a.download = `Notes_${sessionId}.csv`; a.click();
-    };
-    window.exportAllPDFZip = async () => {
-      const graded = students.filter(s => records[s.apogee]?.status === 'graded');
-      if (!graded.length) return showToast('Aucune copie corrigée.', 'warning');
-      const zip = new JSZip();
-      graded.forEach(s => { const b = buildStudentPDFDoc(s.apogee); if (b) zip.file(b.fileName, b.doc.output('blob')); });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(await zip.generateAsync({ type: 'blob' })); a.download = `Copies_${sessionId}.zip`; a.click();
-    };
-
-    function checkAcademicAuth() {
-      const modal = document.getElementById('auth-modal'); if (!modal) return;
-      const defLabel = document.getElementById('auth-default-session'); if (defLabel) defLabel.textContent = DEFAULT_SESSION_NAME;
-      modal.classList.toggle('hidden', !!userEmail);
-    }
-    window.submitAcademicLogin = (e) => {
+    async function authSetPassword(e) {
       e.preventDefault();
-      const email = (document.getElementById('auth-email-input')?.value || '').trim().toLowerCase();
-      const rawModule = (document.getElementById('auth-module-input')?.value || '').trim();
-      if (!email || !email.includes('@')) return showToast('Email académique invalide.', 'warning');
-      userEmail = email;
-      if (document.getElementById('auth-remember-toggle')?.checked !== false) localStorage.setItem('cmegc_user_email', userEmail);
-      sessionId = rawModule ? rawModule.toUpperCase().replace(/[^A-Z0-9_-]/g, '_') : DEFAULT_SESSION_NAME;
-      localStorage.setItem('cmegc_session', sessionId);
-      document.getElementById('auth-modal')?.classList.add('hidden');
-      loadLocalState(); refreshAllUI();
-      showToast(`Bienvenue ${userEmail} — Session : ${sessionId}`, 'success');
-    };
-
-    loadLocalState();
-    refreshAllUI();
-    checkAcademicAuth();
+      const p1 = document.getElementById('auth-new-pass').value;
+      const p2 = document.getElementById('auth-confirm-pass').value;
+      if (p1 !== p2) { setAuthMessage('Les deux mots de passe ne correspondent pas.', 'error'); return; }
+      const remember = document.getElementById('auth-reg-remember').checked;
+      if (window.supabaseClient?.auth && !authLocalOtp) {
+        await window.supabaseClient.auth.updateUser({ password: p1 }).catch(() => {});
+      }
+      localStorage.setItem(AUTH_USER_KEY, JSON.stringify({ email: authPendingEmail, password: p1, remember }));
+      document.getElementById('auth-overlay')?.classList.add('hidden');
+    }
+    async function authLogin(e) {
+      e.preventDefault();
+      const acc = getAuthAccount();
+      const isRem = Boolean(acc && acc.remember);
+      const email = isRem ? acc.email : document.getElementById('auth-login-email').value.trim().toLowerCase();
+      const password = document.getElementById('auth-login-pass').value;
+      const remember = document.getElementById('auth-login-remember').checked;
+      if (window.supabaseClient?.auth) {
+        const { error } = await window.supabaseClient.auth.signInWithPassword({ email, password });
+        if (!error) {
+          localStorage.setItem(AUTH_USER_KEY, JSON.stringify({ email, password, remember }));
+          document.getElementById('auth-overlay')?.classList.add('hidden');
+          return;
+        }
+      }
+      if (!acc || email !== acc.email || password !== acc.password) {
+        setAuthMessage('Email académique ou mot de passe incorrect.', 'error');
+        return;
+      }
+      acc.remember = remember;
+      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(acc));
+      document.getElementById('auth-overlay')?.classList.add('hidden');
+    }
+    function authForgetEmail() {
+      const acc = getAuthAccount();
+      if (acc) { acc.remember = false; localStorage.setItem(AUTH_USER_KEY, JSON.stringify(acc)); }
+      authShowView('login');
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+      authShowView(getAuthAccount() ? 'login' : 'register');
+    });
   </script>
-</body>
-</html>
+<!-- ... existing code ... -->
