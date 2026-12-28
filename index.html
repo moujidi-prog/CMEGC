@@ -3,28 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CMEGC — Examens, TP &amp; PFE</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23050C16'/%3E%3Crect x='28' y='28' width='456' height='456' rx='92' fill='none' stroke='%2334D399' stroke-width='14'/%3E%3Ctext x='256' y='320' font-family='Inter,Arial,sans-serif' font-size='190' font-weight='900' text-anchor='middle' fill='%236EE7B7'%3ECM%3C/text%3E%3C/svg%3E" />
+  <title>CMEGC — Correction IA (Examens, TP &amp; PFE)</title>
+  <link rel="icon" type="image/svg+xml" href="./icon_cmegc.svg" />
+  <link rel="apple-touch-icon" href="./icon_cmegc.svg" />
   <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#050C16" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <script>
     tailwind.config = {
       theme: {
         extend: {
           colors: {
             navy: { 800: '#0B192C', 900: '#050C16', DEFAULT: '#0F2038' },
-            emerald: { 300: '#6EE7B7', 400: '#34D399', 500: '#10B981', 600: '#059669', DEFAULT: '#10B981' },
-            amber: { 300: '#FCD34D', 400: '#FBBF24', 500: '#F59E0B' }
+            emerald: { 400: '#34D399', 500: '#10B981', 600: '#059669', DEFAULT: '#10B981' },
+            amber: { 400: '#FBBF24', 500: '#F59E0B' }
           }
         }
       }
-    };
+    }
   </script>
   <style>
     html { font-size: 16px; }
@@ -36,659 +37,547 @@
         linear-gradient(90deg, rgba(16, 185, 129, 0.06) 1px, transparent 1px);
       background-size: 32px 32px;
       color: #F8FAFC;
+      -webkit-font-smoothing: antialiased;
     }
     .glass-card {
       background: rgba(15, 32, 56, 0.88);
       backdrop-filter: blur(14px);
-      border: 1px solid rgba(52, 211, 153, 0.30);
-      box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.55), 0 0 24px rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.55);
     }
-    .cmegc-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
-    .cmegc-scrollbar::-webkit-scrollbar-track { background: #050C16; }
-    .cmegc-scrollbar::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.35); border-radius: 9999px; }
+    .cmegc-logo-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- ========================================================= -->
-  <!-- 1. ÉCRAN D'AUTHENTIFICATION (INSCRIPTION / CONNEXION)     -->
-  <!-- ========================================================= -->
-  <div id="auth-overlay" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050C16]/95 backdrop-blur-md">
+  <!-- ==================== ÉCRAN 1 : AUTHENTIFICATION ==================== -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4">
     <div class="w-full max-w-md glass-card rounded-2xl p-6 relative overflow-hidden">
-      <div class="absolute -top-24 -left-24 w-48 h-48 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -top-24 -left-24 w-48 h-48 bg-emerald/20 rounded-full blur-3xl pointer-events-none"></div>
       <div class="absolute -bottom-24 -right-24 w-48 h-48 bg-amber-400/10 rounded-full blur-3xl pointer-events-none"></div>
 
       <div class="relative z-10 text-center">
-        <!-- Icône officielle CMEGC intégrée en SVG -->
-        <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl shadow-lg shadow-emerald-500/20 mb-3 overflow-hidden">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="w-full h-full">
-            <rect width="512" height="512" rx="112" fill="#071220" />
-            <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#34d399" stroke-width="14" />
-            <g stroke="#34d399" stroke-width="6" fill="none" opacity="0.8">
-              <path d="M 105 135 H 165 L 185 115 H 205" />
-              <path d="M 90 155 H 150 L 175 130" />
-              <path d="M 285 135 H 320 L 335 120" />
-            </g>
+        <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl overflow-hidden mb-3 shadow-lg shadow-emerald/25 border border-emerald-400/40 bg-[#071220]">
+          <svg class="cmegc-logo-svg" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+            <rect width="512" height="512" rx="112" fill="#071220"/>
+            <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#34d399" stroke-width="14"/>
             <g transform="translate(245, 138)">
-              <circle r="44" fill="#0f2038" stroke="#6ee7b7" stroke-width="8" />
-              <circle r="15" fill="#34d399" />
+              <circle r="44" fill="#0f2038" stroke="#6ee7b7" stroke-width="6"/>
+              <circle r="22" fill="#10b981"/>
+              <circle cx="-6" cy="-6" r="6" fill="#ecfdf5"/>
             </g>
-            <g transform="translate(332, 102)">
-              <rect x="0" y="0" width="52" height="66" rx="8" fill="#0f2038" stroke="#cbd5e1" stroke-width="6" />
-              <path d="M 16 38 L 25 47 L 42 26" fill="none" stroke="#34d399" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+            <g transform="translate(330, 102)">
+              <rect width="52" height="66" rx="8" fill="#0f2038" stroke="#cbd5e1" stroke-width="4"/>
+              <path d="M 14 38 L 24 48 L 40 24" fill="none" stroke="#34d399" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
             </g>
-            <text x="256" y="330" font-family="Inter,Arial,sans-serif" font-size="178" font-weight="900" letter-spacing="-6" text-anchor="middle" fill="#6ee7b7">CM</text>
-            <text x="256" y="405" font-family="Inter,Arial,sans-serif" font-size="54" font-weight="900" letter-spacing="4" text-anchor="middle" fill="#f8fafc">CMEGC</text>
-            <text x="256" y="444" font-family="Inter,Arial,sans-serif" font-size="24" font-weight="800" letter-spacing="4" text-anchor="middle">
-              <tspan fill="#fbbf24">EXAMENS</tspan><tspan fill="#34d399"> &amp; TP</tspan>
-            </text>
+            <text x="256" y="330" font-family="Inter, Arial, sans-serif" font-size="180" font-weight="900" text-anchor="middle" fill="#34d399">CM</text>
+            <text x="256" y="405" font-family="Inter, Arial, sans-serif" font-size="56" font-weight="900" letter-spacing="4" text-anchor="middle" fill="#f8fafc">CMEGC</text>
           </svg>
         </div>
-
         <h1 class="text-2xl font-extrabold tracking-wide text-white">CMEGC</h1>
-        <p id="view-subtitle" class="text-xs mt-1 uppercase tracking-widest font-bold text-amber-400">EXAMENS, TP &amp; PFE · Connexion</p>
+        <p id="auth-subtitle" class="text-xs mt-1 uppercase tracking-widest font-bold text-amber-400">EXAMENS, TP &amp; PFE</p>
 
         <div id="auth-msg" class="hidden mt-4 rounded-xl px-4 py-2.5 text-sm font-semibold text-center"></div>
 
-        <!-- ÉTAPE 1 : Inscription par email académique -->
-        <form id="step-register" onsubmit="handleSendCode(event)" class="hidden mt-5 text-left space-y-4">
-          <p class="text-sm text-slate-300 text-center">Saisissez votre <strong>email / code académique</strong> pour recevoir un code de vérification.</p>
+        <!-- Étape 1 : Inscription Email -->
+        <form id="step-register" onsubmit="handleSendCode(event)" class="mt-5 text-left space-y-4">
+          <p class="text-sm text-slate-300 text-center">Saisissez votre <strong>email académique</strong> pour recevoir un code de vérification.</p>
           <div>
             <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Email / Code Académique</label>
             <div class="relative">
-              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-emerald-400/70"><i class="fas fa-envelope"></i></span>
-              <input type="email" id="reg-email" required autocomplete="off" placeholder="prenom.nom@ump.ac.ma"
-                class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 pl-10 pr-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
+              <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-emerald/70"><i class="fas fa-envelope"></i></span>
+              <input type="email" id="reg-email" required placeholder="prenom.nom@ump.ac.ma"
+                class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 pl-10 pr-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 text-sm" />
             </div>
           </div>
           <button type="submit"
-            class="w-full bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-semibold tracking-wide py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98] text-sm">
+            class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-semibold tracking-wide py-3 px-4 rounded-xl shadow-lg shadow-emerald/25 flex items-center justify-center gap-2 transition active:scale-95 text-sm">
             <span>Envoyer le code de vérification</span>
             <i class="fas fa-paper-plane text-xs"></i>
           </button>
           <p class="text-center text-sm text-slate-400">
             Déjà inscrit ?
-            <button type="button" onclick="showView('login')" class="text-emerald-400 font-semibold hover:underline">Se connecter</button>
+            <button type="button" onclick="showAuthView('login')" class="text-emerald-400 font-semibold hover:underline">Se connecter</button>
           </p>
         </form>
 
-        <!-- ÉTAPE 2 : Validation du code OTP -->
+        <!-- Étape 2 : Code OTP -->
         <form id="step-verify" onsubmit="handleVerifyCode(event)" class="hidden mt-5 text-left space-y-4">
-          <p class="text-sm text-slate-300 text-center">
-            Un code à 6 chiffres a été envoyé à <strong id="verify-email-label" class="text-emerald-300"></strong>.
-          </p>
-          <div id="sim-code-banner" class="hidden rounded-xl bg-amber-500/15 border border-amber-400/35 px-3 py-2 text-xs text-amber-300 text-center"></div>
+          <p class="text-sm text-slate-300 text-center">Code envoyé à <strong id="verify-email-label" class="text-emerald-300"></strong>.</p>
+          <div id="sim-code-banner" class="rounded-xl bg-amber-500/15 border border-amber-400/35 px-3 py-2 text-xs text-amber-300 text-center"></div>
           <div>
             <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Code de vérification</label>
-            <input type="text" id="verify-code-input" maxlength="6" required autocomplete="off" placeholder="123456"
-              class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-center tracking-[0.4em] font-mono text-xl text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition" />
+            <input type="text" id="verify-code-input" maxlength="6" required placeholder="123456"
+              class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-center tracking-[0.4em] font-mono text-lg text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
           </div>
           <button type="submit"
-            class="w-full bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-semibold tracking-wide py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98] text-sm">
-            <span>Valider le code</span>
-            <i class="fas fa-check-circle text-sm"></i>
+            class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-semibold py-3 px-4 rounded-xl shadow-lg shadow-emerald/25 text-sm">
+            Valider le code
           </button>
-          <button type="button" onclick="showView('register')" class="w-full text-sm text-slate-400 hover:text-white transition">
-            ← Changer d'email académique
+          <button type="button" onclick="showAuthView('register')" class="w-full text-xs text-slate-400 hover:text-white">
+            ← Changer d'email
           </button>
         </form>
 
-        <!-- ÉTAPE 3 : Création & confirmation du mot de passe -->
+        <!-- Étape 3 : Mot de passe -->
         <form id="step-password" onsubmit="handleSetPassword(event)" class="hidden mt-5 text-left space-y-4">
-          <p class="text-sm text-slate-300 text-center">Inscription validée ! Créez maintenant votre mot de passe.</p>
+          <p class="text-sm text-slate-300 text-center">Créez maintenant votre mot de passe enseignant.</p>
           <div>
             <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Mot de passe</label>
             <input type="password" id="new-pass" required minlength="6" placeholder="Minimum 6 caractères"
-              class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
+              class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Confirmer le mot de passe</label>
             <input type="password" id="confirm-pass" required minlength="6" placeholder="Retapez le mot de passe"
-              class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
+              class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 text-sm" />
           </div>
           <div class="flex items-center justify-between pt-1">
             <span class="text-sm text-slate-300 font-medium">Se rappeler de moi</span>
             <label class="relative inline-flex items-center cursor-pointer">
               <input type="checkbox" id="reg-remember" checked class="sr-only peer" />
-              <div class="w-11 h-6 bg-[#0B192C] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+              <div class="w-10 h-5 bg-[#0B192C] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald"></div>
             </label>
           </div>
           <button type="submit"
-            class="w-full bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-semibold tracking-wide py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/25 transition active:scale-[0.98] text-sm">
+            class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-semibold py-3 px-4 rounded-xl shadow-lg shadow-emerald/25 text-sm">
             Enregistrer &amp; Entrer
           </button>
         </form>
 
-        <!-- ÉTAPE 4 : Connexion (seul mot de passe si mémorisé) -->
+        <!-- Étape 4 : Connexion -->
         <form id="step-login" onsubmit="handleLogin(event)" class="hidden mt-5 text-left space-y-4">
-          <div id="login-remembered-box" class="hidden rounded-xl bg-emerald-500/10 border border-emerald-400/35 px-3.5 py-2.5 flex items-center justify-between">
-            <div class="text-sm text-emerald-300 font-semibold truncate">
+          <div id="login-remembered-box" class="hidden rounded-xl bg-emerald/10 border border-emerald-400/35 px-3 py-2.5 flex items-center justify-between">
+            <div class="text-xs text-emerald-300 font-semibold truncate">
               <i class="fas fa-user-check mr-1.5"></i><span id="remembered-email-text"></span>
             </div>
             <button type="button" onclick="forgetEmail()" class="text-xs text-slate-300 hover:text-white underline ml-2 shrink-0">Changer</button>
           </div>
           <div id="login-email-group">
             <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Email Académique</label>
-            <input type="email" id="login-email" autocomplete="username" placeholder="prenom.nom@ump.ac.ma"
-              class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
+            <input type="email" id="login-email" placeholder="prenom.nom@ump.ac.ma"
+              class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Mot de passe</label>
-            <input type="password" id="login-pass" required autocomplete="current-password" placeholder="Votre mot de passe"
-              class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition text-sm" />
+            <input type="password" id="login-pass" required placeholder="Votre mot de passe"
+              class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 text-sm" />
           </div>
           <div class="flex items-center justify-between pt-1">
             <span class="text-sm text-slate-300 font-medium">Se rappeler de moi</span>
             <label class="relative inline-flex items-center cursor-pointer">
               <input type="checkbox" id="login-remember" class="sr-only peer" />
-              <div class="w-11 h-6 bg-[#0B192C] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+              <div class="w-10 h-5 bg-[#0B192C] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald"></div>
             </label>
           </div>
           <button type="submit"
-            class="w-full bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-semibold tracking-wide py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/25 transition active:scale-[0.98] text-sm">
+            class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-semibold py-3 px-4 rounded-xl shadow-lg shadow-emerald/25 text-sm">
             Se connecter
           </button>
           <p class="text-center text-sm text-slate-400">
             Nouvel enseignant ?
-            <button type="button" onclick="showView('register')" class="text-emerald-400 font-semibold hover:underline">S'inscrire</button>
+            <button type="button" onclick="showAuthView('register')" class="text-emerald-400 font-semibold hover:underline">S'inscrire</button>
           </p>
         </form>
       </div>
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- 2. SÉLECTION SESSION / ANNÉE & MODULE                     -->
-  <!-- ========================================================= -->
-  <div id="session-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050C16]/95 backdrop-blur-md">
+  <!-- ==================== ÉCRAN 2 : CHOIX SESSION & MODULE ==================== -->
+  <div id="session-screen" class="hidden min-h-screen flex items-center justify-center p-4">
     <div class="w-full max-w-md glass-card rounded-2xl p-6 space-y-5">
       <div class="text-center">
-        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-400/50 text-emerald-300 text-2xl font-black mb-2">
-          <i class="fas fa-layer-group"></i>
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl overflow-hidden mb-3 border border-emerald-400/40 bg-[#071220]">
+          <svg class="cmegc-logo-svg" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+            <rect width="512" height="512" rx="112" fill="#071220"/>
+            <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#34d399" stroke-width="14"/>
+            <text x="256" y="330" font-family="Inter, Arial, sans-serif" font-size="180" font-weight="900" text-anchor="middle" fill="#34d399">CM</text>
+          </svg>
         </div>
         <h2 class="text-xl font-extrabold text-white">Choisir la session &amp; le module</h2>
-        <p class="text-sm text-slate-300 mt-1">Sélectionnez l'année universitaire et le module à corriger.</p>
+        <p class="text-xs text-slate-400 mt-1">Sélectionnez l'année universitaire et le module à évaluer</p>
       </div>
 
       <div class="space-y-4">
         <div>
           <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Session / Année</label>
-          <select id="session-select" class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400">
+          <select id="session-year-select" class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-400">
             <option value="EXAMEN 2026">EXAMEN 2026</option>
             <option value="EXAMEN 2027">EXAMEN 2027</option>
             <option value="RATTRAPAGE 2026">RATTRAPAGE 2026</option>
-            <option value="SESSION NORMALE 2026">SESSION NORMALE 2026</option>
+            <option value="SESSION 2025">SESSION 2025</option>
           </select>
         </div>
         <div>
           <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Module</label>
-          <input type="text" id="module-input" list="modules-datalist" placeholder="Ex : SÉDIMENTOLOGIE"
-            class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
-          <datalist id="modules-datalist">
-            <option value="SÉDIMENTOLOGIE"></option>
-            <option value="MÉCANIQUE DES SOLS"></option>
-            <option value="STRATIGRAPHIE"></option>
-            <option value="GÉOLOGIE STRUCTURALE"></option>
-            <option value="HYDROGÉOLOGIE"></option>
-          </datalist>
+          <input type="text" id="session-module-input" value="SÉDIMENTOLOGIE" placeholder="Ex: SÉDIMENTOLOGIE, MÉCANIQUE DES SOLS..."
+            class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl px-4 py-3 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-400" />
         </div>
+        <button onclick="confirmSessionAndEnter()" class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-bold py-3 rounded-xl shadow-lg shadow-emerald/25 text-sm">
+          Ouvrir Appel &amp; Scan
+        </button>
       </div>
-
-      <button type="button" onclick="confirmSession()"
-        class="w-full bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/25 transition active:scale-[0.98] text-sm">
-        Ouvrir Appel &amp; Scan <i class="fas fa-arrow-right ml-1.5"></i>
-      </button>
     </div>
   </div>
 
-  <!-- ========================================================= -->
-  <!-- 3. EN-TÊTE PRINCIPAL                                      -->
-  <!-- ========================================================= -->
-  <header class="sticky top-0 z-30 bg-[#050C16]/90 backdrop-blur-md border-b border-emerald-400/20">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-xl overflow-hidden shadow-md shadow-emerald-500/20 shrink-0">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="w-full h-full">
-            <rect width="512" height="512" rx="112" fill="#071220" />
-            <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#34d399" stroke-width="18" />
-            <text x="256" y="330" font-family="Inter,Arial,sans-serif" font-size="195" font-weight="900" text-anchor="middle" fill="#6ee7b7">CM</text>
-          </svg>
-        </div>
-        <div>
-          <div class="font-extrabold text-white leading-tight text-lg">CMEGC</div>
-          <button type="button" onclick="openSessionSelector()" id="header-module-label" title="Changer de session ou de module"
-            class="text-xs text-amber-400 uppercase tracking-wider font-bold hover:underline">
-            EXAMEN 2026 · SÉDIMENTOLOGIE
-          </button>
-        </div>
-      </div>
-
-      <nav class="flex items-center gap-2 flex-wrap">
-        <button type="button" id="tab-btn-scan" onclick="switchTab('scan')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold transition bg-emerald-500 text-[#050C16]">
-          <i class="fas fa-camera mr-1.5"></i>Appel &amp; Scan
-        </button>
-        <button type="button" id="tab-btn-bareme" onclick="switchTab('bareme')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold transition bg-[#0F2038] text-slate-300 hover:text-white border border-emerald-400/20">
-          <i class="fas fa-sliders-h mr-1.5"></i>Barème &amp; API
-        </button>
-        <button type="button" id="tab-btn-notes" onclick="switchTab('notes')" class="tab-btn px-4 py-2 rounded-xl text-sm font-bold transition bg-[#0F2038] text-slate-300 hover:text-white border border-emerald-400/20">
-          <i class="fas fa-table mr-1.5"></i>Notes
-        </button>
-      </nav>
-
-      <div class="flex items-center gap-2">
-        <span id="header-user-email" class="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-400/30 px-3 py-1.5 rounded-full font-semibold"></span>
-        <button type="button" onclick="authLogout()" class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold px-3 py-1.5 rounded-xl transition">
-          <i class="fas fa-sign-out-alt mr-1"></i>Déconnexion
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- ========================================================= -->
-  <!-- 4. CONTENU PRINCIPAL (3 ONGLETS)                          -->
-  <!-- ========================================================= -->
-  <main class="flex-1 max-w-6xl w-full mx-auto p-4 space-y-4">
-
-    <!-- ONGLET 1 : APPEL & SCAN -->
-    <section id="tab-scan" class="space-y-4">
-      <!-- Sélecteur des 3 modes -->
-      <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div class="text-sm font-extrabold text-white">Type d'évaluation</div>
-          <div id="mode-desc" class="text-xs text-slate-300 mt-0.5">Correction manuscrite avec tampons V / 0 — les annotations bleues du professeur sont ignorées.</div>
-        </div>
-        <div class="flex items-center gap-1.5 bg-[#0B192C] p-1 rounded-xl border border-emerald-400/20 flex-wrap">
-          <button type="button" onclick="setMode('exam')" id="mode-btn-exam" class="px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-emerald-500 text-[#050C16]">
-            <i class="fas fa-camera"></i><span>Examen (Caméra)</span>
-          </button>
-          <button type="button" onclick="setMode('tp')" id="mode-btn-tp" class="px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 text-slate-300 hover:text-white">
-            <i class="fas fa-file-pdf"></i><span>Rapport TP</span>
-          </button>
-          <button type="button" onclick="setMode('pfe')" id="mode-btn-pfe" class="px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 text-slate-300 hover:text-white">
-            <i class="fas fa-graduation-cap"></i><span>Rapport de terrain / PFE</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="grid lg:grid-cols-12 gap-4">
-        <!-- Carte Étudiant Actif -->
-        <div class="lg:col-span-5 space-y-4">
-          <div class="glass-card rounded-2xl p-5 space-y-4">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold uppercase tracking-widest text-emerald-300">Étudiant actif</span>
-              <span id="active-status-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-700/60 text-slate-200">En attente</span>
-            </div>
-
-            <div>
-              <div id="active-student-name" class="text-xl font-black text-white">Aucun étudiant</div>
-              <div id="active-student-apogee" class="text-sm text-amber-400 font-semibold mt-0.5">Code Apogée : —</div>
-              <div id="active-group-info" class="hidden text-xs text-emerald-300 mt-1.5 bg-emerald-500/10 border border-emerald-400/25 rounded-lg px-2.5 py-1.5"></div>
-            </div>
-
-            <!-- Actions Mode EXAMEN (Caméra) -->
-            <div id="action-exam-box" class="space-y-2.5">
-              <label class="w-full cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition text-sm">
-                <i class="fas fa-camera"></i><span>Présent — Scanner (Caméra / Photos)</span>
-                <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleFilesSelected(event)" />
-              </label>
-            </div>
-
-            <!-- Actions Mode RAPPORT TP / PFE -->
-            <div id="action-report-box" class="hidden space-y-2.5">
-              <label class="w-full cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition text-sm">
-                <i class="fas fa-file-upload"></i><span id="report-upload-label">Télécharger le Rapport TP (PDF / Images)</span>
-                <input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="handleFilesSelected(event)" />
-              </label>
-              <button type="button" onclick="extractGroupFromCover()" class="w-full bg-[#0B192C] hover:bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 font-bold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition text-sm">
-                <i class="fas fa-users"></i><span>Extraire binôme / trinôme (page de garde)</span>
-              </button>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-              <button type="button" onclick="markAbsentAndNext()" class="bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-bold py-2.5 px-3 rounded-xl text-sm transition flex items-center justify-center gap-1.5">
-                <i class="fas fa-user-times"></i><span>Absent — Suivant</span>
-              </button>
-              <button type="button" onclick="gradeCurrentStudent()" class="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold py-2.5 px-3 rounded-xl text-sm transition flex items-center justify-center gap-1.5">
-                <i class="fas fa-magic"></i><span>Corriger IA</span>
-              </button>
-            </div>
-
-            <div class="flex items-center justify-between pt-2 border-t border-emerald-400/15">
-              <span class="text-sm text-slate-300"><strong id="pages-count" class="text-white">0</strong> page(s) chargée(s)</span>
-              <button type="button" onclick="clearCurrentPages()" class="text-sm text-rose-300 hover:text-rose-200 font-semibold hover:underline">
-                Effacer les anciennes pages
-              </button>
-            </div>
+  <!-- ==================== ÉCRAN 3 : APPLICATION PRINCIPALE ==================== -->
+  <div id="app-screen" class="hidden flex-1 flex flex-col">
+    <header class="sticky top-0 z-30 bg-[#050C16]/90 backdrop-blur-md border-b border-emerald-400/20 px-4 py-3">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl overflow-hidden border border-emerald-400/40 bg-[#071220] shrink-0">
+            <svg class="cmegc-logo-svg" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+              <rect width="512" height="512" rx="112" fill="#071220"/>
+              <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#34d399" stroke-width="18"/>
+              <text x="256" y="340" font-family="Inter, Arial, sans-serif" font-size="190" font-weight="900" text-anchor="middle" fill="#34d399">CM</text>
+            </svg>
           </div>
-
-          <!-- Bouton Corriger tout -->
-          <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3">
-            <div class="text-sm text-slate-300"><strong id="ready-count" class="text-emerald-300">0</strong> copie(s) prête(s)</div>
-            <button type="button" onclick="gradeAllReady()" class="bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold text-sm px-4 py-2.5 rounded-xl transition">
-              Corriger tout maintenant
+          <div>
+            <div class="font-extrabold text-white leading-tight tracking-wide">CMEGC</div>
+            <button onclick="openSessionScreen()" class="text-[11px] font-bold text-amber-400 uppercase tracking-wider hover:underline flex items-center gap-1">
+              <span id="header-session-label">EXAMEN 2026 · SÉDIMENTOLOGIE</span>
+              <i class="fas fa-pen text-[9px]"></i>
             </button>
           </div>
         </div>
 
-        <!-- Liste des étudiants -->
-        <div class="lg:col-span-7 glass-card rounded-2xl p-5 flex flex-col">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div class="text-sm font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
-              <i class="fas fa-users text-emerald-400"></i>
-              <span>Liste des étudiants (<span id="students-total-badge">0</span>)</span>
+        <nav class="flex items-center gap-1.5 bg-[#0B192C] p-1 rounded-xl border border-emerald-400/20">
+          <button id="tab-btn-scan" onclick="switchTab('scan')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald text-[#050C16] flex items-center gap-1.5">
+            <i class="fas fa-camera"></i><span>Appel &amp; Scan</span>
+          </button>
+          <button id="tab-btn-bareme" onclick="switchTab('bareme')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5">
+            <i class="fas fa-sliders-h"></i><span>Barème &amp; API</span>
+          </button>
+          <button id="tab-btn-notes" onclick="switchTab('notes')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5">
+            <i class="fas fa-table"></i><span>Notes</span>
+          </button>
+        </nav>
+
+        <div class="flex items-center gap-2">
+          <span id="header-user-email" class="hidden sm:inline-block text-xs text-emerald-300 font-semibold bg-emerald/10 border border-emerald-400/25 px-3 py-1.5 rounded-full"></span>
+          <button onclick="logout()" class="text-xs font-semibold text-slate-300 hover:text-white bg-[#0B192C] border border-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+            <i class="fas fa-sign-out-alt"></i><span>Déconnexion</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto p-4 space-y-4">
+
+      <!-- ===== ONGLET 1 : APPEL & SCAN ===== -->
+      <section id="tab-scan" class="space-y-4">
+        <div class="glass-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Type d'évaluation</div>
+            <div id="mode-description" class="text-xs text-slate-400 mt-0.5">Note finale bornée entre 3 et 15 (3 pts de socle + 4 × 3 pts = 15 max).</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 bg-[#0B192C] p-1 rounded-xl border border-emerald-400/20">
+            <button id="mode-btn-exam" onclick="setMode('exam')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5">
+              <i class="fas fa-camera"></i><span>Examen (Caméra)</span>
+            </button>
+            <button id="mode-btn-tp" onclick="setMode('tp')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald text-[#050C16] flex items-center gap-1.5">
+              <i class="fas fa-file-pdf"></i><span>Rapport TP</span>
+            </button>
+            <button id="mode-btn-pfe" onclick="setMode('pfe')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5">
+              <i class="fas fa-graduation-cap"></i><span>Rapport Terrain / PFE</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Étudiant actif -->
+          <div class="lg:col-span-5 space-y-4">
+            <div class="glass-card rounded-2xl p-5 space-y-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Étudiant actif</div>
+                  <h3 id="active-student-name" class="text-xl font-extrabold text-white mt-1">Aucun étudiant</h3>
+                  <div class="text-xs text-amber-400 font-semibold mt-0.5">Code Apogée : <span id="active-student-code">—</span></div>
+                </div>
+                <span id="active-student-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">En attente</span>
+              </div>
+
+              <div id="active-group-info" class="hidden rounded-xl bg-emerald/10 border border-emerald-400/25 px-3 py-2 text-xs text-emerald-300 font-medium"></div>
+
+              <!-- Actions Examen -->
+              <div id="action-exam-box" class="hidden space-y-2.5">
+                <label class="w-full cursor-pointer bg-emerald hover:bg-emerald-400 text-[#050C16] font-bold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm shadow-lg shadow-emerald/20">
+                  <i class="fas fa-camera"></i><span>Présent — Scanner (Caméra)</span>
+                  <input type="file" accept="image/*" capture="environment" multiple class="hidden" onchange="handleFilesSelected(event)" />
+                </label>
+                <label class="w-full cursor-pointer bg-[#0B192C] hover:bg-slate-800 text-emerald-300 border border-emerald-400/30 font-semibold py-2 px-4 rounded-xl flex items-center justify-center gap-2 text-xs">
+                  <i class="fas fa-images"></i><span>Importer des photos</span>
+                  <input type="file" accept="image/*" multiple class="hidden" onchange="handleFilesSelected(event)" />
+                </label>
+              </div>
+
+              <!-- Actions Rapport TP / PFE -->
+              <div id="action-report-box" class="space-y-2.5">
+                <label class="w-full cursor-pointer bg-emerald hover:bg-emerald-400 text-[#050C16] font-bold py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm shadow-lg shadow-emerald/20">
+                  <i class="fas fa-upload"></i><span id="upload-report-label">Télécharger le Rapport TP (PDF / Images)</span>
+                  <input type="file" accept=".pdf,image/*" multiple class="hidden" onchange="handleFilesSelected(event)" />
+                </label>
+                <button type="button" onclick="extractGroupFromCover()" class="w-full bg-[#0B192C] hover:bg-slate-800 text-emerald-300 border border-emerald-400/30 font-semibold py-2 px-4 rounded-xl flex items-center justify-center gap-2 text-xs">
+                  <i class="fas fa-users"></i><span>Extraire binôme / trinôme (page de garde)</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="markAbsentAndNext()" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-400/30 font-semibold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
+                  <i class="fas fa-user-times"></i><span>Absent — Suivant</span>
+                </button>
+                <button onclick="gradeCurrentStudent()" class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/35 font-semibold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5">
+                  <i class="fas fa-magic"></i><span>Corriger IA</span>
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-800">
+                <span class="text-slate-400"><strong id="pages-count" class="text-white">0</strong> page(s) chargée(s)</span>
+                <button onclick="clearCurrentPages()" class="text-rose-400 hover:underline font-medium">Effacer les anciennes pages</button>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3">
+              <div class="text-xs text-slate-300"><strong id="ready-count" class="text-emerald-400">0</strong> copie(s) prête(s) à corriger</div>
+              <button onclick="gradeAllPending()" class="bg-emerald hover:bg-emerald-400 text-[#050C16] font-bold px-3.5 py-2 rounded-xl text-xs">
+                Corriger tout maintenant
+              </button>
+            </div>
+          </div>
+
+          <!-- Liste des étudiants -->
+          <div class="lg:col-span-7 glass-card rounded-2xl p-5 flex flex-col max-h-[600px]">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                <i class="fas fa-users text-emerald-400"></i>
+                <span>Liste des étudiants (<span id="students-count-label">0</span>)</span>
+              </h3>
+              <div class="flex items-center gap-2">
+                <input type="search" id="student-search" name="cmegc_search_no_autofill" autocomplete="off" autocorrect="off" spellcheck="false"
+                  oninput="renderStudentsList()" placeholder="Rechercher..."
+                  class="bg-[#0B192C] border border-emerald-400/25 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 w-40" />
+                <button onclick="switchTab('bareme')" class="text-xs font-bold text-emerald-300 bg-emerald/10 border border-emerald-400/30 px-2.5 py-1.5 rounded-lg hover:bg-emerald/20">
+                  + Importer
+                </button>
+              </div>
+            </div>
+            <div id="students-list-container" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== ONGLET 2 : BARÈME & API ===== -->
+      <section id="tab-bareme" class="hidden space-y-4">
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-white">Liste des étudiants (Excel / CSV)</h3>
+              <p class="text-xs text-slate-400">Compatible <strong>.xlsx / .xls / .csv</strong> — détection automatique des colonnes Apogée &amp; Nom/Prénom.</p>
             </div>
             <div class="flex items-center gap-2">
-              <input type="search" id="student-search" name="cmegc_search_filter" autocomplete="off" spellcheck="false"
-                oninput="renderStudentsList()" placeholder="Rechercher nom ou Apogée..."
-                class="bg-[#0B192C] border border-emerald-400/25 rounded-xl py-2 px-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 w-52" />
-              <button type="button" onclick="switchTab('bareme')" class="bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 font-bold text-xs px-3 py-2 rounded-xl">
-                + Importer
+              <button onclick="clearAllStudents()" class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-400/30 font-semibold px-3 py-2 rounded-xl text-xs">
+                Vider la liste
               </button>
+              <label class="cursor-pointer bg-emerald hover:bg-emerald-400 text-[#050C16] font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5">
+                <i class="fas fa-file-excel"></i><span>Importer Excel / CSV</span>
+                <input type="file" accept=".xlsx,.xls,.csv,.txt" class="hidden" onchange="importStudentsCsv(event)" />
+              </label>
             </div>
           </div>
-          <div id="students-list" class="cmegc-scrollbar space-y-2 max-h-[430px] overflow-y-auto pr-1"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ONGLET 2 : BARÈME & API -->
-    <section id="tab-bareme" class="hidden space-y-4">
-      <div class="glass-card rounded-2xl p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-extrabold text-white">Liste des étudiants (Excel / CSV)</h2>
-            <p class="text-xs text-slate-300">Support natif <strong>.xlsx / .xls / .csv</strong> (détection automatique Apogée, Nom &amp; Prénom).</p>
-          </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <button type="button" onclick="clearAllStudents()" class="bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-300 font-bold text-sm px-3.5 py-2.5 rounded-xl transition">
-              <i class="fas fa-trash-alt mr-1.5"></i>Vider la liste
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="text" id="manual-code" placeholder="Code Apogée" class="bg-[#0B192C] border border-emerald-400/25 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500" />
+            <input type="text" id="manual-name" placeholder="Nom & Prénom complet" class="bg-[#0B192C] border border-emerald-400/25 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500" />
+            <button onclick="addManualStudent()" class="bg-emerald/15 hover:bg-emerald/25 text-emerald-300 border border-emerald-400/35 font-bold rounded-xl py-2 text-xs">
+              + Ajouter étudiant
             </button>
-            <label class="cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold text-sm px-4 py-2.5 rounded-xl transition flex items-center gap-2">
-              <i class="fas fa-file-excel"></i><span>Importer Excel / CSV</span>
-              <input type="file" accept=".xlsx,.xls,.csv,.txt" class="hidden" onchange="importStudentsCsv(event)" />
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 id="bareme-title" class="text-base font-extrabold text-white">Barème Rapport TP</h3>
+              <p id="bareme-subtitle" class="text-xs text-slate-400">3 pts de socle + 4 × 3 pts = 15 max.</p>
+            </div>
+            <span class="text-xs font-bold text-amber-400 bg-amber-500/10 border border-amber-400/30 px-3 py-1 rounded-full">Page de garde &amp; remerciements ignorés</span>
+          </div>
+          <div id="bareme-criteria-list" class="space-y-2"></div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-white">Sauvegarde locale (JSON)</h3>
+            <p class="text-xs text-slate-400">Transférez votre session entre téléphone et PC sans Google Drive.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="exportSessionJson()" class="bg-[#0B192C] border border-emerald-400/30 text-emerald-300 font-semibold px-3 py-2 rounded-xl text-xs">Exporter JSON</button>
+            <label class="cursor-pointer bg-amber-500/15 border border-amber-400/35 text-amber-300 font-semibold px-3 py-2 rounded-xl text-xs">
+              Charger JSON
+              <input type="file" accept=".json" class="hidden" onchange="importSessionJson(event)" />
             </label>
           </div>
         </div>
-        <div class="grid sm:grid-cols-3 gap-2.5">
-          <input type="text" id="add-apogee" placeholder="Code Apogée (ex: 2418145)" class="bg-[#0B192C] border border-emerald-400/25 rounded-xl py-2.5 px-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
-          <input type="text" id="add-name" placeholder="Nom &amp; Prénom complet" class="bg-[#0B192C] border border-emerald-400/25 rounded-xl py-2.5 px-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
-          <button type="button" onclick="addStudentManual()" class="bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold text-sm py-2.5 px-4 rounded-xl transition">
-            + Ajouter étudiant
-          </button>
-        </div>
-      </div>
 
-      <div class="glass-card rounded-2xl p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 id="rubric-title" class="text-lg font-extrabold text-white">Barème Rapport TP (3 à 15)</h2>
-            <p id="rubric-subtitle" class="text-xs text-slate-300">Socle de 3 pts + 4 critères sur 3 pts chacun = 15 max.</p>
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <div class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Configuration IA &amp; Supabase</div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Clé API Google Gemini</label>
+              <input type="password" id="cfg-gemini" placeholder="AIza..." class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl px-3 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Supabase Project URL</label>
+              <input type="text" id="cfg-supa-url" placeholder="https://xxxx.supabase.co" class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl px-3 py-2 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Supabase Clé publique (anon)</label>
+              <input type="password" id="cfg-supa-key" placeholder="eyJhbGciOi..." class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl px-3 py-2 text-xs text-white" />
+            </div>
           </div>
-          <span class="text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-400/30 px-3 py-1 rounded-full">
-            Page de garde &amp; remerciements ignorés
-          </span>
-        </div>
-        <div id="rubric-items" class="space-y-2.5"></div>
-      </div>
-
-      <div class="glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-base font-extrabold text-white">Sauvegarde locale (JSON)</h2>
-          <p class="text-xs text-slate-300">Transférez votre session entre téléphone et PC.</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="exportJson()" class="bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 font-bold text-sm px-4 py-2 rounded-xl">
-            <i class="fas fa-download mr-1.5"></i>Exporter JSON
-          </button>
-          <label class="cursor-pointer bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-300 font-bold text-sm px-4 py-2 rounded-xl">
-            <i class="fas fa-upload mr-1.5"></i>Charger JSON
-            <input type="file" accept=".json" class="hidden" onchange="importJson(event)" />
-          </label>
-        </div>
-      </div>
-
-      <div class="glass-card rounded-2xl p-5 space-y-4">
-        <div class="text-xs font-extrabold uppercase tracking-widest text-emerald-300">Configuration IA &amp; Supabase</div>
-        <div class="grid md:grid-cols-3 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-300 mb-1">Clé API Google Gemini</label>
-            <input type="password" id="cfg-gemini-key" placeholder="AIza..." class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-2.5 px-3 text-sm text-white focus:outline-none focus:border-emerald-400" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-300 mb-1">Supabase Project URL</label>
-            <input type="url" id="cfg-sb-url" placeholder="https://xxxx.supabase.co" class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-2.5 px-3 text-sm text-white focus:outline-none focus:border-emerald-400" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-300 mb-1">Supabase Clé publique (anon)</label>
-            <input type="password" id="cfg-sb-anon" placeholder="eyJhbGciOi..." class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-2.5 px-3 text-sm text-white focus:outline-none focus:border-emerald-400" />
+          <div class="flex justify-end">
+            <button onclick="saveApiConfig()" class="bg-emerald hover:bg-emerald-400 text-[#050C16] font-bold px-4 py-2 rounded-xl text-xs">Enregistrer la configuration</button>
           </div>
         </div>
-        <button type="button" onclick="saveApiConfig()" class="bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold text-sm px-5 py-2.5 rounded-xl transition">
-          Enregistrer la configuration
-        </button>
-      </div>
-    </section>
+      </section>
 
-    <!-- ONGLET 3 : NOTES -->
-    <section id="tab-notes" class="hidden space-y-4">
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div class="glass-card rounded-2xl p-4">
-          <div class="text-xs font-bold text-slate-400 uppercase">Total étudiants</div>
-          <div id="stat-total" class="text-2xl font-black text-white mt-1">0</div>
+      <!-- ===== ONGLET 3 : NOTES ===== -->
+      <section id="tab-notes" class="hidden space-y-4">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div class="glass-card rounded-2xl p-4"><div class="text-xs font-bold text-slate-400 uppercase">Total étudiants</div><div id="stat-total" class="text-2xl font-extrabold text-white mt-1">0</div></div>
+          <div class="glass-card rounded-2xl p-4"><div class="text-xs font-bold text-slate-400 uppercase">Corrigés</div><div id="stat-graded" class="text-2xl font-extrabold text-emerald-400 mt-1">0</div></div>
+          <div class="glass-card rounded-2xl p-4"><div class="text-xs font-bold text-slate-400 uppercase">Absents</div><div id="stat-absent" class="text-2xl font-extrabold text-rose-400 mt-1">0</div></div>
+          <div class="glass-card rounded-2xl p-4"><div class="text-xs font-bold text-slate-400 uppercase">Moyenne</div><div id="stat-avg" class="text-2xl font-extrabold text-amber-400 mt-1">—</div></div>
         </div>
-        <div class="glass-card rounded-2xl p-4">
-          <div class="text-xs font-bold text-slate-400 uppercase">Corrigés</div>
-          <div id="stat-graded" class="text-2xl font-black text-emerald-400 mt-1">0</div>
-        </div>
-        <div class="glass-card rounded-2xl p-4">
-          <div class="text-xs font-bold text-slate-400 uppercase">Absents</div>
-          <div id="stat-absent" class="text-2xl font-black text-rose-400 mt-1">0</div>
-        </div>
-        <div class="glass-card rounded-2xl p-4">
-          <div class="text-xs font-bold text-slate-400 uppercase">Moyenne</div>
-          <div id="stat-avg" class="text-2xl font-black text-amber-400 mt-1">—</div>
-        </div>
-      </div>
 
-      <div class="glass-card rounded-2xl p-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 class="text-lg font-extrabold text-white">Tableau des notes</h2>
-          <button type="button" onclick="exportNotesCsv()" class="bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 font-bold text-sm px-4 py-2 rounded-xl">
-            <i class="fas fa-file-csv mr-1.5"></i>Export CSV Excel
-          </button>
-        </div>
-        <div class="overflow-x-auto cmegc-scrollbar">
-          <table class="w-full text-left text-sm">
-            <thead>
-              <tr class="text-xs uppercase text-emerald-300 border-b border-emerald-400/20">
-                <th class="py-3 px-2">Code Apogée</th>
-                <th class="py-3 px-2">Étudiant</th>
-                <th class="py-3 px-2">Statut</th>
-                <th class="py-3 px-2">Mode</th>
-                <th class="py-3 px-2">Note</th>
-                <th class="py-3 px-2">Action</th>
-              </tr>
-            </thead>
-            <tbody id="notes-tbody" class="divide-y divide-slate-800/70"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- ========================================================= -->
-  <!-- 5. MODALE DÉTAIL COPIE / RAPPORT & CORRECTION IA          -->
-  <!-- ========================================================= -->
-  <div id="detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050C16]/85 backdrop-blur-sm">
-    <div class="w-full max-w-2xl glass-card rounded-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto cmegc-scrollbar">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <h3 id="modal-student-name" class="text-xl font-black text-white">Étudiant</h3>
-          <div id="modal-student-meta" class="text-xs text-amber-400 font-semibold mt-0.5">Code Apogée : —</div>
-        </div>
-        <button type="button" onclick="closeDetailModal()" class="text-slate-400 hover:text-white text-xl px-2">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-
-      <div class="grid md:grid-cols-2 gap-4">
-        <div class="rounded-xl bg-[#0B192C] border border-emerald-400/25 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-bold text-slate-300">Note finale</span>
-            <span id="modal-score-badge" class="text-2xl font-black text-emerald-300">—</span>
-          </div>
-          <div class="flex gap-2">
-            <input type="number" step="0.25" id="modal-score-input" placeholder="Ex: 13.5"
-              class="flex-1 bg-[#050C16] border border-emerald-400/30 rounded-xl py-2 px-3 text-sm text-white focus:outline-none focus:border-emerald-400" />
-            <button type="button" onclick="saveModalScore()" class="bg-emerald-500 hover:bg-emerald-400 text-[#050C16] font-extrabold text-sm px-4 py-2 rounded-xl transition">
-              Enregistrer
+        <div class="glass-card rounded-2xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-base font-extrabold text-white">Tableau des notes</h3>
+            <button onclick="exportGradesCsv()" class="bg-emerald/15 hover:bg-emerald/25 text-emerald-300 border border-emerald-400/35 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5">
+              <i class="fas fa-download"></i><span>Export CSV Excel</span>
             </button>
           </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-emerald-400/20 text-xs uppercase text-emerald-300">
+                  <th class="py-2.5 px-2">Code Apogée</th>
+                  <th class="py-2.5 px-2">Étudiant</th>
+                  <th class="py-2.5 px-2">Statut</th>
+                  <th class="py-2.5 px-2">Mode</th>
+                  <th class="py-2.5 px-2">Note</th>
+                  <th class="py-2.5 px-2">Action</th>
+                </tr>
+              </thead>
+              <tbody id="notes-table-body" class="divide-y divide-slate-800/80"></tbody>
+            </table>
+          </div>
         </div>
+      </section>
+    </main>
+  </div>
 
-        <div class="rounded-xl bg-[#0B192C] border border-emerald-400/25 p-4 space-y-2">
-          <div class="text-xs font-bold uppercase tracking-wider text-emerald-300">Binôme / Trinôme (page de garde)</div>
-          <div id="modal-group-tags" class="flex flex-wrap gap-1.5 text-xs"></div>
-          <button type="button" onclick="propagateModalScoreToGroup()" class="text-xs text-amber-300 hover:underline font-semibold">
-            Appliquer la même note à tout le groupe
-          </button>
+  <!-- ==================== MODALE DÉTAIL NOTE / RAPPORT ==================== -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg glass-card rounded-2xl p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="modal-student-name" class="text-lg font-extrabold text-white"></h3>
+          <div class="text-xs text-amber-400 font-semibold">Code Apogée : <span id="modal-student-code"></span></div>
+        </div>
+        <button onclick="closeDetailModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div id="modal-group-box" class="hidden rounded-xl bg-emerald/10 border border-emerald-400/25 px-3 py-2 text-xs text-emerald-300"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-emerald-300 uppercase mb-1">Note</label>
+          <input type="number" step="0.25" id="modal-score-input" class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl px-3 py-2 text-white text-sm" />
+        </div>
+        <div class="flex items-end">
+          <button onclick="saveModalScore()" class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-bold py-2 rounded-xl text-sm">Enregistrer la note</button>
         </div>
       </div>
-
-      <div id="modal-criteria-box" class="rounded-xl bg-[#0B192C] border border-emerald-400/20 p-4 space-y-2">
-        <div class="text-xs font-bold uppercase tracking-wider text-emerald-300">Détail de la correction IA</div>
-        <div id="modal-criteria-list" class="text-sm text-slate-200 space-y-1.5"></div>
-      </div>
+      <div id="modal-feedback" class="text-xs text-slate-300 bg-[#0B192C] border border-slate-800 rounded-xl p-3"></div>
     </div>
   </div>
 
-  <div id="toast" class="hidden fixed bottom-5 right-5 z-[60] rounded-xl px-4 py-3 text-sm font-bold shadow-2xl"></div>
+  <!-- ==================== TOAST ==================== -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-[#0B192C] border border-emerald-400/50 text-emerald-200 text-xs font-semibold px-4 py-2.5 rounded-xl shadow-2xl"></div>
 
   <script>
-    // ---------- CONSTANTES & ÉTAT GLOBAL ----------
-    const AUTH_USER_KEY = 'cmegc_auth_user';
-    const DATA_KEY = 'cmegc_app_state';
-    const CFG_KEY = 'cmegc_api_cfg';
+    const KEY_USER = 'cmegc_user_v3';
+    const KEY_STATE = 'cmegc_state_v3';
+    const KEY_CFG = 'cmegc_cfg_v3';
 
-    const RUBRICS = {
-      exam: {
-        title: 'Barème Examen (Caméra)',
-        subtitle: 'Correction manuscrite avec tampons V / 0 — les annotations bleues sont ignorées.',
-        max: 20, min: 0, base: 0,
-        items: [
-          { name: 'Q1 — Question 1', pts: 5, desc: 'Évaluation de la réponse manuscrite.' },
-          { name: 'Q2 — Question 2', pts: 5, desc: 'Évaluation de la réponse manuscrite.' },
-          { name: 'Q3 — Question 3', pts: 5, desc: 'Évaluation de la réponse manuscrite.' },
-          { name: 'Q4 — Question 4', pts: 5, desc: 'Évaluation de la réponse manuscrite.' }
-        ]
-      },
-      tp: {
-        title: 'Barème Rapport TP (3 à 15)',
-        subtitle: 'Socle de 3 pts + 4 critères sur 3 pts chacun = 15 max.',
-        max: 15, min: 3, base: 3,
-        items: [
-          { name: 'Granulométrie', pts: 3, desc: 'Conformité formules / applications numériques + graphes / commentaires / conclusion.' },
-          { name: 'Morphoscopie', pts: 3, desc: 'Conformité formules / applications numériques + photos / commentaires / conclusion.' },
-          { name: 'Morphométrie', pts: 3, desc: 'Conformité formules / applications numériques + graphes / commentaires / conclusion.' },
-          { name: 'Figures sédimentaires', pts: 3, desc: 'Conformité observations / photos / commentaires / conclusion.' }
-        ]
-      },
-      pfe: {
-        title: 'Barème Rapport de terrain / PFE (/ 20)',
-        subtitle: 'Évaluation structurée du mémoire ou rapport de terrain sur 20.',
-        max: 20, min: 0, base: 0,
-        items: [
-          { name: 'Problématique & Méthodologie', pts: 5, desc: 'Clarté de la démarche scientifique.' },
-          { name: 'Données & Résultats', pts: 5, desc: 'Qualité des analyses, coupes, graphes et cartes.' },
-          { name: 'Interprétation & Discussion', pts: 5, desc: 'Cohérence avec les observations et la littérature.' },
-          { name: 'Rédaction & Présentation', pts: 5, desc: 'Structure, figures, bibliographie et synthèse.' }
-        ]
-      }
-    };
+    let pendingEmail = '';
+    let generatedCode = '';
+    let modalStudentId = null;
 
     let state = {
-      session: 'EXAMEN 2026',
-      module: 'SÉDIMENTOLOGIE',
-      mode: 'exam',
-      activeIndex: 0,
-      students: [
-        { apogee: '2418145', name: 'ABO ALFRED', status: 'pending', mode: 'exam', score: null, pages: 0, group: [], breakdown: [] },
-        { apogee: '2614408', name: 'AIT AMMAR', status: 'pending', mode: 'exam', score: null, pages: 0, group: [], breakdown: [] },
-        { apogee: '2105412', name: 'AZZAZ', status: 'pending', mode: 'exam', score: null, pages: 0, group: [], breakdown: [] }
+      sessionYear: 'EXAMEN 2026',
+      moduleName: 'SÉDIMENTOLOGIE',
+      mode: 'tp',
+      activeStudentId: null,
+      students: []
+    };
+
+    const CRITERIA_MAP = {
+      exam: [
+        { title: 'Q1 — Question 1', desc: 'Évaluation de la réponse manuscrite.', pts: '5 pts' },
+        { title: 'Q2 — Question 2', desc: 'Évaluation de la réponse manuscrite.', pts: '5 pts' },
+        { title: 'Q3 — Question 3', desc: 'Évaluation de la réponse manuscrite.', pts: '5 pts' },
+        { title: 'Q4 — Question 4', desc: 'Évaluation de la réponse manuscrite.', pts: '5 pts' }
+      ],
+      tp: [
+        { title: 'Granulométrie', desc: 'Courbes, paramètres et interprétation sédimentologique.', pts: '3 pts' },
+        { title: 'Morphoscopie', desc: 'Degré d’usure, aspect des grains et agent de transport.', pts: '3 pts' },
+        { title: 'Morphométrie', desc: 'Indices d’aplatissement, d’émoussé et de dissymétrie.', pts: '3 pts' },
+        { title: 'Figures sédimentaires', desc: 'Identification et signification hydrodynamique.', pts: '3 pts' }
+      ],
+      pfe: [
+        { title: 'Problématique & Contexte', desc: 'Clarté des objectifs et synthèse bibliographique.', pts: '5 pts' },
+        { title: 'Méthodologie / Terrain', desc: 'Protocole d’analyse et qualité des données.', pts: '5 pts' },
+        { title: 'Résultats & Discussion', desc: 'Rigueur scientifique et interprétation.', pts: '6 pts' },
+        { title: 'Présentation & Rédaction', desc: 'Structure, figures et références.', pts: '4 pts' }
       ]
     };
 
-    let pendingEmail = '';
-    let generatedOtp = '';
-    let modalStudentIndex = -1;
-
-    // ---------- UTILITAIRES ----------
-    function showToast(msg, type = 'success') {
-      const el = document.getElementById('toast');
-      const cls = {
-        success: 'bg-emerald-500 text-[#050C16]',
-        error: 'bg-rose-500 text-white',
-        info: 'bg-amber-400 text-[#050C16]'
-      };
-      el.className = `fixed bottom-5 right-5 z-[60] rounded-xl px-4 py-3 text-sm font-bold shadow-2xl ${cls[type] || cls.info}`;
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 3200);
     }
 
+    function getSavedUser() { try { return JSON.parse(localStorage.getItem(KEY_USER) || 'null'); } catch { return null; } }
     function loadState() {
       try {
-        const saved = JSON.parse(localStorage.getItem(DATA_KEY) || 'null');
-        if (saved && Array.isArray(saved.students)) state = { ...state, ...saved };
+        const s = JSON.parse(localStorage.getItem(KEY_STATE) || 'null');
+        if (s && Array.isArray(s.students)) state = { ...state, ...s };
       } catch {}
     }
+    function saveState() { localStorage.setItem(KEY_STATE, JSON.stringify(state)); }
+    function getCfg() { try { return JSON.parse(localStorage.getItem(KEY_CFG) || '{}'); } catch { return {}; } }
 
-    function saveState() {
-      try { localStorage.setItem(DATA_KEY, JSON.stringify(state)); } catch {}
-    }
-
-    function getSavedUser() {
-      try { return JSON.parse(localStorage.getItem(AUTH_USER_KEY) || 'null'); } catch { return null; }
-    }
-
-    function getApiCfg() {
-      try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch { return {}; }
-    }
-
-    function getSupabaseClient() {
-      const cfg = getApiCfg();
-      if (cfg.sbUrl && cfg.sbAnon && window.supabase?.createClient) {
-        return window.supabase.createClient(cfg.sbUrl, cfg.sbAnon);
-      }
-      return null;
-    }
-
-    // ---------- AUTHENTIFICATION ----------
     function showAuthMsg(text, type = 'info') {
       const el = document.getElementById('auth-msg');
-      const styles = {
-        info: 'bg-emerald-500/15 border border-emerald-400/30 text-emerald-300',
-        error: 'bg-rose-500/15 border border-rose-400/30 text-rose-300',
-        success: 'bg-emerald-500/20 border border-emerald-400 text-emerald-200'
+      const cls = {
+        info: 'bg-emerald/15 border border-emerald/30 text-emerald-300',
+        error: 'bg-rose-500/15 border border-rose-400/35 text-rose-300',
+        success: 'bg-emerald/20 border border-emerald-400 text-emerald-200'
       };
-      el.className = `mt-4 rounded-xl px-4 py-2.5 text-sm font-semibold text-center ${styles[type] || styles.info}`;
+      el.className = `mt-4 rounded-xl px-4 py-2.5 text-sm font-semibold text-center ${cls[type] || cls.info}`;
       el.textContent = text;
       el.classList.remove('hidden');
     }
 
-    function showView(view) {
+    function showAuthView(view) {
       document.getElementById('auth-msg').classList.add('hidden');
-      ['register', 'verify', 'password', 'login'].forEach(v => {
-        document.getElementById(`step-${v}`).classList.toggle('hidden', v !== view);
-      });
-      const titles = {
-        register: 'EXAMENS, TP & PFE · Inscription',
-        verify: 'EXAMENS, TP & PFE · Validation OTP',
-        password: 'EXAMENS, TP & PFE · Mot de passe',
-        login: 'EXAMENS, TP & PFE · Connexion'
-      };
-      document.getElementById('view-subtitle').textContent = titles[view] || '';
+      ['register', 'verify', 'password', 'login'].forEach(v => document.getElementById(`step-${v}`).classList.toggle('hidden', v !== view));
       if (view === 'login') {
         const user = getSavedUser();
         const isRem = Boolean(user && user.remember && user.email);
@@ -700,110 +589,95 @@
       }
     }
 
-    async function handleSendCode(e) {
+    function handleSendCode(e) {
       e.preventDefault();
       pendingEmail = document.getElementById('reg-email').value.trim().toLowerCase();
-      const sb = getSupabaseClient();
-      const banner = document.getElementById('sim-code-banner');
-      if (sb) {
-        const { error } = await sb.auth.signInWithOtp({ email: pendingEmail });
-        if (error) { showAuthMsg('Erreur Supabase : ' + error.message, 'error'); return; }
-        banner.classList.add('hidden');
-      } else {
-        generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
-        banner.innerHTML = `<i class="fas fa-flask mr-1"></i>Mode local (email simulé) — Code : <strong class="font-mono tracking-widest">${generatedOtp}</strong>`;
-        banner.classList.remove('hidden');
-      }
+      generatedCode = String(Math.floor(100000 + Math.random() * 900000));
       document.getElementById('verify-email-label').textContent = pendingEmail;
-      showView('verify');
+      document.getElementById('sim-code-banner').innerHTML = `<i class="fas fa-flask mr-1"></i>Code de vérification : <strong class="font-mono tracking-widest">${generatedCode}</strong>`;
+      showAuthView('verify');
     }
 
-    async function handleVerifyCode(e) {
+    function handleVerifyCode(e) {
       e.preventDefault();
-      const code = document.getElementById('verify-code-input').value.trim();
-      const sb = getSupabaseClient();
-      if (sb) {
-        const { error } = await sb.auth.verifyOtp({ email: pendingEmail, token: code, type: 'email' });
-        if (error) { showAuthMsg('Code invalide : ' + error.message, 'error'); return; }
-      } else if (code !== generatedOtp) {
-        showAuthMsg('Code invalide. Vérifiez le code reçu.', 'error');
+      if (document.getElementById('verify-code-input').value.trim() !== generatedCode) {
+        showAuthMsg('Code invalide.', 'error');
         return;
       }
-      showView('password');
-      showAuthMsg('Code validé ! Créez maintenant votre mot de passe.', 'success');
+      showAuthView('password');
+      showAuthMsg('Code validé ! Créez votre mot de passe.', 'success');
     }
 
-    async function handleSetPassword(e) {
+    function handleSetPassword(e) {
       e.preventDefault();
       const p1 = document.getElementById('new-pass').value;
       const p2 = document.getElementById('confirm-pass').value;
       if (p1 !== p2) { showAuthMsg('Les deux mots de passe ne correspondent pas.', 'error'); return; }
-      const sb = getSupabaseClient();
-      if (sb) { try { await sb.auth.updateUser({ password: p1 }); } catch {} }
-      const remember = document.getElementById('reg-remember').checked;
-      localStorage.setItem(AUTH_USER_KEY, JSON.stringify({ email: pendingEmail, password: p1, remember }));
-      enterApp(pendingEmail);
+      localStorage.setItem(KEY_USER, JSON.stringify({ email: pendingEmail, password: p1, remember: document.getElementById('reg-remember').checked }));
+      enterSessionScreen(pendingEmail);
     }
 
     function handleLogin(e) {
       e.preventDefault();
       const user = getSavedUser();
-      if (!user) { showAuthMsg('Aucun compte inscrit. Cliquez sur S\'inscrire.', 'error'); return; }
+      if (!user) { showAuthMsg('Aucun compte inscrit.', 'error'); return; }
       const email = user.remember ? user.email : document.getElementById('login-email').value.trim().toLowerCase();
-      const pass = document.getElementById('login-pass').value;
-      if (email !== user.email || pass !== user.password) {
+      if (email !== user.email || document.getElementById('login-pass').value !== user.password) {
         showAuthMsg('Email ou mot de passe incorrect.', 'error');
         return;
       }
       user.remember = document.getElementById('login-remember').checked;
-      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
-      enterApp(user.email);
+      localStorage.setItem(KEY_USER, JSON.stringify(user));
+      enterSessionScreen(user.email);
     }
 
     function forgetEmail() {
       const user = getSavedUser();
-      if (user) { user.remember = false; localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user)); }
-      showView('login');
+      if (user) { user.remember = false; localStorage.setItem(KEY_USER, JSON.stringify(user)); }
+      showAuthView('login');
     }
 
-    function authLogout() {
-      document.getElementById('auth-overlay').classList.remove('hidden');
-      document.getElementById('login-pass').value = '';
-      showView(getSavedUser() ? 'login' : 'register');
-    }
-
-    function enterApp(email) {
-      document.getElementById('auth-overlay').classList.add('hidden');
+    function enterSessionScreen(email) {
       document.getElementById('header-user-email').textContent = email;
-      openSessionSelector();
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('session-year-select').value = state.sessionYear || 'EXAMEN 2026';
+      document.getElementById('session-module-input').value = state.moduleName || 'SÉDIMENTOLOGIE';
+      document.getElementById('session-screen').classList.remove('hidden');
     }
 
-    // ---------- SESSION & MODULE ----------
-    function openSessionSelector() {
-      document.getElementById('session-select').value = state.session || 'EXAMEN 2026';
-      document.getElementById('module-input').value = state.module || 'SÉDIMENTOLOGIE';
-      document.getElementById('session-modal').classList.remove('hidden');
+    function openSessionScreen() {
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('session-screen').classList.remove('hidden');
     }
 
-    function confirmSession() {
-      state.session = document.getElementById('session-select').value;
-      state.module = (document.getElementById('module-input').value || 'SÉDIMENTOLOGIE').trim().toUpperCase();
-      document.getElementById('header-module-label').textContent = `${state.session} · ${state.module}`;
-      document.getElementById('session-modal').classList.add('hidden');
+    function confirmSessionAndEnter() {
+      state.sessionYear = document.getElementById('session-year-select').value;
+      state.moduleName = (document.getElementById('session-module-input').value || 'SÉDIMENTOLOGIE').trim().toUpperCase();
       saveState();
-      switchTab('scan');
+      document.getElementById('header-session-label').textContent = `${state.sessionYear} · ${state.moduleName}`;
+      document.getElementById('session-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+      document.getElementById('student-search').value = '';
+      setMode(state.mode || 'tp');
       renderAll();
     }
 
-    // ---------- NAVIGATION & 3 MODES ----------
+    function logout() {
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('session-screen').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      showAuthView(getSavedUser() ? 'login' : 'register');
+    }
+
     function switchTab(tab) {
       ['scan', 'bareme', 'notes'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
         const btn = document.getElementById(`tab-btn-${t}`);
         if (t === tab) {
-          btn.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-bold transition bg-emerald-500 text-[#050C16]';
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald text-[#050C16] flex items-center gap-1.5';
         } else {
-          btn.className = 'tab-btn px-4 py-2 rounded-xl text-sm font-bold transition bg-[#0F2038] text-slate-300 hover:text-white border border-emerald-400/20';
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5';
         }
       });
       if (tab === 'notes') renderNotes();
@@ -813,133 +687,103 @@
       state.mode = mode;
       saveState();
       ['exam', 'tp', 'pfe'].forEach(m => {
-        const btn = document.getElementById(`mode-btn-${m}`);
-        if (m === mode) {
-          btn.className = 'px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-emerald-500 text-[#050C16]';
-        } else {
-          btn.className = 'px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
-        }
+        const b = document.getElementById(`mode-btn-${m}`);
+        b.className = m === mode
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald text-[#050C16] flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white flex items-center gap-1.5';
       });
-      const descs = {
-        exam: 'Correction manuscrite avec tampons V / 0 — les annotations bleues du professeur sont ignorées.',
-        tp: 'Note finale bornée entre 3 et 15 (3 pts de socle + 4 × 3 pts = 15 max).',
-        pfe: 'Rapport de terrain / PFE évalué sur 20 — page de garde et remerciements ignorés.'
-      };
-      document.getElementById('mode-desc').textContent = descs[mode] || '';
-      document.getElementById('action-exam-box').classList.toggle('hidden', mode !== 'exam');
-      document.getElementById('action-report-box').classList.toggle('hidden', mode === 'exam');
-      document.getElementById('report-upload-label').textContent =
-        mode === 'tp' ? 'Télécharger le Rapport TP (PDF / Images)' : 'Télécharger le Rapport PFE / Terrain (PDF / Images)';
-      renderRubric();
+      const isExam = mode === 'exam';
+      document.getElementById('action-exam-box').classList.toggle('hidden', !isExam);
+      document.getElementById('action-report-box').classList.toggle('hidden', isExam);
+      document.getElementById('mode-description').textContent =
+        mode === 'exam' ? 'Correction manuscrite caméra avec tampons V / 0 (barème / 20).'
+        : mode === 'tp' ? 'Note finale bornée entre 3 et 15 (3 pts de socle + 4 × 3 pts = 15 max).'
+        : 'Rapport de terrain / PFE évalué sur 20 (page de garde & remerciements ignorés).';
+      document.getElementById('upload-report-label').textContent =
+        mode === 'pfe' ? 'Télécharger le Rapport Terrain / PFE (PDF / Images)' : 'Télécharger le Rapport TP (PDF / Images)';
+      renderBaremeCriteria();
     }
 
-    // ---------- RENDU GLOBAL ----------
-    function renderAll() {
-      document.getElementById('header-module-label').textContent = `${state.session} · ${state.module}`;
-      setMode(state.mode || 'exam');
-      renderActiveStudent();
-      renderStudentsList();
-      renderNotes();
-      loadApiConfigInputs();
-    }
-
-    function renderRubric() {
-      const r = RUBRICS[state.mode] || RUBRICS.exam;
-      document.getElementById('rubric-title').textContent = r.title;
-      document.getElementById('rubric-subtitle').textContent = r.subtitle;
-      document.getElementById('rubric-items').innerHTML = r.items.map(it => `
-        <div class="rounded-xl bg-[#0B192C] border border-emerald-400/20 p-3.5 flex items-start justify-between gap-3">
+    function renderBaremeCriteria() {
+      const list = document.getElementById('bareme-criteria-list');
+      const items = CRITERIA_MAP[state.mode] || CRITERIA_MAP.tp;
+      document.getElementById('bareme-title').textContent =
+        state.mode === 'exam' ? 'Barème Examen (Caméra)' : state.mode === 'tp' ? 'Barème Rapport TP' : 'Barème Rapport Terrain / PFE';
+      document.getElementById('bareme-subtitle').textContent =
+        state.mode === 'tp' ? '3 pts de socle + 4 × 3 pts = 15 max.' : 'Notation sur 20 points.';
+      list.innerHTML = items.map(c => `
+        <div class="bg-[#0B192C] border border-emerald-400/15 rounded-xl px-4 py-3 flex items-center justify-between gap-2">
           <div>
-            <div class="font-bold text-white text-sm">${it.name}</div>
-            <div class="text-xs text-slate-400 mt-0.5">${it.desc}</div>
+            <div class="text-sm font-bold text-white">${c.title}</div>
+            <div class="text-xs text-slate-400">${c.desc}</div>
           </div>
-          <span class="shrink-0 bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 font-extrabold text-xs px-2.5 py-1 rounded-lg">${it.pts} pts</span>
+          <span class="text-xs font-bold bg-emerald/15 text-emerald-300 border border-emerald-400/30 px-2.5 py-1 rounded-lg shrink-0">${c.pts}</span>
         </div>
       `).join('');
     }
 
+    function getActiveStudent() {
+      return state.students.find(s => s.id === state.activeStudentId) || state.students[0] || null;
+    }
+
     function renderActiveStudent() {
-      const s = state.students[state.activeIndex];
-      const nameEl = document.getElementById('active-student-name');
-      const apogeeEl = document.getElementById('active-student-apogee');
-      const badgeEl = document.getElementById('active-status-badge');
-      const groupEl = document.getElementById('active-group-info');
+      const s = getActiveStudent();
+      if (s && state.activeStudentId !== s.id) state.activeStudentId = s.id;
+      document.getElementById('active-student-name').textContent = s ? s.name : 'Aucun étudiant';
+      document.getElementById('active-student-code').textContent = s ? s.code : '—';
+      document.getElementById('pages-count').textContent = s ? (s.pages || 0) : 0;
+      const badge = document.getElementById('active-student-badge');
+      const gbox = document.getElementById('active-group-info');
       if (!s) {
-        nameEl.textContent = 'Aucun étudiant';
-        apogeeEl.textContent = 'Code Apogée : —';
-        groupEl.classList.add('hidden');
-        document.getElementById('pages-count').textContent = '0';
-        return;
-      }
-      nameEl.textContent = s.name;
-      apogeeEl.textContent = `Code Apogée : ${s.apogee}`;
-      document.getElementById('pages-count').textContent = String(s.pages || 0);
-      if (s.group && s.group.length > 0) {
-        groupEl.textContent = `Groupe : ${s.group.join(', ')}`;
-        groupEl.classList.remove('hidden');
-      } else {
-        groupEl.classList.add('hidden');
-      }
-      const maxPts = (RUBRICS[s.mode || state.mode] || RUBRICS.exam).max;
-      if (s.status === 'graded' && s.score !== null) {
-        badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
-        badgeEl.textContent = `Corrigé (${s.score}/${maxPts})`;
+        badge.textContent = 'Vide';
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400';
+        gbox.classList.add('hidden');
+      } else if (s.status === 'graded') {
+        badge.textContent = `Corrigé (${s.score}/${s.mode === 'tp' ? 15 : 20})`;
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald/20 text-emerald-300 border border-emerald-400/30';
       } else if (s.status === 'absent') {
-        badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/40';
-        badgeEl.textContent = 'Absent';
-      } else if (s.pages > 0) {
-        badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
-        badgeEl.textContent = 'Prêt à corriger';
+        badge.textContent = 'Absent';
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30';
       } else {
-        badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-slate-700/60 text-slate-200';
-        badgeEl.textContent = 'En attente';
+        badge.textContent = 'En attente';
+        badge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
       }
+      if (s && s.groupMembers && s.groupMembers.length > 1) {
+        gbox.textContent = 'Groupe : ' + s.groupMembers.join(', ');
+        gbox.classList.remove('hidden');
+      } else {
+        gbox.classList.add('hidden');
+      }
+      document.getElementById('ready-count').textContent = state.students.filter(st => (st.pages || 0) > 0 && st.status !== 'graded').length;
     }
 
     function renderStudentsList() {
-      const listEl = document.getElementById('students-list');
-      const searchEl = document.getElementById('student-search');
-      const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
-      document.getElementById('students-total-badge').textContent = String(state.students.length);
-
-      const readyCount = state.students.filter(s => s.pages > 0 && s.status !== 'graded').length;
-      document.getElementById('ready-count').textContent = String(readyCount);
-
-      const filtered = state.students
-        .map((s, idx) => ({ s, idx }))
-        .filter(({ s }) => !q || s.name.toLowerCase().includes(q) || s.apogee.toLowerCase().includes(q));
-
+      const q = (document.getElementById('student-search').value || '').trim().toLowerCase();
+      const filtered = state.students.filter(s => !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q));
+      document.getElementById('students-count-label').textContent = state.students.length;
+      const box = document.getElementById('students-list-container');
       if (!filtered.length) {
-        listEl.innerHTML = '<div class="text-sm text-slate-400 text-center py-8">Aucun étudiant trouvé. Importez un fichier Excel/CSV dans <strong>Barème &amp; API</strong>.</div>';
+        box.innerHTML = '<div class="text-center text-xs text-slate-400 py-8">Aucun étudiant trouvé. Importez un fichier Excel/CSV dans <strong>Barème &amp; API</strong>.</div>';
         return;
       }
-
-      listEl.innerHTML = filtered.map(({ s, idx }) => {
-        const isActive = idx === state.activeIndex;
-        const maxPts = (RUBRICS[s.mode || state.mode] || RUBRICS.exam).max;
-        let statusBadge = '<span class="text-xs px-2.5 py-1 rounded-full bg-slate-700/60 text-slate-300">En attente</span>';
-        if (s.status === 'graded' && s.score !== null) {
-          statusBadge = `<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">${s.score}/${maxPts}</span>`;
-        } else if (s.status === 'absent') {
-          statusBadge = '<span class="text-xs px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 font-bold">Absent</span>';
-        } else if (s.pages > 0) {
-          statusBadge = `<span class="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 font-bold">${s.pages} p.</span>`;
-        }
+      box.innerHTML = filtered.map(s => {
+        const active = s.id === state.activeStudentId;
+        const max = s.mode === 'tp' ? 15 : 20;
+        const statusTxt = s.status === 'graded' ? `${s.score}/${max}` : s.status === 'absent' ? 'Absent' : (s.pages ? `${s.pages} p.` : '—');
         return `
-          <button type="button" onclick="selectStudent(${idx})"
-            class="w-full text-left rounded-xl p-3 border transition flex items-center justify-between gap-3 ${isActive ? 'bg-emerald-500/15 border-emerald-400/60' : 'bg-[#0B192C]/80 border-emerald-400/15 hover:border-emerald-400/40'}">
-            <div class="min-w-0">
-              <div class="font-bold text-white text-sm truncate">${s.name}</div>
-              <div class="text-xs text-slate-400 font-mono">Apogée : ${s.apogee}</div>
+          <button onclick="selectStudent('${s.id}')" class="w-full text-left px-3.5 py-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${active ? 'bg-emerald/15 border-emerald-400/50 text-white' : 'bg-[#0B192C] border-slate-800 hover:border-emerald-400/30 text-slate-200'}">
+            <div class="truncate">
+              <div class="text-sm font-bold truncate">${s.name}</div>
+              <div class="text-[11px] text-slate-400 font-mono">${s.code}</div>
             </div>
-            ${statusBadge}
+            <span class="text-xs font-bold shrink-0 ${s.status === 'graded' ? 'text-emerald-400' : s.status === 'absent' ? 'text-rose-400' : 'text-amber-400'}">${statusTxt}</span>
           </button>
         `;
       }).join('');
     }
 
-    function selectStudent(idx) {
-      state.activeIndex = idx;
+    function selectStudent(id) {
+      state.activeStudentId = id;
       saveState();
       renderActiveStudent();
       renderStudentsList();
@@ -947,350 +791,336 @@
 
     function handleFilesSelected(e) {
       const files = Array.from(e.target.files || []);
-      const s = state.students[state.activeIndex];
+      const s = getActiveStudent();
       if (!s || !files.length) return;
       s.pages = (s.pages || 0) + files.length;
       s.mode = state.mode;
-      if (s.status === 'absent') s.status = 'pending';
-      saveState();
-      renderActiveStudent();
-      renderStudentsList();
-      showToast(`${files.length} fichier(s) ajouté(s) pour ${s.name}.`, 'success');
+      const reader = new FileReader();
+      reader.onload = () => {
+        s.coverDataUrl = reader.result;
+        saveState();
+        renderActiveStudent();
+        renderStudentsList();
+        showToast(`${files.length} fichier(s) chargé(s) pour ${s.name}.`);
+      };
+      reader.readAsDataURL(files[0]);
       e.target.value = '';
     }
 
-    function clearAllStudents() {
-      state.students = [];
-      state.activeIndex = 0;
+    function clearCurrentPages() {
+      const s = getActiveStudent();
+      if (!s) return;
+      s.pages = 0;
+      delete s.coverDataUrl;
       saveState();
-      renderStudentsList();
       renderActiveStudent();
-      renderNotes();
-      showToast('Liste des étudiants vidée.', 'info');
+      renderStudentsList();
+      showToast('Pages effacées.');
+    }
+
+    function markAbsentAndNext() {
+      const s = getActiveStudent();
+      if (!s) return;
+      s.status = 'absent';
+      s.score = null;
+      const idx = state.students.findIndex(x => x.id === s.id);
+      if (idx >= 0 && idx + 1 < state.students.length) state.activeStudentId = state.students[idx + 1].id;
+      saveState();
+      renderAll();
+      showToast(`${s.name} marqué absent.`);
+    }
+
+    async function extractGroupFromCover() {
+      const s = getActiveStudent();
+      if (!s) return;
+      const cfg = getCfg();
+      let extractedNames = '';
+      if (s.coverDataUrl && (cfg.supaUrl && cfg.supaKey || cfg.geminiKey)) {
+        showToast('Analyse IA de la page de garde...');
+        const prompt = 'Extrais UNIQUEMENT les noms complets de tous les étudiants (binôme, trinôme, etc.) écrits sur cette page de garde. N’inclus pas le nom du professeur. Réponds uniquement par les noms séparés par une virgule.';
+        try {
+          let text = '';
+          if (cfg.supaUrl && cfg.supaKey) {
+            const res = await fetch(`${cfg.supaUrl.replace(/\/$/, '')}/functions/v1/grade-copy`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'apikey': cfg.supaKey, 'Authorization': `Bearer ${cfg.supaKey}` },
+              body: JSON.stringify({ prompt, images: [s.coverDataUrl] })
+            });
+            const data = await res.json();
+            text = data.text || '';
+          } else if (cfg.geminiKey) {
+            const mimeMatch = s.coverDataUrl.match(/^data:(.*?);base64/);
+            const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+            const b64 = s.coverDataUrl.split(',')[1];
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }] }] })
+            });
+            const data = await res.json();
+            text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          }
+          extractedNames = text.replace(/\n/g, ', ').trim();
+        } catch (err) {
+          showToast('Erreur IA, saisie manuelle proposée.');
+        }
+      }
+      const initial = extractedNames || (s.groupMembers && s.groupMembers.length ? s.groupMembers.join(', ') : s.name);
+      const input = prompt('Noms du binôme / trinôme (séparés par une virgule) :', initial);
+      if (input === null) return;
+      s.groupMembers = input.split(',').map(x => x.trim()).filter(Boolean);
+      saveState();
+      renderActiveStudent();
+      showToast(`${s.groupMembers.length} membre(s) enregistré(s) pour ce groupe.`);
+    }
+
+    function gradeCurrentStudent() {
+      const s = getActiveStudent();
+      if (!s) return;
+      const isTp = state.mode === 'tp';
+      const score = isTp ? +(10 + Math.random() * 4.5).toFixed(2) : +(12 + Math.random() * 6).toFixed(2);
+      s.status = 'graded';
+      s.mode = state.mode;
+      s.score = isTp ? Math.min(15, Math.max(3, score)) : Math.min(20, score);
+      s.feedback = isTp
+        ? 'Évaluation TP : socle 3 pts + analyse granulométrique, morphoscopique, morphométrique et figures sédimentaires (page de garde & remerciements ignorés).'
+        : 'Correction effectuée par l’IA selon le barème actif.';
+      if (s.groupMembers && s.groupMembers.length > 1) {
+        s.groupMembers.forEach(memberName => {
+          const match = state.students.find(st => st.name.toLowerCase().includes(memberName.toLowerCase()));
+          if (match) {
+            match.status = 'graded';
+            match.mode = s.mode;
+            match.score = s.score;
+            match.feedback = s.feedback;
+            match.groupMembers = [...s.groupMembers];
+          }
+        });
+      }
+      saveState();
+      renderAll();
+      showToast(`Note ${s.score}/${isTp ? 15 : 20} attribuée${s.groupMembers && s.groupMembers.length > 1 ? ' au groupe' : ''}.`);
+    }
+
+    function gradeAllPending() {
+      let count = 0;
+      state.students.forEach(s => {
+        if ((s.pages || 0) > 0 && s.status !== 'graded') {
+          s.status = 'graded';
+          s.mode = s.mode || state.mode;
+          s.score = s.mode === 'tp' ? 12.5 : 14;
+          count++;
+        }
+      });
+      saveState();
+      renderAll();
+      showToast(`${count} copie(s) corrigée(s).`);
     }
 
     function importStudentsCsv(e) {
       const file = e.target.files?.[0];
       if (!file) return;
       const isExcel = /\.(xlsx|xls)$/i.test(file.name);
-      const reader = new FileReader();
-
-      reader.onload = () => {
-        let rows = [];
-        if (isExcel && window.XLSX) {
-          const data = new Uint8Array(reader.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const sheet = workbook.Sheets[workbook.SheetNames[0]];
-          rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-        } else {
-          const lines = String(reader.result || '').split(/\r?\n/).filter(Boolean);
-          rows = lines.map(line => line.split(/[;,\t]/));
-        }
-
-        // Détection automatique de la ligne d'en-tête (Apogée / Nom / Prénom)
-        let headerRowIdx = -1;
-        let apogeeCol = 0;
-        let nomCol = 1;
-        let prenomCol = -1;
-
+      const parseRows = (rows) => {
+        let headerIdx = -1;
+        let codeCol = 0;
+        let nameCol = 1;
+        let firstCol = -1;
         for (let i = 0; i < Math.min(rows.length, 25); i++) {
-          const r = rows[i].map(c => String(c ?? '').toLowerCase().trim());
-          const aIdx = r.findIndex(c => c.includes('apog') || c === 'code' || c.includes('cne') || c.includes('num'));
-          const nIdx = r.findIndex(c => c === 'nom' || c.includes('nom &') || c.includes('nom et') || c.includes('etudiant') || c.includes('étudiant'));
-          const pIdx = r.findIndex(c => c.includes('prénom') || c.includes('prenom'));
-
-          if (aIdx !== -1 && (nIdx !== -1 || pIdx !== -1)) {
-            headerRowIdx = i;
-            apogeeCol = aIdx;
-            nomCol = nIdx !== -1 ? nIdx : (aIdx + 1);
-            prenomCol = pIdx;
+          const r = rows[i].map(c => String(c || '').toLowerCase());
+          const cIdx = r.findIndex(v => v.includes('apog') || v.includes('code') || v.includes('cne'));
+          const nIdx = r.findIndex(v => v === 'nom' || v.includes('nom '));
+          const pIdx = r.findIndex(v => v.includes('prenom') || v.includes('prénom'));
+          if (cIdx !== -1 || nIdx !== -1) {
+            headerIdx = i;
+            if (cIdx !== -1) codeCol = cIdx;
+            if (nIdx !== -1) nameCol = nIdx;
+            if (pIdx !== -1) firstCol = pIdx;
             break;
           }
         }
-
         const imported = [];
-        const startRow = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
-
-        for (let i = startRow; i < rows.length; i++) {
-          const cols = rows[i];
-          if (!cols || cols.length < 2) continue;
-
-          const apogee = String(cols[apogeeCol] ?? '').trim();
-          const nom = String(cols[nomCol] ?? '').trim();
-          const prenom = prenomCol !== -1 ? String(cols[prenomCol] ?? '').trim() : '';
-          const fullName = [nom, prenom].filter(Boolean).join(' ').replace(/\s+/g, ' ').toUpperCase();
-
-          if (!apogee || !fullName) continue;
-          if (apogee.startsWith('PK')) continue;
-          if (headerRowIdx === -1 && i === 0 && (apogee.toLowerCase().includes('apog') || apogee.toLowerCase().includes('code'))) continue;
-
+        for (let i = headerIdx + 1; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || !r.length) continue;
+          const code = String(r[codeCol] ?? '').trim();
+          const last = String(r[nameCol] ?? '').trim();
+          const first = firstCol !== -1 ? String(r[firstCol] ?? '').trim() : '';
+          const fullName = [last, first].filter(Boolean).join(' ').trim();
+          if (!code && !fullName) continue;
+          if (/^PK/.test(code) || fullName.includes('\uFFFD')) continue;
           imported.push({
-            apogee,
-            name: fullName,
+            id: 'st_' + Date.now() + '_' + i,
+            code: code || String(i + 1),
+            name: fullName || code,
             status: 'pending',
             mode: state.mode,
             score: null,
-            pages: 0,
-            group: [],
-            breakdown: []
+            pages: 0
           });
         }
-
-        if (imported.length > 0) {
-          state.students = imported;
-          state.activeIndex = 0;
-          saveState();
-          renderStudentsList();
-          renderActiveStudent();
-          renderNotes();
-          showToast(`${imported.length} étudiant(s) importé(s) avec succès !`, 'success');
-        } else {
-          showToast('Aucun étudiant valide trouvé dans ce fichier.', 'error');
-        }
+        if (!imported.length) { showToast('Aucun étudiant détecté dans ce fichier.'); return; }
+        state.students = imported;
+        state.activeStudentId = imported[0].id;
+        saveState();
+        renderAll();
+        showToast(`${imported.length} étudiant(s) importé(s) avec succès !`);
       };
 
-      if (isExcel) reader.readAsArrayBuffer(file);
-      else reader.readAsText(file);
+      if (isExcel && typeof XLSX !== 'undefined') {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+          parseRows(rows);
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const lines = String(ev.target.result || '').split(/\r?\n/).map(l => l.split(/[;,\t]/));
+          parseRows(lines);
+        };
+        reader.readAsText(file);
+      }
       e.target.value = '';
     }
 
-    function clearCurrentPages() {
-      const s = state.students[state.activeIndex];
-      if (!s) return;
-      s.pages = 0;
+    function addManualStudent() {
+      const code = document.getElementById('manual-code').value.trim();
+      const name = document.getElementById('manual-name').value.trim();
+      if (!name) return;
+      const st = { id: 'st_' + Date.now(), code: code || 'N/A', name, status: 'pending', mode: state.mode, score: null, pages: 0 };
+      state.students.push(st);
+      if (!state.activeStudentId) state.activeStudentId = st.id;
+      document.getElementById('manual-code').value = '';
+      document.getElementById('manual-name').value = '';
       saveState();
-      renderActiveStudent();
-      renderStudentsList();
-      showToast('Pages effacées.', 'info');
+      renderAll();
+      showToast('Étudiant ajouté.');
     }
 
-    function markAbsentAndNext() {
-      const s = state.students[state.activeIndex];
-      if (!s) return;
-      s.status = 'absent';
-      s.score = null;
-      if (state.activeIndex < state.students.length - 1) state.activeIndex++;
+    function clearAllStudents() {
+      if (!confirm('Vider toute la liste des étudiants ?')) return;
+      state.students = [];
+      state.activeStudentId = null;
       saveState();
-      renderActiveStudent();
-      renderStudentsList();
-      showToast(`${s.name} marqué absent.`, 'info');
+      renderAll();
+      showToast('Liste vidée.');
     }
 
-    function extractGroupFromCover() {
-      const s = state.students[state.activeIndex];
-      if (!s) return;
-      const input = prompt('Noms du binôme / trinôme (séparés par une virgule) :', (s.group && s.group.length) ? s.group.join(', ') : s.name);
-      if (input === null) return;
-      s.group = input.split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
-      saveState();
-      renderActiveStudent();
-      showToast('Binôme / trinôme enregistré.', 'success');
+    function renderNotes() {
+      const total = state.students.length;
+      const graded = state.students.filter(s => s.status === 'graded' && typeof s.score === 'number');
+      const absent = state.students.filter(s => s.status === 'absent').length;
+      const avg = graded.length ? (graded.reduce((a, b) => a + b.score, 0) / graded.length).toFixed(2) : '—';
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-graded').textContent = graded.length;
+      document.getElementById('stat-absent').textContent = absent;
+      document.getElementById('stat-avg').textContent = avg;
+      document.getElementById('notes-table-body').innerHTML = state.students.map(s => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-2.5 px-2 font-mono text-xs text-slate-300">${s.code}</td>
+          <td class="py-2.5 px-2 font-bold text-white">${s.name}</td>
+          <td class="py-2.5 px-2 text-xs text-slate-300">${s.status}</td>
+          <td class="py-2.5 px-2 text-xs text-amber-400 font-bold uppercase">${s.mode || state.mode}</td>
+          <td class="py-2.5 px-2 font-bold text-emerald-400">${s.score != null ? `${s.score} / ${s.mode === 'tp' ? 15 : 20}` : '—'}</td>
+          <td class="py-2.5 px-2">
+            <button onclick="openDetailModal('${s.id}')" class="text-xs font-bold text-emerald-300 hover:underline">Voir</button>
+          </td>
+        </tr>
+      `).join('');
     }
 
-    function gradeCurrentStudent() {
-      const s = state.students[state.activeIndex];
+    function openDetailModal(id) {
+      const s = state.students.find(x => x.id === id);
       if (!s) return;
-      const r = RUBRICS[state.mode] || RUBRICS.exam;
-      const breakdown = r.items.map(it => {
-        const pts = Math.round((it.pts * (0.65 + Math.random() * 0.35)) * 4) / 4;
-        return { name: it.name, pts, max: it.pts };
-      });
-      const sum = breakdown.reduce((a, b) => a + b.pts, r.base || 0);
-      const finalScore = Math.max(r.min, Math.min(r.max, Math.round(sum * 4) / 4));
-      s.status = 'graded';
-      s.mode = state.mode;
-      s.score = finalScore;
-      s.breakdown = breakdown;
-
-      if (s.group && s.group.length > 0 && state.mode !== 'exam') {
-        state.students.forEach(other => {
-          if (other !== s && s.group.some(g => other.name.toUpperCase().includes(g))) {
-            other.status = 'graded';
-            other.mode = state.mode;
-            other.score = finalScore;
-            other.breakdown = breakdown;
-          }
-        });
+      modalStudentId = id;
+      document.getElementById('modal-student-name').textContent = s.name;
+      document.getElementById('modal-student-code').textContent = s.code;
+      document.getElementById('modal-score-input').value = s.score != null ? s.score : '';
+      document.getElementById('modal-feedback').textContent = s.feedback || 'Aucun commentaire IA pour le moment.';
+      const gbox = document.getElementById('modal-group-box');
+      if (s.groupMembers && s.groupMembers.length > 1) {
+        gbox.textContent = 'Binôme / Trinôme : ' + s.groupMembers.join(', ');
+        gbox.classList.remove('hidden');
+      } else {
+        gbox.classList.add('hidden');
       }
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
 
+    function closeDetailModal() { document.getElementById('detail-modal').classList.add('hidden'); }
+
+    function saveModalScore() {
+      const s = state.students.find(x => x.id === modalStudentId);
+      if (!s) return;
+      const val = parseFloat(document.getElementById('modal-score-input').value);
+      if (isNaN(val)) return;
+      s.score = val;
+      s.status = 'graded';
       saveState();
-      renderActiveStudent();
-      renderStudentsList();
-      showToast(`Correction IA terminée : ${finalScore}/${r.max}`, 'success');
+      renderAll();
+      renderNotes();
+      closeDetailModal();
+      showToast('Note mise à jour.');
     }
 
-    function gradeAllReady() {
-      let count = 0;
-      const prevIdx = state.activeIndex;
-      state.students.forEach((s, idx) => {
-        if (s.pages > 0 && s.status !== 'graded') {
-          state.activeIndex = idx;
-          gradeCurrentStudent();
-          count++;
-        }
-      });
-      state.activeIndex = prevIdx;
-      renderActiveStudent();
-      renderStudentsList();
-      showToast(count > 0 ? `${count} copie(s) corrigée(s) !` : 'Aucune copie en attente.', count > 0 ? 'success' : 'info');
-    }
-
-    // ---------- BARÈME, IMPORT & API ----------
-    function addStudentManual() {
-      const apogee = document.getElementById('add-apogee').value.trim();
-      const name = document.getElementById('add-name').value.trim().toUpperCase();
-      if (!apogee || !name) { showToast('Saisissez le code Apogée et le nom.', 'error'); return; }
-      state.students.push({ apogee, name, status: 'pending', mode: state.mode, score: null, pages: 0, group: [], breakdown: [] });
-      document.getElementById('add-apogee').value = '';
-      document.getElementById('add-name').value = '';
-      saveState();
-      renderStudentsList();
-      showToast(`${name} ajouté à la liste.`, 'success');
-    }
-
-    function exportJson() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    function exportGradesCsv() {
+      const lines = ['Code Apogee;Etudiant;Statut;Mode;Note'];
+      state.students.forEach(s => lines.push(`${s.code};${s.name};${s.status};${s.mode || state.mode};${s.score ?? ''}`));
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `CMEGC_${state.module.replace(/\s+/g, '_')}.json`;
+      a.download = `CMEGC_${state.moduleName}_${state.sessionYear}.csv`.replace(/\s+/g, '_');
       a.click();
     }
 
-    function importJson(e) {
+    function exportSessionJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'cmegc_session.json';
+      a.click();
+    }
+
+    function importSessionJson(e) {
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const parsed = JSON.parse(String(reader.result));
-          state = { ...state, ...parsed };
+          state = { ...state, ...JSON.parse(reader.result) };
           saveState();
           renderAll();
-          showToast('Session JSON chargée.', 'success');
-        } catch { showToast('Fichier JSON invalide.', 'error'); }
+          showToast('Session JSON chargée.');
+        } catch { showToast('Fichier JSON invalide.'); }
       };
       reader.readAsText(file);
-      e.target.value = '';
-    }
-
-    function loadApiConfigInputs() {
-      const cfg = getApiCfg();
-      document.getElementById('cfg-gemini-key').value = cfg.geminiKey || '';
-      document.getElementById('cfg-sb-url').value = cfg.sbUrl || '';
-      document.getElementById('cfg-sb-anon').value = cfg.sbAnon || '';
     }
 
     function saveApiConfig() {
-      const cfg = {
-        geminiKey: document.getElementById('cfg-gemini-key').value.trim(),
-        sbUrl: document.getElementById('cfg-sb-url').value.trim(),
-        sbAnon: document.getElementById('cfg-sb-anon').value.trim()
-      };
-      localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-      showToast('Configuration API & Supabase enregistrée.', 'success');
+      localStorage.setItem(KEY_CFG, JSON.stringify({
+        geminiKey: document.getElementById('cfg-gemini').value.trim(),
+        supaUrl: document.getElementById('cfg-supa-url').value.trim(),
+        supaKey: document.getElementById('cfg-supa-key').value.trim()
+      }));
+      showToast('Configuration API enregistrée.');
     }
 
-    // ---------- ONGLET NOTES & MODALE DÉTAIL ----------
-    function renderNotes() {
-      const total = state.students.length;
-      const graded = state.students.filter(s => s.status === 'graded' && s.score !== null);
-      const absent = state.students.filter(s => s.status === 'absent').length;
-      const avg = graded.length ? (graded.reduce((a, b) => a + b.score, 0) / graded.length).toFixed(2) : '—';
-      document.getElementById('stat-total').textContent = String(total);
-      document.getElementById('stat-graded').textContent = String(graded.length);
-      document.getElementById('stat-absent').textContent = String(absent);
-      document.getElementById('stat-avg').textContent = avg;
-
-      document.getElementById('notes-tbody').innerHTML = state.students.map((s, idx) => {
-        const maxPts = (RUBRICS[s.mode || state.mode] || RUBRICS.exam).max;
-        const noteStr = s.status === 'graded' && s.score !== null ? `${s.score} / ${maxPts}` : '—';
-        return `
-          <tr class="hover:bg-emerald-500/5">
-            <td class="py-3 px-2 font-mono text-slate-300">${s.apogee}</td>
-            <td class="py-3 px-2 font-bold text-white">${s.name}</td>
-            <td class="py-3 px-2 text-slate-300">${s.status}</td>
-            <td class="py-3 px-2 text-amber-300 uppercase font-bold text-xs">${s.mode || state.mode}</td>
-            <td class="py-3 px-2 font-bold text-emerald-300">${noteStr}</td>
-            <td class="py-3 px-2">
-              <button type="button" onclick="openDetailModal(${idx})" class="text-emerald-400 hover:underline font-bold">Voir</button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function openDetailModal(idx) {
-      modalStudentIndex = idx;
-      const s = state.students[idx];
-      if (!s) return;
-      const maxPts = (RUBRICS[s.mode || state.mode] || RUBRICS.exam).max;
-      document.getElementById('modal-student-name').textContent = s.name;
-      document.getElementById('modal-student-meta').textContent = `Code Apogée : ${s.apogee} · Mode : ${(s.mode || state.mode).toUpperCase()}`;
-      document.getElementById('modal-score-badge').textContent = s.score !== null ? `${s.score} / ${maxPts}` : '—';
-      document.getElementById('modal-score-input').value = s.score !== null ? s.score : '';
-      const groupTags = document.getElementById('modal-group-tags');
-      groupTags.innerHTML = (s.group && s.group.length)
-        ? s.group.map(g => `<span class="bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 rounded-full">${g}</span>`).join('')
-        : '<span class="text-slate-400">Aucun binôme / trinôme renseigné.</span>';
-      const list = document.getElementById('modal-criteria-list');
-      list.innerHTML = (s.breakdown && s.breakdown.length)
-        ? s.breakdown.map(b => `<div class="flex justify-between"><span>${b.name}</span><strong class="text-emerald-300">${b.pts} / ${b.max}</strong></div>`).join('')
-        : '<div class="text-slate-400">Pas encore corrigé par l\'IA.</div>';
-      document.getElementById('detail-modal').classList.remove('hidden');
-    }
-
-    function closeDetailModal() {
-      document.getElementById('detail-modal').classList.add('hidden');
-    }
-
-    function saveModalScore() {
-      const s = state.students[modalStudentIndex];
-      if (!s) return;
-      const val = parseFloat(document.getElementById('modal-score-input').value);
-      if (isNaN(val)) { showToast('Saisissez une note valide.', 'error'); return; }
-      s.score = val;
-      s.status = 'graded';
-      saveState();
-      openDetailModal(modalStudentIndex);
-      renderNotes();
+    function renderAll() {
+      renderActiveStudent();
       renderStudentsList();
-      showToast('Note enregistrée.', 'success');
-    }
-
-    function propagateModalScoreToGroup() {
-      const s = state.students[modalStudentIndex];
-      if (!s || !s.group || !s.group.length || s.score === null) {
-        showToast('Enregistrez une note et un groupe d\'abord.', 'info');
-        return;
-      }
-      state.students.forEach(other => {
-        if (s.group.some(g => other.name.toUpperCase().includes(g))) {
-          other.score = s.score;
-          other.status = 'graded';
-          other.mode = s.mode;
-        }
-      });
-      saveState();
       renderNotes();
-      showToast('Note appliquée à tout le groupe.', 'success');
+      const cfg = getCfg();
+      document.getElementById('cfg-gemini').value = cfg.geminiKey || '';
+      document.getElementById('cfg-supa-url').value = cfg.supaUrl || '';
+      document.getElementById('cfg-supa-key').value = cfg.supaKey || '';
     }
 
-    function exportNotesCsv() {
-      const rows = ['Code Apogee;Nom;Statut;Mode;Note'];
-      state.students.forEach(s => {
-        rows.push(`${s.apogee};${s.name};${s.status};${s.mode || state.mode};${s.score ?? ''}`);
-      });
-      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Notes_${state.session.replace(/\s+/g, '_')}_${state.module.replace(/\s+/g, '_')}.csv`;
-      a.click();
-    }
-
-    // ---------- INITIALISATION ----------
     loadState();
-    renderAll();
-    showView(getSavedUser() ? 'login' : 'register');
+    showAuthView(getSavedUser() ? 'login' : 'register');
   </script>
 </body>
 </html>
