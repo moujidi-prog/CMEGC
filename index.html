@@ -142,13 +142,25 @@
         <p class="text-xs text-slate-300 text-center">Créez votre mot de passe sécurisé (SHA-256).</p>
         <div>
           <label class="block text-xs font-bold text-emerald-300 uppercase mb-1.5">Nouveau mot de passe</label>
-          <input type="password" id="new-pass" placeholder="Minimum 6 caractères"
-            class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
+          <div class="relative">
+            <input type="password" id="new-pass" placeholder="Minimum 6 caractères"
+              class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 pl-4 pr-11 text-white text-sm focus:outline-none focus:border-emerald-400" />
+            <button type="button" onclick="togglePasswordVisibility('new-pass', this)" aria-label="Afficher le mot de passe"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-emerald-300">
+              <i class="fas fa-eye"></i>
+            </button>
+          </div>
         </div>
         <div>
           <label class="block text-xs font-bold text-emerald-300 uppercase mb-1.5">Confirmer le mot de passe</label>
-          <input type="password" id="confirm-pass" placeholder="Retapez le mot de passe"
-            class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
+          <div class="relative">
+            <input type="password" id="confirm-pass" placeholder="Retapez le mot de passe"
+              class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 pl-4 pr-11 text-white text-sm focus:outline-none focus:border-emerald-400" />
+            <button type="button" onclick="togglePasswordVisibility('confirm-pass', this)" aria-label="Afficher le mot de passe"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-emerald-300">
+              <i class="fas fa-eye"></i>
+            </button>
+          </div>
         </div>
         <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
           <span>Se rappeler de moi</span>
@@ -175,8 +187,14 @@
         </div>
         <div>
           <label class="block text-xs font-bold text-emerald-300 uppercase mb-1.5">Mot de passe</label>
-          <input type="password" id="login-pass" placeholder="Votre mot de passe"
-            class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
+          <div class="relative">
+            <input type="password" id="login-pass" placeholder="Votre mot de passe"
+              class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 pl-4 pr-11 text-white text-sm focus:outline-none focus:border-emerald-400" />
+            <button type="button" onclick="togglePasswordVisibility('login-pass', this)" aria-label="Afficher le mot de passe"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-emerald-300">
+              <i class="fas fa-eye"></i>
+            </button>
+          </div>
         </div>
         <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
           <span>Se rappeler de moi</span>
@@ -709,6 +727,18 @@
     let gdriveAccessToken = '';
     let gdriveTokenClient = null;
     let gdriveSyncTimer = null;
+
+    function togglePasswordVisibility(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const isPassword = input.type === 'password';
+      input.type = isPassword ? 'text' : 'password';
+      const icon = btn ? btn.querySelector('i') : null;
+      if (icon) {
+        icon.classList.toggle('fa-eye', !isPassword);
+        icon.classList.toggle('fa-eye-slash', isPassword);
+      }
+    }
 
     function getSavedUser() {
       try { return JSON.parse(localStorage.getItem(KEY_USER) || 'null'); } catch { return null; }
