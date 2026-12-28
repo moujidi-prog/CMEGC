@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CMEGC — Examens, TP &amp; PFE (Correction IA)</title>
+  <title>CMEGC — Correction d'Examens par IA</title>
   <meta name="theme-color" content="#0d1b2a" />
   <link rel="icon" type="image/svg+xml" href="./icon_cmegc.svg" />
   <link rel="apple-touch-icon" href="./icon_cmegc.svg" />
@@ -22,12 +22,11 @@
       --text-main: #eef2f6;
       --text-muted: #cbd5e1;
       --emerald: #10b981;
-      --emerald-dark: #059669;
       --amber: #f59e0b;
     }
     * { box-sizing: border-box; }
-    html { font-size: 19px; }
-    @media (max-width: 768px) { html { font-size: 17px; } }
+    html { font-size: 18px; }
+    @media (max-width: 768px) { html { font-size: 16px; } }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
@@ -46,7 +45,7 @@
       border: 1px solid var(--border-soft);
       color: var(--text-main);
       border-radius: 12px;
-      padding: 0.65rem 0.9rem;
+      padding: 0.6rem 0.85rem;
       outline: none;
     }
     .inp:focus { border-color: var(--emerald); }
@@ -55,9 +54,8 @@
       color: #050c16;
       font-weight: 800;
       border-radius: 12px;
-      padding: 0.65rem 1rem;
+      padding: 0.6rem 1rem;
       cursor: pointer;
-      transition: filter .15s;
     }
     .btn-primary:hover { filter: brightness(1.08); }
     .btn-sec {
@@ -66,7 +64,7 @@
       border: 1px solid var(--border-soft);
       font-weight: 600;
       border-radius: 12px;
-      padding: 0.55rem 0.9rem;
+      padding: 0.5rem 0.85rem;
       cursor: pointer;
     }
     .btn-sec:hover { border-color: var(--emerald); }
@@ -76,7 +74,7 @@
       border: 1px solid #7f1d1d;
       font-weight: 600;
       border-radius: 12px;
-      padding: 0.55rem 0.9rem;
+      padding: 0.5rem 0.85rem;
       cursor: pointer;
     }
     .hidden { display: none !important; }
@@ -85,9 +83,69 @@
       color: #050c16 !important;
       font-weight: 800 !important;
     }
+    .tool-active-v {
+      background: #10b981 !important;
+      color: #050c16 !important;
+      border-color: #34d399 !important;
+      font-weight: 900 !important;
+    }
+    .tool-active-0 {
+      background: #ef4444 !important;
+      color: #ffffff !important;
+      border-color: #fca5a5 !important;
+      font-weight: 900 !important;
+    }
     .student-row.active {
       border-color: var(--emerald) !important;
       background: rgba(16, 185, 129, 0.14) !important;
+    }
+    .stamp-v {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.2);
+      border: 2px solid #10b981;
+      color: #34d399;
+      font-weight: 900;
+      font-size: 1rem;
+    }
+    .stamp-0 {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.2);
+      border: 2px solid #ef4444;
+      color: #f87171;
+      font-weight: 900;
+      font-size: 1rem;
+    }
+    .canvas-stamp {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-weight: 900;
+      font-size: 1.5rem;
+      line-height: 1;
+      padding: 4px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
+    .canvas-stamp-v {
+      color: #059669;
+      background: rgba(236, 253, 245, 0.92);
+      border: 3px solid #10b981;
+    }
+    .canvas-stamp-0 {
+      color: #dc2626;
+      background: rgba(254, 242, 242, 0.92);
+      border: 3px solid #ef4444;
     }
     #toast {
       position: fixed;
@@ -127,7 +185,6 @@
 </head>
 <body>
 
-  <!-- TOAST & LOADING -->
   <div id="toast" class="hidden"></div>
   <div id="loading-overlay" class="hidden">
     <div class="spinner"></div>
@@ -140,92 +197,69 @@
       <div class="flex flex-col items-center text-center mb-6">
         <img src="./icon_cmegc.svg" alt="CMEGC" class="w-20 h-20 mb-3 rounded-2xl shadow-lg" />
         <h1 class="text-2xl font-extrabold tracking-wide text-white">CMEGC</h1>
-        <p class="text-xs font-bold tracking-widest uppercase text-amber-400 mt-1">EXAMENS &amp; TP · CONNEXION</p>
+        <p class="text-xs font-bold tracking-widest uppercase text-amber-400 mt-1">CORRECTION D'EXAMENS · IA</p>
       </div>
 
       <div id="auth-msg" class="hidden mb-4 p-3 rounded-xl text-sm font-semibold"></div>
 
-      <!-- Vue Email -->
       <div id="auth-view-email" class="space-y-4">
         <div>
           <label class="block text-xs font-bold uppercase text-emerald-300 mb-1">Email académique</label>
-          <input id="auth-email" type="email" class="inp" placeholder="prenom.nom@ump.ac.ma" value="" />
+          <input id="auth-email" type="email" class="inp" placeholder="prenom.nom@ump.ac.ma" />
         </div>
         <button onclick="handleSendCode()" class="btn-primary w-full">Continuer</button>
         <div class="text-center text-xs text-slate-300">
-          Vous avez déjà un compte ? <button onclick="showAuthView('login')" class="text-emerald-400 font-bold underline">Se connecter</button>
+          Déjà un compte ? <button onclick="showAuthView('login')" class="text-emerald-400 font-bold underline">Se connecter</button>
         </div>
       </div>
 
-      <!-- Vue Code OTP -->
       <div id="auth-view-otp" class="hidden space-y-4">
-        <p class="text-sm text-slate-300">Code de vérification (demo locale) pour <b id="otp-email-label" class="text-emerald-300"></b> : <b id="otp-demo-code" class="text-amber-400"></b></p>
-        <div>
-          <label class="block text-xs font-bold uppercase text-emerald-300 mb-1">Code à 6 chiffres</label>
-          <input id="auth-otp-input" type="text" maxlength="6" class="inp text-center tracking-widest font-bold" placeholder="123456" />
-        </div>
+        <p class="text-sm text-slate-300">Code pour <b id="otp-email-label" class="text-emerald-300"></b> : <b id="otp-demo-code" class="text-amber-400"></b></p>
+        <input id="auth-otp-input" type="text" maxlength="6" class="inp text-center tracking-widest font-bold" placeholder="123456" />
         <button onclick="handleVerifyCode()" class="btn-primary w-full">Vérifier le code</button>
         <button onclick="showAuthView('email')" class="btn-sec w-full text-sm">Retour</button>
       </div>
 
-      <!-- Vue Création Mot de passe -->
       <div id="auth-view-setpass" class="hidden space-y-4">
-        <div>
-          <label class="block text-xs font-bold uppercase text-emerald-300 mb-1">Nouveau mot de passe</label>
-          <div class="relative">
-            <input id="new-pass" type="password" class="inp pr-11" placeholder="••••••••" />
-            <button type="button" onclick="togglePasswordVisibility('new-pass', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-300">
-              <i class="fa-solid fa-eye"></i>
-            </button>
-          </div>
+        <div class="relative">
+          <input id="new-pass" type="password" class="inp pr-11" placeholder="Nouveau mot de passe" />
+          <button type="button" onclick="togglePasswordVisibility('new-pass', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><i class="fa-solid fa-eye"></i></button>
         </div>
-        <div>
-          <label class="block text-xs font-bold uppercase text-emerald-300 mb-1">Confirmer le mot de passe</label>
-          <div class="relative">
-            <input id="confirm-pass" type="password" class="inp pr-11" placeholder="••••••••" />
-            <button type="button" onclick="togglePasswordVisibility('confirm-pass', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-300">
-              <i class="fa-solid fa-eye"></i>
-            </button>
-          </div>
+        <div class="relative">
+          <input id="confirm-pass" type="password" class="inp pr-11" placeholder="Confirmer le mot de passe" />
+          <button type="button" onclick="togglePasswordVisibility('confirm-pass', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><i class="fa-solid fa-eye"></i></button>
         </div>
         <button onclick="handleSetPassword()" class="btn-primary w-full">Enregistrer et entrer</button>
       </div>
 
-      <!-- Vue Login -->
       <div id="auth-view-login" class="hidden space-y-4">
         <div class="flex items-center justify-between bg-[#0a1624] border border-[#1f3a56] rounded-xl px-3 py-2 text-sm">
           <span class="truncate"><i class="fa-solid fa-user-check text-emerald-400 mr-2"></i><b id="login-email-label"></b></span>
-          <button onclick="forgetEmail()" class="text-xs underline text-slate-300 hover:text-emerald-300 ml-2">Changer</button>
+          <button onclick="showAuthView('email')" class="text-xs underline text-slate-300 ml-2">Changer</button>
         </div>
-        <div>
-          <label class="block text-xs font-bold uppercase text-emerald-300 mb-1">Mot de passe</label>
-          <div class="relative">
-            <input id="login-pass" type="password" class="inp pr-11" placeholder="••••••••" />
-            <button type="button" onclick="togglePasswordVisibility('login-pass', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-300">
-              <i class="fa-solid fa-eye"></i>
-            </button>
-          </div>
+        <div class="relative">
+          <input id="login-pass" type="password" class="inp pr-11" placeholder="Mot de passe" />
+          <button type="button" onclick="togglePasswordVisibility('login-pass', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><i class="fa-solid fa-eye"></i></button>
         </div>
         <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
-          <input id="remember-me" type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
-          Se rappeler de moi
+          <input id="remember-me" type="checkbox" checked class="accent-emerald-500 w-4 h-4" /> Se rappeler de moi
         </label>
         <button onclick="handleLogin()" class="btn-primary w-full">Se connecter</button>
-        <div class="flex items-center justify-between text-xs pt-1">
-          <button onclick="resetPasswordFlow()" class="text-amber-400 font-semibold hover:underline">Mot de passe oublié ?</button>
-          <button onclick="showAuthView('email')" class="text-emerald-400 font-semibold hover:underline">S'inscrire</button>
+        <div class="flex justify-between text-xs">
+          <button onclick="resetPasswordFlow()" class="text-amber-400 hover:underline">Mot de passe oublié ?</button>
+          <button onclick="showAuthView('email')" class="text-emerald-400 hover:underline">S'inscrire</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- 2. ÉCRAN SESSION & MODULE -->
+  <!-- 2. ÉCRAN SESSION -->
   <div id="session-screen" class="hidden min-h-screen flex items-center justify-center p-4">
     <div class="card w-full max-w-lg p-6 md:p-8 space-y-5">
       <div class="flex items-center gap-3">
         <img src="./icon_cmegc.svg" alt="CMEGC" class="w-12 h-12 rounded-xl" />
         <div>
-          <h2 class="text-xl font-extrabold text-white">Ouvrir une session</h2>
+          <h2 class="text-xl font-extrabold text-white">Session d'examen</h2>
           <p id="session-user-email" class="text-xs text-emerald-400 font-semibold"></p>
         </div>
       </div>
@@ -239,13 +273,12 @@
           <input id="sess-module-inp" type="text" class="inp" value="SÉDIMENTOLOGIE" />
         </div>
       </div>
-      <button onclick="handleStartSession()" class="btn-primary w-full">Ouvrir l'espace de correction</button>
+      <button onclick="handleStartSession()" class="btn-primary w-full">Ouvrir la correction d'examen</button>
     </div>
   </div>
 
   <!-- 3. APPLICATION PRINCIPALE -->
   <div id="app-screen" class="hidden max-w-7xl mx-auto p-3 md:p-5 space-y-4">
-    <!-- Header -->
     <header class="card p-3 md:p-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <img src="./icon_cmegc.svg" alt="CMEGC" class="w-11 h-11 rounded-xl shrink-0" />
@@ -257,46 +290,43 @@
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <span id="drive-status-badge" class="hidden text-xs px-2 py-1 rounded-lg bg-emerald-900/50 text-emerald-300 border border-emerald-700"></span>
+        <span id="autosave-badge" class="text-xs px-2 py-1 rounded-lg bg-emerald-900/50 text-emerald-300 border border-emerald-700"><i class="fa-solid fa-floppy-disk mr-1"></i>Sauvegarde auto ON</span>
         <button onclick="openSessionScreen()" class="btn-sec text-xs"><i class="fa-solid fa-sliders mr-1"></i>Session</button>
-        <button onclick="handleLogout()" class="btn-danger text-xs" title="Déconnexion"><i class="fa-solid fa-right-from-bracket"></i></button>
+        <button onclick="handleLogout()" class="btn-danger text-xs"><i class="fa-solid fa-right-from-bracket"></i></button>
       </div>
     </header>
 
-    <!-- Navigation Tabs -->
     <nav class="flex flex-wrap gap-2">
-      <button id="nav-scan" onclick="switchTab('scan')" class="btn-sec tab-active text-sm"><i class="fa-solid fa-camera mr-1"></i>Appel &amp; Scan</button>
-      <button id="nav-notes" onclick="switchTab('notes')" class="btn-sec text-sm"><i class="fa-solid fa-table mr-1"></i>Notes</button>
-      <button id="nav-config" onclick="switchTab('config')" class="btn-sec text-sm"><i class="fa-solid fa-gear mr-1"></i>Barème &amp; API</button>
+      <button id="nav-scan" onclick="switchTab('scan')" class="btn-sec tab-active text-sm"><i class="fa-solid fa-camera mr-1"></i>Copies &amp; Scan</button>
+      <button id="nav-notes" onclick="switchTab('notes')" class="btn-sec text-sm"><i class="fa-solid fa-table mr-1"></i>Notes &amp; Archives</button>
+      <button id="nav-config" onclick="switchTab('config')" class="btn-sec text-sm"><i class="fa-solid fa-gear mr-1"></i>Barème, Modèles &amp; API</button>
     </nav>
 
-    <!-- ONGLET 1 : APPEL & SCAN -->
+    <!-- ONGLET 1 : COPIES & SCAN -->
     <section id="tab-scan" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <!-- Colonne Gauche : Liste étudiants -->
       <div class="lg:col-span-4 card p-4 flex flex-col gap-3 max-h-[82vh]">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="font-extrabold text-sm uppercase tracking-wide text-emerald-300">Étudiants (<span id="students-count">0</span>)</h2>
+          <h2 class="font-extrabold text-sm uppercase text-emerald-300">Étudiants (<span id="students-count">0</span>)</h2>
           <div class="flex gap-1.5">
             <label class="btn-sec text-xs cursor-pointer">
-              <i class="fa-solid fa-file-excel mr-1"></i>+ Importer
+              <i class="fa-solid fa-file-excel mr-1"></i>+ Excel
               <input id="excel-upload" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportStudents(event)" />
             </label>
-            <button onclick="promptAddStudent()" class="btn-sec text-xs" title="Ajouter un étudiant">+</button>
+            <button onclick="promptAddStudent()" class="btn-sec text-xs">+</button>
           </div>
         </div>
         <div id="students-list" class="overflow-y-auto space-y-2 pr-1 flex-1"></div>
       </div>
 
-      <!-- Colonne Droite : Étudiant actif & Scan -->
       <div class="lg:col-span-8 card p-4 md:p-5 space-y-4">
-        <!-- Modes -->
-        <div class="flex flex-wrap gap-2">
-          <button id="mode-exam" onclick="setMode('exam')" class="btn-sec text-xs"><i class="fa-solid fa-camera mr-1"></i>Examen (Caméra)</button>
-          <button id="mode-tp" onclick="setMode('tp')" class="btn-sec text-xs"><i class="fa-solid fa-flask mr-1"></i>Rapport TP (3–15)</button>
-          <button id="mode-pfe" onclick="setMode('pfe')" class="btn-sec text-xs"><i class="fa-solid fa-book mr-1"></i>Terrain / PFE</button>
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-[#0a1624] border border-[#1f3a56] rounded-xl p-2.5">
+          <span class="text-xs font-bold uppercase text-amber-400"><i class="fa-solid fa-scale-balanced mr-1"></i>Méthode de notation :</span>
+          <div class="flex gap-2">
+            <button id="grade-mode-bareme" onclick="setGradingMode('bareme')" class="btn-sec text-xs">Par barème (/20)</button>
+            <button id="grade-mode-count" onclick="setGradingMode('count')" class="btn-sec text-xs">Par nb de réponses justes</button>
+          </div>
         </div>
 
-        <!-- Carte Étudiant Actif -->
         <div class="bg-[#0a1624] border border-[#1f3a56] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p class="text-xs text-slate-400 font-bold uppercase">Étudiant actif</p>
@@ -305,56 +335,56 @@
           </div>
           <div class="text-right">
             <div id="active-student-score" class="text-2xl font-extrabold text-emerald-400">--</div>
-            <p id="active-student-status" class="text-xs text-slate-300">En attente</p>
+            <p id="active-student-status" class="text-xs text-slate-300">NON_CORRIGE</p>
           </div>
         </div>
 
-        <!-- Binôme / Trinôme (UNIQUEMENT en mode TP) -->
-        <div id="tp-group-controls" class="hidden space-y-2">
-          <button onclick="extractGroupFromCover()" class="btn-sec text-sm border-amber-500/60 text-amber-300 w-full sm:w-auto">
-            <i class="fa-solid fa-users mr-2"></i>Extraire binôme / trinôme (page de garde)
-          </button>
-          <div id="active-group-box" class="hidden p-3 rounded-xl bg-emerald-900/30 border border-emerald-700 text-sm text-emerald-200 font-semibold"></div>
-        </div>
-
-        <!-- Acquisition Double : Caméra + PDF/Images -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label class="card p-4 text-center cursor-pointer border-emerald-500/60 hover:bg-emerald-900/20 transition flex flex-col items-center justify-center gap-1">
+          <label class="card p-4 text-center cursor-pointer border-emerald-500/60 hover:bg-emerald-900/20 flex flex-col items-center justify-center gap-1">
             <i class="fa-solid fa-camera text-2xl text-emerald-400"></i>
             <span class="font-bold text-sm text-white">Prendre photo (Caméra)</span>
-            <span class="text-xs text-slate-300">Capture directe de la copie manuscrite</span>
+            <span class="text-xs text-slate-300">Copie d'examen manuscrite</span>
             <input id="camera-upload" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFilesSelected(event)" />
           </label>
-          <label class="card p-4 text-center cursor-pointer border-dashed border-amber-500/50 hover:bg-amber-900/15 transition flex flex-col items-center justify-center gap-1">
+          <label class="card p-4 text-center cursor-pointer border-dashed border-amber-500/50 hover:bg-amber-900/15 flex flex-col items-center justify-center gap-1">
             <i class="fa-solid fa-cloud-arrow-up text-2xl text-amber-400"></i>
             <span class="font-bold text-sm text-white">Télécharger PDF / Images</span>
-            <span class="text-xs text-slate-300">Auto-extraction 6 pages représentatives</span>
+            <span class="text-xs text-slate-300">Auto-compression 6 pages max</span>
             <input id="file-upload" type="file" accept="image/*,application/pdf" multiple class="hidden" onchange="handleFilesSelected(event)" />
           </label>
         </div>
 
-        <!-- Bandeau Fichier chargé -->
         <div id="loaded-file-box" class="hidden flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-emerald-900/25 border border-emerald-700">
-          <span class="text-sm font-semibold truncate"><i class="fa-solid fa-file-lines text-emerald-400 mr-2"></i><span id="loaded-file-name"></span></span>
+          <div class="truncate">
+            <span class="text-sm font-semibold"><i class="fa-solid fa-file-lines text-emerald-400 mr-2"></i><span id="loaded-file-name"></span></span>
+            <div id="loaded-file-tag" class="text-[11px] text-amber-300 font-mono"></div>
+          </div>
           <div class="flex gap-2">
-            <button onclick="openFilePreview(state.activeIndex)" class="btn-primary text-xs"><i class="fa-solid fa-eye mr-1"></i>Voir copie / PDF</button>
+            <button onclick="openFilePreview(state.activeIndex)" class="btn-primary text-xs"><i class="fa-solid fa-stamp mr-1"></i>Visionner &amp; Tamponner (V / 0)</button>
             <button onclick="clearCurrentPages()" class="btn-danger text-xs">Effacer</button>
           </div>
         </div>
 
-        <!-- Actions de correction -->
         <div class="flex flex-wrap gap-2">
-          <button onclick="gradeCurrentStudent()" class="btn-primary flex-1"><i class="fa-solid fa-pen-to-square mr-2"></i>Corriger IA</button>
+          <button onclick="gradeCurrentStudent()" class="btn-primary flex-1"><i class="fa-solid fa-wand-magic-sparkles mr-2"></i>Corriger IA (Tampons V / 0)</button>
           <button onclick="markAbsentNext()" class="btn-danger">Absent — Suivant</button>
-          <button onclick="gradeAllReady()" class="btn-sec">Corriger tout maintenant</button>
+          <button onclick="gradeAllReady()" class="btn-sec">Corriger tout</button>
         </div>
 
-        <!-- Résumé par critère -->
-        <div id="active-criteria-summary" class="hidden bg-[#0a1624] border border-[#1f3a56] rounded-xl p-3 space-y-2 text-sm"></div>
+        <!-- Ajout rapide manuel de tampons V / 0 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-[#0a1624] border border-[#1f3a56] rounded-xl p-3">
+          <span class="text-xs font-bold text-slate-300">Ajout rapide manuel :</span>
+          <div class="flex gap-2">
+            <button onclick="addQuickQuestionStamp('V')" class="btn-sec text-xs text-emerald-300 border-emerald-600">+ Ajouter <b>V</b></button>
+            <button onclick="addQuickQuestionStamp('0')" class="btn-sec text-xs text-rose-300 border-rose-600">+ Ajouter <b>0</b></button>
+          </div>
+        </div>
+
+        <div id="active-questions-box" class="hidden bg-[#0a1624] border border-[#1f3a56] rounded-xl p-4 space-y-2"></div>
       </div>
     </section>
 
-    <!-- ONGLET 2 : NOTES -->
+    <!-- ONGLET 2 : NOTES & ARCHIVES -->
     <section id="tab-notes" class="hidden space-y-4">
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div class="card p-3 text-center"><p class="text-xs text-slate-400 uppercase font-bold">Corrigés</p><p id="stat-graded" class="text-2xl font-extrabold text-emerald-400">0</p></div>
@@ -365,8 +395,8 @@
 
       <div class="flex flex-wrap gap-2">
         <button onclick="exportCsv()" class="btn-primary text-xs"><i class="fa-solid fa-file-csv mr-1"></i>Export CSV Excel</button>
-        <button onclick="exportAllReportsHtml()" class="btn-sec text-xs"><i class="fa-solid fa-file-lines mr-1"></i>Rapport global HTML</button>
-        <button onclick="exportSessionJson()" class="btn-sec text-xs"><i class="fa-solid fa-download mr-1"></i>Sauvegarde JSON</button>
+        <button onclick="exportAllReportsHtml()" class="btn-sec text-xs"><i class="fa-solid fa-file-lines mr-1"></i>Rapport global (V / 0)</button>
+        <button onclick="exportSessionJson()" class="btn-sec text-xs"><i class="fa-solid fa-download mr-1"></i>Archive JSON</button>
         <label class="btn-sec text-xs cursor-pointer">
           <i class="fa-solid fa-upload mr-1"></i>Charger JSON
           <input id="json-upload" type="file" accept=".json" class="hidden" onchange="importSessionJson(event)" />
@@ -378,10 +408,10 @@
           <thead class="bg-[#0a1624] text-emerald-300 text-xs uppercase">
             <tr>
               <th class="p-3">Apogée</th>
-              <th class="p-3">Nom</th>
+              <th class="p-3">Nom &amp; Indice fichier</th>
               <th class="p-3">Statut</th>
               <th class="p-3">Note</th>
-              <th class="p-3">Commentaire</th>
+              <th class="p-3">V / 0</th>
               <th class="p-3 text-right">Actions</th>
             </tr>
           </thead>
@@ -390,80 +420,65 @@
       </div>
     </section>
 
-    <!-- ONGLET 3 : BARÈME & API -->
+    <!-- ONGLET 3 : BARÈME, MODÈLES & API -->
     <section id="tab-config" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <!-- Barème + Sujet/Corrigé Examen -->
       <div class="space-y-4">
         <div class="card p-4 space-y-3">
-          <h2 class="font-extrabold text-white">Barème actif (<span id="cfg-mode-label"></span>)</h2>
-          <div id="criteria-list" class="space-y-2 text-sm"></div>
-        </div>
-
-        <div id="exam-ref-box" class="card p-4 space-y-3">
-          <h2 class="font-extrabold text-amber-400">Sujet &amp; Corrigé type (Examen)</h2>
+          <h2 class="font-extrabold text-white">Paramètres de notation</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Note maximale (ex: 20)</label>
+              <input id="cfg-max-score" type="number" class="inp text-sm" value="20" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Nb total de questions (si mode nb justes)</label>
+              <input id="cfg-total-q" type="number" class="inp text-sm" value="10" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Sujet / Corrigé type de l'examen</label>
+            <textarea id="exam-correction-text" rows="4" class="inp text-xs" placeholder="Collez ou décrivez ici le corrigé type / barème détaillé de l'examen..."></textarea>
+          </div>
           <div class="flex flex-wrap gap-2">
             <label class="btn-sec text-xs cursor-pointer">
-              Importer Sujet / Corrigé (PDF/Image)
+              Importer Sujet/Corrigé (PDF/Img)
               <input id="exam-ref-upload" type="file" accept="image/*,application/pdf" class="hidden" onchange="handleExamRefFile(event)" />
             </label>
-            <button onclick="extractExamCorrection()" class="btn-sec text-xs text-emerald-300 border-emerald-600">Extraire la correction avec IA</button>
+            <button onclick="extractExamCorrection()" class="btn-sec text-xs text-emerald-300">Extraire corrigé IA</button>
+            <button onclick="saveExamCorrection()" class="btn-primary text-xs">Sauvegarder</button>
           </div>
-          <p id="exam-ref-status" class="text-xs text-slate-300">Aucun fichier de référence chargé.</p>
-          <textarea id="exam-correction-text" rows="5" class="inp text-xs" placeholder="Collez ou extrayez ici le corrigé type de l'examen..."></textarea>
-          <button onclick="saveExamCorrection()" class="btn-primary text-xs">Sauvegarder la correction dans le barème</button>
+        </div>
+
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-extrabold text-amber-400">Copies modèles de l'enseignant (max 3)</h2>
+            <label class="btn-primary text-xs cursor-pointer">
+              <i class="fa-solid fa-plus mr-1"></i>Ajouter modèle
+              <input id="model-copy-upload" type="file" accept="image/*,application/pdf" class="hidden" onchange="handleAddModelCopy(event)" />
+            </label>
+          </div>
+          <p class="text-xs text-slate-300">Importez 2 à 3 copies que vous avez déjà corrigées : l'IA s'en servira comme référence.</p>
+          <div id="model-copies-list" class="space-y-2"></div>
         </div>
       </div>
 
-      <!-- Configuration Multi-API & Google Drive -->
       <div class="space-y-4">
         <div class="card p-4 space-y-3">
           <h2 class="font-extrabold text-white">Configuration Supabase &amp; Clés IA</h2>
-          <p class="text-xs text-emerald-300">Espace isolé pour : <b id="cfg-teacher-email"></b></p>
-          <div>
-            <label class="block text-xs text-slate-300 mb-1">Supabase Project URL</label>
-            <input id="cfg-supa-url" type="text" class="inp text-xs" placeholder="https://xxxx.supabase.co" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-300 mb-1">Supabase Clé publique (anon)</label>
-            <input id="cfg-supa-key" type="text" class="inp text-xs" placeholder="eyJ..." />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-300 mb-1">Clé API Gemini (optionnel direct)</label>
-            <input id="cfg-gemini-key" type="password" class="inp text-xs" placeholder="AIza..." />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-300 mb-1">Clé API Groq (secours #1)</label>
-            <input id="cfg-groq-key" type="password" class="inp text-xs" placeholder="gsk_..." />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-300 mb-1">Clé API OpenRouter (secours #2)</label>
-            <input id="cfg-openrouter-key" type="password" class="inp text-xs" placeholder="sk-or-..." />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-300 mb-1">Clé API Mistral (secours #3)</label>
-            <input id="cfg-mistral-key" type="password" class="inp text-xs" placeholder="..." />
-          </div>
+          <p class="text-xs text-emerald-300">Espace isolé : <b id="cfg-teacher-email"></b></p>
+          <input id="cfg-supa-url" type="text" class="inp text-xs" placeholder="Supabase Project URL" />
+          <input id="cfg-supa-key" type="text" class="inp text-xs" placeholder="Supabase Clé publique (anon)" />
+          <input id="cfg-gemini-key" type="password" class="inp text-xs" placeholder="Clé API Gemini (optionnel direct)" />
+          <input id="cfg-groq-key" type="password" class="inp text-xs" placeholder="Clé API Groq (secours #1)" />
+          <input id="cfg-openrouter-key" type="password" class="inp text-xs" placeholder="Clé API OpenRouter (secours #2)" />
+          <input id="cfg-mistral-key" type="password" class="inp text-xs" placeholder="Clé API Mistral (secours #3)" />
           <button onclick="saveApiConfig()" class="btn-primary w-full text-sm">Enregistrer ma configuration API</button>
-        </div>
-
-        <div class="card p-4 space-y-3">
-          <h2 class="font-extrabold text-white">Sauvegarde Google Drive</h2>
-          <div>
-            <label class="block text-xs text-slate-300 mb-1">Google OAuth Client ID</label>
-            <input id="cfg-drive-client-id" type="text" class="inp text-xs" placeholder="xxxx.apps.googleusercontent.com" />
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="saveDriveConfig()" class="btn-sec text-xs">Enregistrer ID</button>
-            <button onclick="connectGoogleDrive()" class="btn-primary text-xs">Connecter Drive</button>
-            <button onclick="syncToGoogleDrive()" class="btn-sec text-xs">Sauvegarder maintenant</button>
-            <button onclick="restoreFromGoogleDrive()" class="btn-sec text-xs">Restaurer</button>
-          </div>
         </div>
       </div>
     </section>
   </div>
 
-  <!-- MODALE DÉTAIL / VOIR -->
+  <!-- MODALE DÉTAIL -->
   <div id="detail-modal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-3">
     <div class="card w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -479,122 +494,104 @@
           <input id="modal-score-input" type="number" step="0.25" class="inp font-bold text-emerald-400" />
         </div>
         <div class="flex items-end">
-          <button onclick="openFilePreview(modalStudentIndex)" class="btn-sec w-full text-xs"><i class="fa-solid fa-eye mr-1"></i>Voir copie / PDF</button>
+          <button onclick="openFilePreview(modalStudentIndex)" class="btn-primary w-full text-xs"><i class="fa-solid fa-stamp mr-1"></i>Visionner &amp; Tamponner (V / 0)</button>
         </div>
       </div>
-      <div>
-        <label class="block text-xs text-slate-300 mb-1">Commentaire / Justification</label>
-        <textarea id="modal-feedback-input" rows="3" class="inp text-sm"></textarea>
-      </div>
-      <div id="modal-criteria-box" class="space-y-2 text-xs"></div>
+      <textarea id="modal-feedback-input" rows="2" class="inp text-sm" placeholder="Commentaire..."></textarea>
+      <div id="modal-questions-box" class="space-y-2 text-xs"></div>
       <div class="flex flex-wrap gap-2 justify-end">
-        <button onclick="downloadStudentReport(modalStudentIndex)" class="btn-sec text-xs"><i class="fa-solid fa-file-lines mr-1"></i>Rapport HTML</button>
+        <button onclick="downloadStudentReport(modalStudentIndex)" class="btn-sec text-xs"><i class="fa-solid fa-file-lines mr-1"></i>Télécharger rapport (V/0)</button>
         <button onclick="saveDetailModal()" class="btn-primary text-xs">Enregistrer</button>
       </div>
     </div>
   </div>
 
-  <!-- MODALE APERÇU PDF / IMAGE -->
-  <div id="preview-modal" class="hidden fixed inset-0 bg-black/85 z-50 flex flex-col p-3">
-    <div class="flex items-center justify-between mb-2">
-      <h3 id="preview-title" class="text-sm font-bold text-white truncate">Aperçu du document</h3>
-      <button onclick="closeFilePreview()" class="btn-danger text-xs">Fermer</button>
+  <!-- VISIONNEUR INTERACTIF DE COPIE + TAMPONS V / 0 -->
+  <div id="preview-modal" class="hidden fixed inset-0 bg-black/90 z-50 flex flex-col p-3 gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-[#13253a] border border-[#1f3a56] rounded-xl px-3 py-2">
+      <div class="min-w-0">
+        <h3 id="preview-title" class="text-sm font-extrabold text-white truncate">Visionneur</h3>
+        <p id="preview-counter" class="text-[11px] text-amber-300 font-bold">Cliquez sur la copie pour poser un tampon</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="tool-btn-v" onclick="setStampTool('V')" class="btn-sec tool-active-v text-xs px-3">Tampon V</button>
+        <button id="tool-btn-0" onclick="setStampTool('0')" class="btn-sec text-xs px-3">Tampon 0</button>
+        <button onclick="undoLastStamp()" class="btn-sec text-xs" title="Annuler dernier tampon"><i class="fa-solid fa-rotate-left"></i></button>
+        <button onclick="clearAllStamps()" class="btn-sec text-xs text-rose-300" title="Effacer tous les tampons"><i class="fa-solid fa-trash"></i></button>
+        <button onclick="closeFilePreview()" class="btn-danger text-xs">Fermer</button>
+      </div>
     </div>
-    <div id="preview-container" class="flex-1 bg-white rounded-xl overflow-hidden flex items-center justify-center"></div>
+
+    <div class="flex-1 bg-[#0a1624] rounded-xl overflow-auto relative flex items-center justify-center p-2">
+      <!-- Conteneur interactif pour Image (tampons positionnables) -->
+      <div id="preview-stage" class="relative inline-block max-w-full cursor-crosshair" onclick="handleStageClick(event)">
+        <img id="preview-img" src="" class="hidden max-w-full max-h-[80vh] rounded-lg select-none block" draggable="false" />
+        <div id="preview-stamps-layer" class="absolute inset-0"></div>
+      </div>
+
+      <!-- Conteneur pour PDF -->
+      <iframe id="preview-pdf" src="" class="hidden w-full h-full min-h-[75vh] bg-white rounded-lg border-0"></iframe>
+
+      <!-- Panneau latéral résumé V / 0 -->
+      <div id="preview-stamps-overlay" class="hidden absolute top-3 right-3 bg-[#0d1b2a]/92 border border-[#1f3a56] rounded-xl p-2.5 max-h-[82%] overflow-y-auto space-y-1.5 shadow-xl min-w-[140px]"></div>
+    </div>
   </div>
 
   <script>
-    // =========================================================================
-    // CONFIGURATION & ISOLATION MULTI-ENSEIGNANTS
-    // =========================================================================
     const OWNER_EMAIL = 'm.oujidi@ump.ac.ma';
     const DEFAULT_CFG = {
       supaUrl: 'https://rwmsfoupwrwopescuwnk.supabase.co',
       supaKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ3bXNmb3Vwd3J3b3Blc2N1d25rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNTg1NDksImV4cCI6MjExMzkzNDU0OX0.atg5JmwF8p_2v6eJ8d2zK7cR9xY1mN4qP6sT3uV5wX8',
-      geminiKey: '',
-      groqKey: '',
-      openrouterKey: '',
-      mistralKey: '',
-      driveClientId: ''
-    };
-
-    const CRITERIA_MAP = {
-      exam: [
-        { title: 'Exactitude scientifique', max: 8 },
-        { title: 'Raisonnement & démonstration', max: 6 },
-        { title: 'Clarté & rédaction', max: 6 }
-      ],
-      tp: [
-        { title: 'Socle de base (présence & rendu)', max: 3 },
-        { title: 'Granulométrie', max: 3 },
-        { title: 'Morphoscopie', max: 3 },
-        { title: 'Morphométrie', max: 3 },
-        { title: 'Figures sédimentaires', max: 3 }
-      ],
-      pfe: [
-        { title: 'Problématique & méthodologie', max: 6 },
-        { title: 'Résultats & interprétation', max: 8 },
-        { title: 'Présentation & bibliographie', max: 6 }
-      ]
+      geminiKey: '', groqKey: '', openrouterKey: '', mistralKey: ''
     };
 
     if (window.pdfjsLib) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
     let state = {
       sessionName: 'EXAMEN 2026',
       moduleName: 'SÉDIMENTOLOGIE',
-      mode: 'exam',
+      gradingMode: 'bareme',
+      maxScore: 20,
+      totalQuestions: 10,
       students: [],
       activeIndex: -1,
       examRefDataUrl: '',
       examRefName: '',
-      examCorrectionText: ''
+      examCorrectionText: '',
+      modelCopies: []
     };
     let modalStudentIndex = -1;
+    let previewStudentIndex = -1;
+    let currentStampTool = 'V';
     let pendingOtp = '';
     let pendingEmail = '';
-    let driveToken = '';
-    let driveSyncTimer = null;
 
-    function getSavedUser() {
-      try { return JSON.parse(localStorage.getItem('cmegc_user_v3') || 'null'); } catch { return null; }
-    }
-    function getCurrentTeacherEmail() {
-      const u = getSavedUser();
-      return (u && u.email ? u.email : '').trim().toLowerCase();
-    }
-    function getCfgKey() {
-      const em = getCurrentTeacherEmail();
-      return em ? `cmegc_cfg_v3__${em}` : 'cmegc_cfg_v3';
-    }
-    function getStateKey() {
-      const em = getCurrentTeacherEmail();
-      return em ? `cmegc_state_v3__${em}` : 'cmegc_state_v3';
-    }
+    function getSavedUser() { try { return JSON.parse(localStorage.getItem('cmegc_user_v3') || 'null'); } catch { return null; } }
+    function getCurrentTeacherEmail() { const u = getSavedUser(); return (u && u.email ? u.email : '').trim().toLowerCase(); }
+    function getCfgKey() { const em = getCurrentTeacherEmail(); return em ? `cmegc_cfg_v3__${em}` : 'cmegc_cfg_v3'; }
+    function getStateKey() { const em = getCurrentTeacherEmail(); return em ? `cmegc_exam_v4__${em}` : 'cmegc_exam_v4'; }
     function getCfg() {
       const em = getCurrentTeacherEmail();
       let saved = {};
       try { saved = JSON.parse(localStorage.getItem(getCfgKey()) || '{}'); } catch {}
-      const base = em === OWNER_EMAIL ? { ...DEFAULT_CFG } : {
-        supaUrl: '', supaKey: '', geminiKey: '', groqKey: '', openrouterKey: '', mistralKey: '', driveClientId: ''
-      };
+      const base = em === OWNER_EMAIL ? { ...DEFAULT_CFG } : { supaUrl: '', supaKey: '', geminiKey: '', groqKey: '', openrouterKey: '', mistralKey: '' };
       return { ...base, ...saved };
     }
     function normalizeSupaUrl(u) { return (u || '').trim().replace(/\/+$/, ''); }
+    function sanitizeFileName(name) { return (name || 'etudiant').replace(/[^a-zA-Z0-9_-]/g, '_'); }
 
-    // =========================================================================
-    // SAUVEGARDE RÉSILIENTE ANTI-QUOTA + GOOGLE DRIVE
-    // =========================================================================
+    function buildSavedCopyName(student, isCorrected) {
+      const base = sanitizeFileName(student.name);
+      const code = student.code ? '_' + sanitizeFileName(student.code) : '';
+      return `${base}${code}_${isCorrected ? 'CORRIGE' : 'NON_CORRIGE'}`;
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(getStateKey());
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          state = { ...state, ...parsed };
-        }
+        if (raw) state = { ...state, ...JSON.parse(raw) };
       } catch {}
     }
     function saveState() {
@@ -602,111 +599,21 @@
       try {
         localStorage.setItem(key, JSON.stringify(state));
       } catch {
-        // Fallback léger sans DataURLs lourdes
         const slim = {
           ...state,
           examRefDataUrl: '',
-          students: (state.students || []).map(s => ({ ...s, coverDataUrl: '', pageUrls: [] }))
+          modelCopies: (state.modelCopies || []).map(m => ({ ...m, dataUrl: '' })),
+          students: (state.students || []).map(s => ({ ...s, coverDataUrl: '' }))
         };
         try { localStorage.setItem(key, JSON.stringify(slim)); } catch {}
       }
-      scheduleGoogleDriveAutoSync();
+      const b = document.getElementById('autosave-badge');
+      if (b) b.innerHTML = `<i class="fa-solid fa-check mr-1"></i>Sauvé ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
     }
 
-    function saveDriveConfig() {
-      const cfg = getCfg();
-      cfg.driveClientId = document.getElementById('cfg-drive-client-id').value.trim();
-      localStorage.setItem(getCfgKey(), JSON.stringify(cfg));
-      showToast('Client ID Google Drive enregistré.', 'ok');
-    }
-    function updateDriveBadge(msg) {
-      const b = document.getElementById('drive-status-badge');
-      if (!b) return;
-      b.textContent = msg;
-      b.classList.remove('hidden');
-    }
-    function connectGoogleDrive() {
-      const clientId = getCfg().driveClientId;
-      if (!clientId) return showToast('Renseignez d’abord votre Google OAuth Client ID.', 'err');
-      if (!window.google || !google.accounts || !google.accounts.oauth2) {
-        return showToast('SDK Google indisponible.', 'err');
-      }
-      const tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: 'https://www.googleapis.com/auth/drive.file',
-        callback: (resp) => {
-          if (resp.access_token) {
-            driveToken = resp.access_token;
-            updateDriveBadge('Drive connecté');
-            showToast('Google Drive connecté.', 'ok');
-          }
-        }
-      });
-      tokenClient.requestAccessToken();
-    }
-    async function findGoogleDriveBackupFileId() {
-      if (!driveToken) return null;
-      const q = encodeURIComponent("name='CMEGC_Backup.json' and trashed=false");
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
-        headers: { Authorization: `Bearer ${driveToken}` }
-      });
-      const data = await res.json();
-      return data.files && data.files[0] ? data.files[0].id : null;
-    }
-    function scheduleGoogleDriveAutoSync() {
-      if (!driveToken) return;
-      clearTimeout(driveSyncTimer);
-      driveSyncTimer = setTimeout(() => syncToGoogleDrive(true), 2500);
-    }
-    async function syncToGoogleDrive(silent = false) {
-      if (!driveToken) return !silent && showToast('Connectez Google Drive d’abord.', 'err');
-      try {
-        const fileId = await findGoogleDriveBackupFileId();
-        const payload = JSON.stringify({ state, exportedAt: new Date().toISOString() });
-        const metadata = { name: 'CMEGC_Backup.json', mimeType: 'application/json' };
-        const form = new FormData();
-        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-        form.append('file', new Blob([payload], { type: 'application/json' }));
-        const url = fileId
-          ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart`
-          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-        const res = await fetch(url, {
-          method: fileId ? 'PATCH' : 'POST',
-          headers: { Authorization: `Bearer ${driveToken}` },
-          body: form
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        updateDriveBadge('Drive sync OK');
-        if (!silent) showToast('Sauvegarde Google Drive réussie.', 'ok');
-      } catch (e) {
-        if (!silent) showToast('Erreur Drive : ' + e.message, 'err');
-      }
-    }
-    async function restoreFromGoogleDrive() {
-      if (!driveToken) return showToast('Connectez Google Drive d’abord.', 'err');
-      try {
-        const fileId = await findGoogleDriveBackupFileId();
-        if (!fileId) return showToast('Aucune sauvegarde CMEGC_Backup.json trouvée.', 'err');
-        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
-          headers: { Authorization: `Bearer ${driveToken}` }
-        });
-        const data = await res.json();
-        if (data && data.state) {
-          state = { ...state, ...data.state };
-          saveState();
-          renderAll();
-          showToast('Session restaurée depuis Google Drive.', 'ok');
-        }
-      } catch (e) {
-        showToast('Erreur restauration : ' + e.message, 'err');
-      }
-    }
-
-    // =========================================================================
-    // AUTHENTIFICATION + ŒIL MOT DE PASSE
-    // =========================================================================
-    function togglePasswordVisibility(inputId, btn) {
-      const inp = document.getElementById(inputId);
+    // AUTH
+    function togglePasswordVisibility(id, btn) {
+      const inp = document.getElementById(id);
       if (!inp) return;
       const isPass = inp.type === 'password';
       inp.type = isPass ? 'text' : 'password';
@@ -717,28 +624,21 @@
       try {
         const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
         return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-      } catch {
-        return btoa(unescape(encodeURIComponent(str)));
-      }
+      } catch { return btoa(unescape(encodeURIComponent(str))); }
     }
     function showAuthView(v) {
-      ['email', 'otp', 'setpass', 'login'].forEach(id => {
-        document.getElementById('auth-view-' + id).classList.toggle('hidden', id !== v);
-      });
+      ['email', 'otp', 'setpass', 'login'].forEach(id => document.getElementById('auth-view-' + id).classList.toggle('hidden', id !== v));
       document.getElementById('auth-msg').classList.add('hidden');
     }
-    function showAuthMsg(msg, isErr = true) {
+    function showAuthMsg(msg) {
       const el = document.getElementById('auth-msg');
       el.textContent = msg;
-      el.className = `mb-4 p-3 rounded-xl text-sm font-semibold ${isErr ? 'bg-rose-950 text-rose-200 border border-rose-700' : 'bg-emerald-950 text-emerald-200 border border-emerald-700'}`;
+      el.className = 'mb-4 p-3 rounded-xl text-sm font-semibold bg-rose-950 text-rose-200 border border-rose-700';
       el.classList.remove('hidden');
-    }
-    function forgetEmail() {
-      showAuthView('email');
     }
     function handleSendCode() {
       const em = document.getElementById('auth-email').value.trim().toLowerCase();
-      if (!em || !em.includes('@')) return showAuthMsg('Veuillez saisir un email académique valide.');
+      if (!em || !em.includes('@')) return showAuthMsg('Email invalide.');
       pendingEmail = em;
       pendingOtp = String(Math.floor(100000 + Math.random() * 900000));
       document.getElementById('otp-email-label').textContent = em;
@@ -746,26 +646,20 @@
       showAuthView('otp');
     }
     function handleVerifyCode() {
-      const code = document.getElementById('auth-otp-input').value.trim();
-      if (code !== pendingOtp) return showAuthMsg('Code incorrect.');
+      if (document.getElementById('auth-otp-input').value.trim() !== pendingOtp) return showAuthMsg('Code incorrect.');
       showAuthView('setpass');
     }
     async function handleSetPassword() {
       const p1 = document.getElementById('new-pass').value;
       const p2 = document.getElementById('confirm-pass').value;
-      if (!p1 || p1.length < 4) return showAuthMsg('Mot de passe trop court (min 4 caractères).');
-      if (p1 !== p2) return showAuthMsg('Les mots de passe ne correspondent pas.');
-      const hash = await hashPassword(p1);
-      const user = { email: pendingEmail, hash, remember: true };
-      localStorage.setItem('cmegc_user_v3', JSON.stringify(user));
+      if (p1.length < 4 || p1 !== p2) return showAuthMsg('Vérifiez le mot de passe.');
+      localStorage.setItem('cmegc_user_v3', JSON.stringify({ email: pendingEmail, hash: await hashPassword(p1), remember: true }));
       openSessionScreen();
     }
     async function handleLogin() {
       const u = getSavedUser();
       if (!u) return showAuthView('email');
-      const p = document.getElementById('login-pass').value;
-      const hash = await hashPassword(p);
-      if (hash !== u.hash) return showAuthMsg('Mot de passe incorrect.');
+      if (await hashPassword(document.getElementById('login-pass').value) !== u.hash) return showAuthMsg('Mot de passe incorrect.');
       u.remember = document.getElementById('remember-me').checked;
       localStorage.setItem('cmegc_user_v3', JSON.stringify(u));
       openSessionScreen();
@@ -783,26 +677,18 @@
       document.getElementById('app-screen').classList.add('hidden');
       document.getElementById('session-screen').classList.add('hidden');
       document.getElementById('auth-screen').classList.remove('hidden');
-      const u = getSavedUser();
-      if (u && u.email) {
-        document.getElementById('login-email-label').textContent = u.email;
-        showAuthView('login');
-      } else {
-        showAuthView('email');
-      }
+      showAuthView(getSavedUser() ? 'login' : 'email');
     }
 
-    // =========================================================================
-    // SESSION & NAVIGATION
-    // =========================================================================
+    // SESSION & TABS
     function openSessionScreen() {
       loadState();
       document.getElementById('auth-screen').classList.add('hidden');
       document.getElementById('app-screen').classList.add('hidden');
       document.getElementById('session-screen').classList.remove('hidden');
       document.getElementById('session-user-email').textContent = getCurrentTeacherEmail();
-      document.getElementById('sess-name-inp').value = state.sessionName || 'EXAMEN 2026';
-      document.getElementById('sess-module-inp').value = state.moduleName || 'SÉDIMENTOLOGIE';
+      document.getElementById('sess-name-inp').value = state.sessionName;
+      document.getElementById('sess-module-inp').value = state.moduleName;
     }
     function handleStartSession() {
       state.sessionName = document.getElementById('sess-name-inp').value.trim() || 'EXAMEN 2026';
@@ -818,87 +704,160 @@
         document.getElementById('nav-' + id).classList.toggle('tab-active', id === t);
       });
       if (t === 'notes') renderNotes();
-      if (t === 'config') { loadApiConfigInputs(); renderCriteria(); renderExamRefUI(); }
+      if (t === 'config') { loadApiConfigInputs(); renderModelCopies(); }
     }
-    function setMode(m) {
-      state.mode = m;
+    function setGradingMode(m) {
+      state.gradingMode = m;
       saveState();
       renderAll();
     }
 
-    // =========================================================================
-    // EXTRACTION AUTO 6 PAGES (PDF.JS) + COMPRESSION JPEG LÉGÈRE
-    // =========================================================================
+    // TAMPONS MANUELS V / 0
+    function setStampTool(tool) {
+      currentStampTool = tool;
+      document.getElementById('tool-btn-v').classList.toggle('tool-active-v', tool === 'V');
+      document.getElementById('tool-btn-0').classList.toggle('tool-active-0', tool === '0');
+    }
+    function handleStageClick(ev) {
+      const s = state.students[previewStudentIndex];
+      const img = document.getElementById('preview-img');
+      if (!s || !img || img.classList.contains('hidden')) return;
+      if (ev.target.classList.contains('canvas-stamp')) return;
+      const rect = img.getBoundingClientRect();
+      const xPct = Math.max(2, Math.min(98, ((ev.clientX - rect.left) / rect.width) * 100));
+      const yPct = Math.max(2, Math.min(98, ((ev.clientY - rect.top) / rect.height) * 100));
+      if (!Array.isArray(s.stamps)) s.stamps = [];
+      s.stamps.push({ type: currentStampTool, x: Number(xPct.toFixed(2)), y: Number(yPct.toFixed(2)) });
+      syncStampsToScore(s);
+      saveState();
+      renderCanvasStamps(s);
+      renderAll();
+    }
+    function removeCanvasStamp(idx) {
+      const s = state.students[previewStudentIndex];
+      if (!s || !Array.isArray(s.stamps)) return;
+      s.stamps.splice(idx, 1);
+      syncStampsToScore(s);
+      saveState();
+      renderCanvasStamps(s);
+      renderAll();
+    }
+    function undoLastStamp() {
+      const s = state.students[previewStudentIndex];
+      if (!s || !Array.isArray(s.stamps) || !s.stamps.length) return;
+      s.stamps.pop();
+      syncStampsToScore(s);
+      saveState();
+      renderCanvasStamps(s);
+      renderAll();
+    }
+    function clearAllStamps() {
+      const s = state.students[previewStudentIndex];
+      if (!s) return;
+      s.stamps = [];
+      saveState();
+      renderCanvasStamps(s);
+      renderAll();
+    }
+    function syncStampsToScore(s) {
+      const stamps = Array.isArray(s.stamps) ? s.stamps : [];
+      const vCount = stamps.filter(t => t.type === 'V').length;
+      if (stamps.length > 0) {
+        s.status = 'CORRIGE';
+        s.savedTag = buildSavedCopyName(s, true);
+        if (state.gradingMode === 'count') s.score = vCount;
+      }
+    }
+    function renderCanvasStamps(s) {
+      const layer = document.getElementById('preview-stamps-layer');
+      const stamps = Array.isArray(s.stamps) ? s.stamps : [];
+      layer.innerHTML = stamps.map((st, i) => `
+        <span class="canvas-stamp ${st.type === 'V' ? 'canvas-stamp-v' : 'canvas-stamp-0'}"
+              style="left:${st.x}%; top:${st.y}%;"
+              title="Cliquer pour supprimer"
+              onclick="event.stopPropagation(); removeCanvasStamp(${i})">${st.type}</span>
+      `).join('');
+      const vC = stamps.filter(t => t.type === 'V').length;
+      const zC = stamps.filter(t => t.type === '0').length;
+      document.getElementById('preview-counter').textContent = `${vC} V · ${zC} 0 posés — cliquez sur la copie pour ajouter, ou sur un tampon pour le retirer`;
+    }
+    function addQuickQuestionStamp(type) {
+      const s = state.students[state.activeIndex];
+      if (!s) return showToast('Sélectionnez un étudiant.', 'err');
+      if (!Array.isArray(s.questions)) s.questions = [];
+      const num = s.questions.length + 1;
+      s.questions.push({
+        question: `Q${num}`,
+        stamp: type,
+        correct: type === 'V',
+        points: type === 'V' ? 1 : 0,
+        comment: 'Ajouté manuellement par l’enseignant'
+      });
+      s.status = 'CORRIGE';
+      s.savedTag = buildSavedCopyName(s, true);
+      if (state.gradingMode === 'count') {
+        s.score = s.questions.filter(q => q.correct || q.stamp === 'V').length;
+      }
+      saveState();
+      renderAll();
+    }
+
+    // COMPRESSION & PDF.JS (6 pages max)
     function compressImageDataUrl(dataUrl, maxWidth = 1280, quality = 0.72) {
-      return new Promise((resolve) => {
+      return new Promise(resolve => {
         const img = new Image();
         img.onload = () => {
           const scale = Math.min(1, maxWidth / img.width);
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL('image/jpeg', quality));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', quality));
         };
         img.onerror = () => resolve(dataUrl);
         img.src = dataUrl;
       });
     }
-    function pickRepresentativePageNumbers(totalPages, maxPages = 6) {
-      if (totalPages <= maxPages) return Array.from({ length: totalPages }, (_, i) => i + 1);
-      const pages = new Set([1]);
-      for (let i = 1; i < maxPages - 1; i++) {
-        pages.add(Math.round(1 + (i * (totalPages - 1)) / (maxPages - 1)));
-      }
-      pages.add(totalPages);
-      return Array.from(pages).sort((a, b) => a - b);
-    }
-    async function extractRepresentativePagesFromPdf(pdfDataUrl, maxPages = 6) {
+    async function extractPagesFromPdf(pdfDataUrl, maxPages = 6) {
       if (!window.pdfjsLib) return [pdfDataUrl];
-      const base64 = pdfDataUrl.includes(',') ? pdfDataUrl.split(',')[1] : pdfDataUrl;
-      const binary = atob(base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const b64 = pdfDataUrl.includes(',') ? pdfDataUrl.split(',')[1] : pdfDataUrl;
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
-      const pageNums = pickRepresentativePageNumbers(pdf.numPages, maxPages);
-      const results = [];
-      for (const pageNum of pageNums) {
-        const page = await pdf.getPage(pageNum);
+      const count = Math.min(pdf.numPages, maxPages);
+      const out = [];
+      for (let p = 1; p <= count; p++) {
+        const page = await pdf.getPage(p);
         const vp0 = page.getViewport({ scale: 1.5 });
         const scale = Math.min(1, 1280 / vp0.width);
         const vp = page.getViewport({ scale: 1.5 * scale });
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(vp.width);
-        canvas.height = Math.round(vp.height);
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const c = document.createElement('canvas');
+        c.width = Math.round(vp.width);
+        c.height = Math.round(vp.height);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
         await page.render({ canvasContext: ctx, viewport: vp }).promise;
-        results.push(canvas.toDataURL('image/jpeg', 0.72));
+        out.push(c.toDataURL('image/jpeg', 0.72));
       }
-      return results;
+      return out;
     }
-    async function prepareImagesForAI(rawFiles = [], maxPages = 6) {
-      const prepared = [];
-      for (const dataUrl of rawFiles) {
-        if (!dataUrl) continue;
-        if (dataUrl.startsWith('data:application/pdf')) {
-          const pages = await extractRepresentativePagesFromPdf(dataUrl, maxPages);
-          prepared.push(...pages);
-        } else {
-          prepared.push(await compressImageDataUrl(dataUrl));
-        }
-        if (prepared.length >= maxPages) break;
+    async function prepareImagesForAI(rawFiles, maxPages = 6) {
+      const out = [];
+      for (const d of rawFiles) {
+        if (!d) continue;
+        if (d.startsWith('data:application/pdf')) out.push(...(await extractPagesFromPdf(d, maxPages)));
+        else out.push(await compressImageDataUrl(d));
+        if (out.length >= maxPages) break;
       }
-      return prepared.slice(0, maxPages);
+      return out.slice(0, maxPages);
     }
 
-    // =========================================================================
-    // CONFIGURATION MULTI-API
-    // =========================================================================
+    // MULTI-API
     function loadApiConfigInputs() {
       const cfg = getCfg();
       document.getElementById('cfg-teacher-email').textContent = getCurrentTeacherEmail() || 'défaut';
@@ -908,7 +867,9 @@
       document.getElementById('cfg-groq-key').value = cfg.groqKey || '';
       document.getElementById('cfg-openrouter-key').value = cfg.openrouterKey || '';
       document.getElementById('cfg-mistral-key').value = cfg.mistralKey || '';
-      document.getElementById('cfg-drive-client-id').value = cfg.driveClientId || '';
+      document.getElementById('cfg-max-score').value = state.maxScore || 20;
+      document.getElementById('cfg-total-q').value = state.totalQuestions || 10;
+      document.getElementById('exam-correction-text').value = state.examCorrectionText || '';
     }
     function saveApiConfig() {
       const cfg = {
@@ -917,11 +878,21 @@
         geminiKey: document.getElementById('cfg-gemini-key').value.trim(),
         groqKey: document.getElementById('cfg-groq-key').value.trim(),
         openrouterKey: document.getElementById('cfg-openrouter-key').value.trim(),
-        mistralKey: document.getElementById('cfg-mistral-key').value.trim(),
-        driveClientId: document.getElementById('cfg-drive-client-id').value.trim()
+        mistralKey: document.getElementById('cfg-mistral-key').value.trim()
       };
       localStorage.setItem(getCfgKey(), JSON.stringify(cfg));
-      showToast('Configuration API enregistrée pour ' + getCurrentTeacherEmail(), 'ok');
+      showToast('Configuration API enregistrée.', 'ok');
+    }
+    async function callOpenAICompatibleDirect(url, apiKey, model, prompt, imgs) {
+      const content = [{ type: 'text', text: prompt }, ...imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))];
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.1 })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return data?.choices?.[0]?.message?.content || '';
     }
     async function callMultiApiAI(prompt, images = []) {
       const cfg = getCfg();
@@ -933,465 +904,407 @@
         try {
           const res = await fetch(`${supaUrl}/functions/v1/grade-copy`, {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              apikey: cfg.supaKey,
-              Authorization: `Bearer ${cfg.supaKey}`
-            },
+            headers: { 'Content-Type': 'application/json', apikey: cfg.supaKey, Authorization: `Bearer ${cfg.supaKey}` },
             body: JSON.stringify({ prompt, images: lightImages })
           });
           if (res.ok) {
-            const data = await res.json();
-            if (data && data.text) return { provider: data.provider || 'Supabase', text: data.text };
-            errors.push('Supabase: réponse vide');
-          } else {
-            const txt = await res.text();
-            errors.push(`Supabase HTTP ${res.status}: ${txt.slice(0, 140)}`);
-          }
+            const d = await res.json();
+            if (d?.text) return { provider: d.provider || 'Supabase', text: d.text };
+          } else errors.push(`Supabase HTTP ${res.status}`);
         } catch (e) { errors.push('Supabase: ' + e.message); }
       }
       if (cfg.geminiKey) {
         try {
-          const parts = [{ text: prompt }];
-          for (const d of lightImages) {
-            const m = d.match(/^data:(.*?);base64,/);
-            parts.push({ inline_data: { mime_type: m ? m[1] : 'image/jpeg', data: d.split(',')[1] || d } });
-          }
-          const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`,
-            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }] }) }
-          );
+          const parts = [{ text: prompt }, ...lightImages.map(d => ({ inline_data: { mime_type: 'image/jpeg', data: d.split(',')[1] || d } }))];
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }] })
+          });
           if (res.ok) {
-            const data = await res.json();
-            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            if (text) return { provider: 'Gemini', text };
-          } else { errors.push('Gemini HTTP ' + res.status); }
+            const d = await res.json();
+            const t = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (t) return { provider: 'Gemini', text: t };
+          } else errors.push(`Gemini HTTP ${res.status}`);
         } catch (e) { errors.push('Gemini: ' + e.message); }
       }
-      throw new Error(errors.length ? errors.join(' | ') : 'Aucun moteur IA configuré ou disponible.');
+      if (cfg.groqKey) {
+        try {
+          const t = await callOpenAICompatibleDirect('https://api.groq.com/openai/v1/chat/completions', cfg.groqKey, 'meta-llama/llama-4-scout-17b-16e-instruct', prompt, lightImages);
+          if (t) return { provider: 'Groq', text: t };
+        } catch (e) { errors.push('Groq: ' + e.message); }
+      }
+      if (cfg.openrouterKey) {
+        try {
+          const t = await callOpenAICompatibleDirect('https://openrouter.ai/api/v1/chat/completions', cfg.openrouterKey, 'google/gemma-3-27b-it:free', prompt, lightImages);
+          if (t) return { provider: 'OpenRouter', text: t };
+        } catch (e) { errors.push('OpenRouter: ' + e.message); }
+      }
+      if (cfg.mistralKey) {
+        try {
+          const t = await callOpenAICompatibleDirect('https://api.mistral.ai/v1/chat/completions', cfg.mistralKey, 'pixtral-12b-2409', prompt, lightImages);
+          if (t) return { provider: 'Mistral', text: t };
+        } catch (e) { errors.push('Mistral: ' + e.message); }
+      }
+      throw new Error(errors.join(' | ') || 'Aucune API configurée.');
     }
 
-    // =========================================================================
-    // UI & GESTION DES ÉTUDIANTS
-    // =========================================================================
+    // MODÈLES
+    function handleAddModelCopy(ev) {
+      const f = ev.target.files[0]; if (!f) return;
+      if (state.modelCopies.length >= 3) return showToast('Maximum 3 copies modèles.', 'err');
+      const score = prompt('Note attribuée à cette copie modèle (ex: 16) :') || '';
+      const notes = prompt('Remarques / critères appliqués (optionnel) :') || '';
+      const r = new FileReader();
+      r.onload = () => {
+        state.modelCopies.push({ name: f.name, score, notes, dataUrl: r.result });
+        saveState(); renderModelCopies(); showToast('Copie modèle ajoutée.', 'ok');
+      };
+      r.readAsDataURL(f); ev.target.value = '';
+    }
+    function removeModelCopy(i) { state.modelCopies.splice(i, 1); saveState(); renderModelCopies(); }
+    function renderModelCopies() {
+      const box = document.getElementById('model-copies-list');
+      if (!state.modelCopies.length) { box.innerHTML = '<p class="text-xs text-slate-400">Aucune copie modèle ajoutée.</p>'; return; }
+      box.innerHTML = state.modelCopies.map((m, i) => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0a1624] border border-[#1f3a56] text-xs">
+          <div class="truncate"><b class="text-amber-300">${m.name}</b> — Note: <b class="text-emerald-400">${m.score || '?'}</b><div class="text-slate-400 truncate">${m.notes || ''}</div></div>
+          <button onclick="removeModelCopy(${i})" class="btn-danger text-xs px-2 py-1">×</button>
+        </div>
+      `).join('');
+    }
+
+    // UI HELPERS
     function showToast(msg, type = 'info') {
       const t = document.getElementById('toast');
       t.textContent = msg;
-      t.className = type === 'err'
-        ? 'bg-rose-950 text-rose-100 border border-rose-600'
-        : type === 'ok'
-        ? 'bg-emerald-950 text-emerald-100 border border-emerald-500'
-        : 'bg-slate-900 text-slate-100 border border-slate-600';
+      t.className = type === 'err' ? 'bg-rose-950 text-rose-100 border border-rose-600' : type === 'ok' ? 'bg-emerald-950 text-emerald-100 border border-emerald-500' : 'bg-slate-900 text-slate-100 border border-slate-600';
       t.classList.remove('hidden');
-      clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.add('hidden'), 4500);
+      clearTimeout(t._t);
+      t._t = setTimeout(() => t.classList.add('hidden'), 4500);
     }
-    function showLoading(txt) {
-      document.getElementById('loading-text').textContent = txt || 'Traitement en cours...';
-      document.getElementById('loading-overlay').classList.remove('hidden');
-    }
-    function hideLoading() {
-      document.getElementById('loading-overlay').classList.add('hidden');
-    }
+    function showLoading(txt) { document.getElementById('loading-text').textContent = txt; document.getElementById('loading-overlay').classList.remove('hidden'); }
+    function hideLoading() { document.getElementById('loading-overlay').classList.add('hidden'); }
 
     function renderAll() {
       document.getElementById('hdr-module').textContent = state.moduleName;
       document.getElementById('hdr-session').textContent = state.sessionName;
       document.getElementById('hdr-email').textContent = getCurrentTeacherEmail();
-
-      ['exam', 'tp', 'pfe'].forEach(m => {
-        document.getElementById('mode-' + m).classList.toggle('tab-active', state.mode === m);
-      });
-      // Séparation stricte des binômes en mode TP uniquement
-      document.getElementById('tp-group-controls').classList.toggle('hidden', state.mode !== 'tp');
-      document.getElementById('exam-ref-box').classList.toggle('hidden', state.mode !== 'exam');
-
+      document.getElementById('grade-mode-bareme').classList.toggle('tab-active', state.gradingMode === 'bareme');
+      document.getElementById('grade-mode-count').classList.toggle('tab-active', state.gradingMode === 'count');
       renderStudentsList();
       renderActiveStudent();
-      loadApiConfigInputs();
     }
     function renderStudentsList() {
       const list = document.getElementById('students-list');
       document.getElementById('students-count').textContent = state.students.length;
-      if (state.students.length === 0) {
+      if (!state.students.length) {
         list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Importez un fichier Excel ou ajoutez un étudiant.</p>';
         return;
       }
       list.innerHTML = state.students.map((s, i) => `
-        <button onclick="selectStudent(${i})" class="student-row w-full text-left p-2.5 rounded-xl border border-[#1f3a56] bg-[#0a1624] hover:border-emerald-500 transition flex items-center justify-between gap-2 ${i === state.activeIndex ? 'active' : ''}">
+        <button onclick="selectStudent(${i})" class="student-row w-full text-left p-2.5 rounded-xl border border-[#1f3a56] bg-[#0a1624] flex items-center justify-between gap-2 ${i === state.activeIndex ? 'active' : ''}">
           <div class="truncate">
-            <div class="font-bold text-xs text-white truncate">${s.name}</div>
-            <div class="text-[11px] text-slate-400 font-mono">${s.code || '—'} ${s.coverDataUrl ? '· <i class="fa-solid fa-paperclip text-emerald-400"></i>' : ''}</div>
+            <div class="font-bold text-xs text-white truncate">${s.name} ${s.coverDataUrl ? '<i class="fa-solid fa-paperclip text-emerald-400 ml-1"></i>' : ''}</div>
+            <div class="text-[11px] font-mono ${s.status === 'CORRIGE' ? 'text-emerald-400' : 'text-slate-400'}">${s.code || '—'} · ${s.status || 'NON_CORRIGE'}</div>
           </div>
-          <div class="font-extrabold text-xs ${s.status === 'absent' ? 'text-rose-400' : s.score !== null && s.score !== undefined ? 'text-emerald-400' : 'text-slate-500'}">
-            ${s.status === 'absent' ? 'ABS' : s.score !== null && s.score !== undefined ? s.score : '--'}
-          </div>
+          <div class="font-extrabold text-xs ${s.status === 'ABSENT' ? 'text-rose-400' : s.score !== null && s.score !== undefined ? 'text-emerald-400' : 'text-slate-500'}">${s.status === 'ABSENT' ? 'ABS' : s.score ?? '--'}</div>
         </button>
       `).join('');
     }
-    function selectStudent(i) {
-      state.activeIndex = i;
-      renderStudentsList();
-      renderActiveStudent();
+    function selectStudent(i) { state.activeIndex = i; renderStudentsList(); renderActiveStudent(); }
+    function renderQuestionsHtml(questions = []) {
+      return questions.map(q => {
+        const ok = q.correct === true || q.stamp === 'V';
+        return `<div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-[#13253a] border ${ok ? 'border-emerald-700/60' : 'border-rose-700/60'}">
+          <div class="flex items-start gap-2.5">
+            <span class="${ok ? 'stamp-v' : 'stamp-0'}">${ok ? 'V' : '0'}</span>
+            <div>
+              <div class="font-bold text-white text-xs">${q.question || 'Question'}</div>
+              <div class="text-[11px] text-slate-300">${q.comment || ''}</div>
+            </div>
+          </div>
+          <b class="text-xs shrink-0 ${ok ? 'text-emerald-400' : 'text-rose-400'}">${q.points ?? (ok ? '1' : '0')} pt</b>
+        </div>`;
+      }).join('');
     }
     function renderActiveStudent() {
       const s = state.students[state.activeIndex];
-      const maxScore = state.mode === 'tp' ? 15 : 20;
       if (!s) {
         document.getElementById('active-student-name').textContent = 'Aucun étudiant';
         document.getElementById('active-student-code').textContent = '—';
-        document.getElementById('active-student-score').textContent = `-- / ${maxScore}`;
-        document.getElementById('active-student-status').textContent = 'En attente';
+        document.getElementById('active-student-score').textContent = '--';
+        document.getElementById('active-student-status').textContent = 'NON_CORRIGE';
         document.getElementById('loaded-file-box').classList.add('hidden');
-        document.getElementById('active-criteria-summary').classList.add('hidden');
-        document.getElementById('active-group-box').classList.add('hidden');
+        document.getElementById('active-questions-box').classList.add('hidden');
         return;
       }
       document.getElementById('active-student-name').textContent = s.name;
       document.getElementById('active-student-code').textContent = s.code || '—';
-      document.getElementById('active-student-score').textContent =
-        s.status === 'absent' ? 'ABS' : s.score !== null && s.score !== undefined ? `${s.score} / ${maxScore}` : `-- / ${maxScore}`;
-      document.getElementById('active-student-status').textContent = s.status || 'En attente';
+      document.getElementById('active-student-score').textContent = s.status === 'ABSENT' ? 'ABS' : (s.score !== null && s.score !== undefined ? `${s.score} / ${state.gradingMode === 'count' ? state.totalQuestions : state.maxScore}` : '--');
+      document.getElementById('active-student-status').textContent = s.status || 'NON_CORRIGE';
 
       const fbox = document.getElementById('loaded-file-box');
       if (s.coverDataUrl) {
-        document.getElementById('loaded-file-name').textContent = s.fileName || 'Document chargé';
+        document.getElementById('loaded-file-name').textContent = s.fileName || 'Copie';
+        document.getElementById('loaded-file-tag').textContent = `Indice fichier : ${s.savedTag || buildSavedCopyName(s, s.status === 'CORRIGE')}`;
         fbox.classList.remove('hidden');
-      } else {
-        fbox.classList.add('hidden');
-      }
+      } else fbox.classList.add('hidden');
 
-      const gbox = document.getElementById('active-group-box');
-      if (state.mode === 'tp' && s.groupMembers && s.groupMembers.length > 0) {
-        gbox.textContent = 'Groupe TP : ' + s.groupMembers.join(', ');
-        gbox.classList.remove('hidden');
-      } else {
-        gbox.classList.add('hidden');
-      }
-
-      const cbox = document.getElementById('active-criteria-summary');
-      if (s.criteriaScores && s.criteriaScores.length > 0) {
-        cbox.innerHTML = `<div class="font-bold text-emerald-300 mb-1">Détail par critère :</div>` +
-          s.criteriaScores.map(c => `<div class="flex justify-between gap-2 border-b border-[#1f3a56] pb-1"><span>${c.title}</span><b class="text-emerald-400">${c.score} / ${c.max}</b></div>`).join('') +
-          (s.feedback ? `<p class="text-xs text-slate-300 mt-1">${s.feedback}</p>` : '');
-        cbox.classList.remove('hidden');
-      } else {
-        cbox.classList.add('hidden');
-      }
+      const qbox = document.getElementById('active-questions-box');
+      if (s.questions && s.questions.length) {
+        qbox.innerHTML = `<div class="flex items-center justify-between text-xs font-bold text-emerald-300 mb-1"><span>Tampons V (Juste) / 0 (Faux)</span><span>${s.questions.filter(q => q.correct || q.stamp === 'V').length} V · ${s.questions.filter(q => !q.correct && q.stamp !== 'V').length} 0</span></div>` + renderQuestionsHtml(s.questions);
+        qbox.classList.remove('hidden');
+      } else qbox.classList.add('hidden');
     }
+
     function handleFilesSelected(ev) {
       const files = Array.from(ev.target.files || []);
       if (!files.length) return;
       const s = state.students[state.activeIndex];
-      if (!s) return showToast('Sélectionnez d’abord un étudiant.', 'err');
-      const reader = new FileReader();
-      reader.onload = () => {
-        s.coverDataUrl = reader.result;
-        s.fileName = files.length > 1 ? `${files[0].name} (+${files.length - 1})` : files[0].name;
+      if (!s) return showToast('Sélectionnez un étudiant.', 'err');
+      const r = new FileReader();
+      r.onload = () => {
+        s.coverDataUrl = r.result;
+        s.fileName = files[0].name;
+        s.status = 'NON_CORRIGE';
+        s.savedTag = buildSavedCopyName(s, false);
+        if (!Array.isArray(s.stamps)) s.stamps = [];
         saveState();
-        renderActiveStudent();
-        renderStudentsList();
-        showToast('Fichier chargé : ' + s.fileName, 'ok');
+        renderAll();
+        showToast(`Copie sauvegardée : ${s.savedTag}`, 'ok');
       };
-      reader.readAsDataURL(files[0]);
+      r.readAsDataURL(files[0]);
       ev.target.value = '';
     }
     function clearCurrentPages() {
-      const s = state.students[state.activeIndex];
-      if (!s) return;
-      s.coverDataUrl = '';
-      s.fileName = '';
-      saveState();
-      renderActiveStudent();
-      renderStudentsList();
+      const s = state.students[state.activeIndex]; if (!s) return;
+      s.coverDataUrl = ''; s.fileName = ''; s.savedTag = ''; s.stamps = [];
+      saveState(); renderAll();
     }
     function markAbsentNext() {
-      const s = state.students[state.activeIndex];
-      if (!s) return;
-      s.status = 'absent';
-      s.score = 0;
-      saveState();
+      const s = state.students[state.activeIndex]; if (!s) return;
+      s.status = 'ABSENT'; s.score = 0; saveState();
       if (state.activeIndex < state.students.length - 1) state.activeIndex++;
       renderAll();
     }
 
-    // =========================================================================
-    // EXTRACTION BINÔME & CORRECTION IA
-    // =========================================================================
-    async function extractGroupFromCover() {
-      if (state.mode !== 'tp') return;
-      const s = state.students[state.activeIndex];
-      if (!s || !s.coverDataUrl) return showToast('Chargez d’abord la page de garde / PDF.', 'err');
-      showLoading('Extraction des noms du binôme/trinôme...');
-      try {
-        const prompt = 'Lis uniquement la page de garde de ce rapport de TP et retourne STRICTEMENT la liste des noms complets des étudiants séparés par des virgules, sans autre texte.';
-        const res = await callMultiApiAI(prompt, [s.coverDataUrl]);
-        const names = res.text.split(/,|\n/).map(x => x.trim()).filter(Boolean);
-        s.groupMembers = names;
-        saveState();
-        renderActiveStudent();
-        showToast('Groupe extrait : ' + names.join(', '), 'ok');
-      } catch (e) {
-        showToast(e.message, 'err');
-      } finally { hideLoading(); }
-    }
+    // CORRECTION IA
     async function gradeCurrentStudent() {
       const s = state.students[state.activeIndex];
-      if (!s || !s.coverDataUrl) return showToast('Chargez d’abord une copie ou un PDF.', 'err');
-      const criteria = CRITERIA_MAP[state.mode];
-      const maxScore = state.mode === 'tp' ? 15 : 20;
-      const minScore = state.mode === 'tp' ? 3 : 0;
-      const refText = (state.mode === 'exam' && state.examCorrectionText)
-        ? `\nCorrigé type de référence :\n${state.examCorrectionText}\n` : '';
-      const prompt = `Tu es enseignant universitaire en ${state.moduleName}. Corrige cette copie (mode: ${state.mode}).${refText}
-Barème (total ${maxScore} pts) : ${JSON.stringify(criteria)}.
-Réponds STRICTEMENT en JSON : {"score": number, "comment": "résumé court en français", "criteriaScores": [{"title":"...","score":number,"max":number,"comment":"..."}]}`;
-      showLoading('Correction IA en cours (6 pages max compressées)...');
+      if (!s || !s.coverDataUrl) return showToast('Chargez d’abord une copie.', 'err');
+      const modelsDesc = state.modelCopies.length
+        ? `\nModèles corrigés par l'enseignant :\n${state.modelCopies.map((m, i) => `Modèle ${i + 1}: note=${m.score}, remarques=${m.notes}`).join('\n')}`
+        : '';
+      const modeDesc = state.gradingMode === 'count'
+        ? `NOTATION PAR NOMBRE DE RÉPONSES JUSTES (sur ${state.totalQuestions}).`
+        : `NOTATION PAR BARÈME (sur ${state.maxScore}).`;
+      const prompt = `Tu es enseignant en ${state.moduleName}. Corrige cette copie d'examen.
+${modeDesc}
+${state.examCorrectionText ? 'Corrigé type :\n' + state.examCorrectionText : ''}${modelsDesc}
+Pour chaque question, attribue le tampon "V" si juste, ou "0" si fausse.
+Réponds STRICTEMENT en JSON :
+{"score": number, "comment": "résumé court", "questions": [{"question":"Q1","stamp":"V","correct":true,"points":1,"comment":"..."}]}`;
+      showLoading('Correction IA avec tampons V / 0...');
       try {
         const res = await callMultiApiAI(prompt, [s.coverDataUrl]);
         const m = res.text.match(/\{[\s\S]*\}/);
-        const parsed = m ? JSON.parse(m[0]) : { score: minScore, comment: res.text, criteriaScores: [] };
-        const finalScore = Math.max(minScore, Math.min(maxScore, Number(parsed.score) || minScore));
-        s.score = Math.round(finalScore * 100) / 100;
-        s.status = 'corrigé';
+        const parsed = m ? JSON.parse(m[0]) : { score: 0, comment: res.text, questions: [] };
+        const qs = Array.isArray(parsed.questions) ? parsed.questions : [];
+        const rightCount = qs.filter(q => q.correct === true || q.stamp === 'V').length;
+        s.questions = qs;
+        s.score = state.gradingMode === 'count' ? rightCount : Number(parsed.score) || 0;
+        s.status = 'CORRIGE';
+        s.savedTag = buildSavedCopyName(s, true);
         s.feedback = `[${res.provider}] ${parsed.comment || ''}`;
-        s.criteriaScores = parsed.criteriaScores || [];
-        // Propagation uniquement en mode TP
-        if (state.mode === 'tp' && s.groupMembers && s.groupMembers.length > 0) {
-          state.students.forEach(other => {
-            if (other !== s && s.groupMembers.some(n => other.name.toLowerCase().includes(n.toLowerCase().split(' ')[0]))) {
-              other.score = s.score;
-              other.status = 'corrigé';
-              other.criteriaScores = s.criteriaScores;
-              other.feedback = `Note propagée depuis le groupe TP de ${s.name}.`;
-            }
-          });
-        }
         saveState();
         renderAll();
-        showToast(`Note attribuée : ${s.score} / ${maxScore}`, 'ok');
+        showToast(`Corrigé : ${s.score} (${s.savedTag})`, 'ok');
       } catch (e) {
         showToast(e.message, 'err');
       } finally { hideLoading(); }
     }
     async function gradeAllReady() {
       for (let i = 0; i < state.students.length; i++) {
-        if (state.students[i].coverDataUrl && state.students[i].status !== 'corrigé') {
+        if (state.students[i].coverDataUrl && state.students[i].status !== 'CORRIGE') {
           state.activeIndex = i;
           await gradeCurrentStudent();
         }
       }
     }
 
-    // =========================================================================
-    // SUJET & CORRIGÉ D'EXAMEN
-    // =========================================================================
-    function renderExamRefUI() {
-      document.getElementById('exam-ref-status').textContent = state.examRefName
-        ? `Fichier chargé : ${state.examRefName}` : 'Aucun fichier de référence chargé.';
-      document.getElementById('exam-correction-text').value = state.examCorrectionText || '';
-    }
+    // SUJET / CORRIGÉ
     function handleExamRefFile(ev) {
-      const f = ev.target.files[0];
-      if (!f) return;
+      const f = ev.target.files[0]; if (!f) return;
       const r = new FileReader();
-      r.onload = () => {
-        state.examRefDataUrl = r.result;
-        state.examRefName = f.name;
-        saveState();
-        renderExamRefUI();
-        showToast('Sujet / Corrigé chargé : ' + f.name, 'ok');
-      };
+      r.onload = () => { state.examRefDataUrl = r.result; state.examRefName = f.name; saveState(); showToast('Sujet/Corrigé chargé.', 'ok'); };
       r.readAsDataURL(f);
     }
     async function extractExamCorrection() {
-      if (!state.examRefDataUrl) return showToast('Importez d’abord le sujet ou corrigé.', 'err');
-      showLoading('Extraction du corrigé type avec IA...');
+      if (!state.examRefDataUrl) return showToast('Importez le sujet/corrigé d’abord.', 'err');
+      showLoading('Extraction du corrigé type...');
       try {
-        const res = await callMultiApiAI('Extrais et structure clairement le corrigé type et le barème de ce document d’examen en français.', [state.examRefDataUrl]);
+        const res = await callMultiApiAI('Extrais le corrigé type structuré et le barème de ce document d’examen en français.', [state.examRefDataUrl]);
         state.examCorrectionText = res.text;
         document.getElementById('exam-correction-text').value = res.text;
-        saveState();
-        showToast('Corrigé extrait avec succès.', 'ok');
+        saveState(); showToast('Corrigé extrait.', 'ok');
       } catch (e) { showToast(e.message, 'err'); } finally { hideLoading(); }
     }
     function saveExamCorrection() {
+      state.maxScore = Number(document.getElementById('cfg-max-score').value) || 20;
+      state.totalQuestions = Number(document.getElementById('cfg-total-q').value) || 10;
       state.examCorrectionText = document.getElementById('exam-correction-text').value.trim();
-      saveState();
-      showToast('Corrigé sauvegardé dans le barème.', 'ok');
+      saveState(); showToast('Paramètres & corrigé sauvegardés.', 'ok');
     }
 
-    // =========================================================================
-    // APERÇU PDF / IMAGE & MODALES
-    // =========================================================================
+    // VISIONNEUR INTERACTIF
     function openFilePreview(idx) {
       const s = state.students[idx];
-      if (!s || !s.coverDataUrl) return showToast('Aucun fichier à afficher.', 'err');
-      document.getElementById('preview-title').textContent = s.fileName || s.name;
-      const cont = document.getElementById('preview-container');
-      if (s.coverDataUrl.startsWith('data:application/pdf')) {
-        cont.innerHTML = `<iframe src="${s.coverDataUrl}" class="w-full h-full border-0"></iframe>`;
+      if (!s || !s.coverDataUrl) return showToast('Aucune copie chargée pour cet étudiant.', 'err');
+      previewStudentIndex = idx;
+      document.getElementById('preview-title').textContent = `${s.name} — ${s.savedTag || s.status}`;
+      const isPdf = s.coverDataUrl.startsWith('data:application/pdf');
+      const img = document.getElementById('preview-img');
+      const pdf = document.getElementById('preview-pdf');
+      const stage = document.getElementById('preview-stage');
+      if (isPdf) {
+        stage.classList.add('hidden');
+        img.classList.add('hidden');
+        pdf.src = s.coverDataUrl;
+        pdf.classList.remove('hidden');
+        document.getElementById('preview-counter').textContent = 'PDF : utilisez le bouton + Ajouter V / 0 pour annoter';
       } else {
-        cont.innerHTML = `<img src="${s.coverDataUrl}" class="max-w-full max-h-full object-contain" />`;
+        pdf.classList.add('hidden');
+        pdf.src = '';
+        stage.classList.remove('hidden');
+        img.src = s.coverDataUrl;
+        img.classList.remove('hidden');
+        renderCanvasStamps(s);
       }
+      const ov = document.getElementById('preview-stamps-overlay');
+      if (s.questions && s.questions.length) {
+        ov.innerHTML = `<div class="text-xs font-bold text-amber-400 mb-1">Questions</div>` + s.questions.map(q =>
+          `<div class="flex items-center gap-2 text-xs text-white"><span class="${q.correct || q.stamp === 'V' ? 'stamp-v' : 'stamp-0'}">${q.correct || q.stamp === 'V' ? 'V' : '0'}</span><span>${q.question}</span></div>`
+        ).join('');
+        ov.classList.remove('hidden');
+      } else ov.classList.add('hidden');
       document.getElementById('preview-modal').classList.remove('hidden');
     }
     function closeFilePreview() {
       document.getElementById('preview-modal').classList.add('hidden');
-      document.getElementById('preview-container').innerHTML = '';
+      document.getElementById('preview-pdf').src = '';
+      renderAll();
+      if (!document.getElementById('tab-notes').classList.contains('hidden')) renderNotes();
     }
     function openDetailModal(idx) {
       modalStudentIndex = idx;
-      const s = state.students[idx];
-      if (!s) return;
+      const s = state.students[idx]; if (!s) return;
       document.getElementById('modal-student-name').textContent = s.name;
-      document.getElementById('modal-student-code').textContent = s.code || '—';
+      document.getElementById('modal-student-code').textContent = `${s.code || '—'} · ${s.savedTag || s.status}`;
       document.getElementById('modal-score-input').value = s.score ?? '';
       document.getElementById('modal-feedback-input').value = s.feedback || '';
-      document.getElementById('modal-criteria-box').innerHTML = (s.criteriaScores || []).map(c =>
-        `<div class="flex justify-between p-2 rounded bg-[#0a1624] border border-[#1f3a56]"><span>${c.title}</span><b class="text-emerald-400">${c.score}/${c.max}</b></div>`
-      ).join('');
+      document.getElementById('modal-questions-box').innerHTML = renderQuestionsHtml(s.questions || []);
       document.getElementById('detail-modal').classList.remove('hidden');
     }
     function closeDetailModal() { document.getElementById('detail-modal').classList.add('hidden'); }
     function saveDetailModal() {
-      const s = state.students[modalStudentIndex];
-      if (!s) return;
+      const s = state.students[modalStudentIndex]; if (!s) return;
       const v = document.getElementById('modal-score-input').value;
       s.score = v === '' ? null : Number(v);
       s.feedback = document.getElementById('modal-feedback-input').value;
-      if (s.score !== null) s.status = 'corrigé';
-      saveState();
-      closeDetailModal();
-      renderNotes();
-      renderAll();
+      if (s.score !== null) { s.status = 'CORRIGE'; s.savedTag = buildSavedCopyName(s, true); }
+      saveState(); closeDetailModal(); renderNotes(); renderAll();
     }
 
-    // =========================================================================
-    // IMPORT / EXPORT & NOTES
-    // =========================================================================
+    // IMPORT / EXPORT
     function handleImportStudents(ev) {
-      const file = ev.target.files[0];
-      if (!file) return;
-      showLoading('Lecture du fichier Excel...');
-      const reader = new FileReader();
-      reader.onload = (e) => {
+      const f = ev.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = e => {
         try {
           const wb = XLSX.read(e.target.result, { type: 'array' });
-          const sheet = wb.Sheets[wb.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-          const imported = [];
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+          const imp = [];
           for (let i = 1; i < rows.length; i++) {
-            const r = rows[i];
-            if (!r || !r.length) continue;
-            const code = String(r[0] || '').trim();
-            const name = [r[1], r[2]].filter(Boolean).join(' ').trim() || code;
+            const row = rows[i]; if (!row || !row.length) continue;
+            const code = String(row[0] || '').trim();
+            const name = [row[1], row[2]].filter(Boolean).join(' ').trim() || code;
             if (!name || name.startsWith('PK')) continue;
-            imported.push({ code, name, status: 'En attente', score: null, feedback: '', coverDataUrl: '', fileName: '', criteriaScores: [], groupMembers: [] });
+            imp.push({ code, name, status: 'NON_CORRIGE', score: null, feedback: '', coverDataUrl: '', fileName: '', savedTag: '', questions: [], stamps: [] });
           }
-          if (!imported.length) throw new Error('Aucun étudiant détecté.');
-          state.students = imported;
-          state.activeIndex = 0;
-          saveState();
-          renderAll();
-          showToast(`${imported.length} étudiant(s) importé(s).`, 'ok');
-        } catch (err) {
-          showToast('Erreur import : ' + err.message, 'err');
-        } finally { hideLoading(); }
+          if (!imp.length) throw new Error('Aucun étudiant trouvé.');
+          state.students = imp; state.activeIndex = 0; saveState(); renderAll();
+          showToast(`${imp.length} étudiants importés.`, 'ok');
+        } catch (err) { showToast(err.message, 'err'); }
       };
-      reader.readAsArrayBuffer(file);
-      ev.target.value = '';
+      r.readAsArrayBuffer(f); ev.target.value = '';
     }
     function promptAddStudent() {
-      const name = prompt('Nom complet de l’étudiant :');
-      if (!name) return;
+      const name = prompt('Nom complet :'); if (!name) return;
       const code = prompt('Code Apogée (optionnel) :') || '';
-      state.students.push({ code, name: name.trim(), status: 'En attente', score: null, feedback: '', coverDataUrl: '', fileName: '', criteriaScores: [], groupMembers: [] });
-      state.activeIndex = state.students.length - 1;
-      saveState();
-      renderAll();
-    }
-    function renderCriteria() {
-      document.getElementById('cfg-mode-label').textContent = state.mode.toUpperCase();
-      document.getElementById('criteria-list').innerHTML = CRITERIA_MAP[state.mode].map(c =>
-        `<div class="flex justify-between p-2.5 rounded-xl bg-[#0a1624] border border-[#1f3a56]"><span>${c.title}</span><b class="text-emerald-400">/ ${c.max} pts</b></div>`
-      ).join('');
+      state.students.push({ code, name: name.trim(), status: 'NON_CORRIGE', score: null, feedback: '', coverDataUrl: '', fileName: '', savedTag: '', questions: [], stamps: [] });
+      state.activeIndex = state.students.length - 1; saveState(); renderAll();
     }
     function renderNotes() {
-      const graded = state.students.filter(s => s.status === 'corrigé' && typeof s.score === 'number');
-      const absent = state.students.filter(s => s.status === 'absent');
+      const graded = state.students.filter(s => s.status === 'CORRIGE' && typeof s.score === 'number');
+      const absent = state.students.filter(s => s.status === 'ABSENT');
       const avg = graded.length ? (graded.reduce((a, b) => a + b.score, 0) / graded.length).toFixed(2) : '--';
       document.getElementById('stat-graded').textContent = graded.length;
       document.getElementById('stat-absent').textContent = absent.length;
       document.getElementById('stat-avg').textContent = avg;
       document.getElementById('stat-total').textContent = state.students.length;
-      document.getElementById('notes-tbody').innerHTML = state.students.map((s, i) => `
-        <tr class="hover:bg-[#1a3049]">
+      document.getElementById('notes-tbody').innerHTML = state.students.map((s, i) => {
+        const vQ = (s.questions || []).filter(q => q.correct || q.stamp === 'V').length + (s.stamps || []).filter(t => t.type === 'V').length;
+        const zQ = (s.questions || []).filter(q => !q.correct && q.stamp !== 'V').length + (s.stamps || []).filter(t => t.type === '0').length;
+        return `<tr class="hover:bg-[#1a3049]">
           <td class="p-3 font-mono text-xs">${s.code || '—'}</td>
-          <td class="p-3 font-bold">${s.name}</td>
-          <td class="p-3 text-xs">${s.status || 'En attente'}</td>
+          <td class="p-3"><b>${s.name}</b><div class="text-[11px] text-amber-300 font-mono">${s.savedTag || ''}</div></td>
+          <td class="p-3 text-xs">${s.status}</td>
           <td class="p-3 font-extrabold text-emerald-400">${s.score ?? '--'}</td>
-          <td class="p-3 text-xs max-w-xs truncate">${s.feedback || ''}</td>
-          <td class="p-3 text-right"><button onclick="openDetailModal(${i})" class="btn-sec text-xs">Voir</button></td>
-        </tr>
-      `).join('');
+          <td class="p-3 text-xs font-bold"><span class="text-emerald-400">${vQ} V</span> / <span class="text-rose-400">${zQ} 0</span></td>
+          <td class="p-3 text-right space-x-1">
+            ${s.coverDataUrl ? `<button onclick="openFilePreview(${i})" class="btn-primary text-xs px-2 py-1" title="Visionner & Tamponner"><i class="fa-solid fa-eye"></i></button>` : ''}
+            <button onclick="openDetailModal(${i})" class="btn-sec text-xs px-2 py-1">Détail</button>
+          </td>
+        </tr>`;
+      }).join('');
     }
     function downloadTextFile(filename, content, mime = 'text/plain;charset=utf-8') {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([content], { type: mime }));
-      a.download = filename;
-      a.click();
+      a.download = filename; a.click();
     }
     function exportCsv() {
-      const lines = ['Apogee;Nom;Statut;Note;Commentaire'];
-      state.students.forEach(s => lines.push(`${s.code};"${s.name}";${s.status};${s.score ?? ''};"${(s.feedback || '').replace(/"/g, '""')}"`));
-      downloadTextFile(`notes_${state.moduleName}.csv`, lines.join('\n'), 'text/csv;charset=utf-8');
+      const lines = ['Apogee;Nom;Indice_Fichier;Statut;Note;Nb_V;Nb_0;Commentaire'];
+      state.students.forEach(s => {
+        const v = (s.questions || []).filter(q => q.correct || q.stamp === 'V').length + (s.stamps || []).filter(t => t.type === 'V').length;
+        const z = (s.questions || []).filter(q => !q.correct && q.stamp !== 'V').length + (s.stamps || []).filter(t => t.type === '0').length;
+        lines.push(`${s.code};"${s.name}";"${s.savedTag || ''}";${s.status};${s.score ?? ''};${v};${z};"${(s.feedback || '').replace(/"/g, '""')}"`);
+      });
+      downloadTextFile(`notes_examen_${state.moduleName}.csv`, lines.join('\n'), 'text/csv;charset=utf-8');
     }
     function downloadStudentReport(idx) {
-      const s = state.students[idx];
-      if (!s) return;
-      const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Rapport ${s.name}</title></head><body style="font-family:sans-serif;padding:24px;"><h1>${state.moduleName} — ${state.sessionName}</h1><h2>${s.name} (${s.code})</h2><p><b>Note :</b> ${s.score ?? '--'}</p><p><b>Commentaire :</b> ${s.feedback || ''}</p></body></html>`;
-      downloadTextFile(`rapport_${s.name.replace(/\s+/g, '_')}.html`, html, 'text/html;charset=utf-8');
+      const s = state.students[idx]; if (!s) return;
+      const rows = (s.questions || []).map(q => `<p><b style="color:${q.correct || q.stamp === 'V' ? '#059669' : '#dc2626'};font-size:18px;">${q.correct || q.stamp === 'V' ? 'V' : '0'}</b> ${q.question} — ${q.comment || ''}</p>`).join('');
+      const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>${s.savedTag || s.name}</title></head><body style="font-family:sans-serif;padding:24px;"><h1>${state.moduleName} — ${state.sessionName}</h1><h2>${s.name} (${s.code}) — <b>${s.savedTag || s.status}</b></h2><p><b>Note :</b> ${s.score ?? '--'}</p>${rows}</body></html>`;
+      downloadTextFile(`${buildSavedCopyName(s, s.status === 'CORRIGE')}.html`, html, 'text/html;charset=utf-8');
     }
     function exportAllReportsHtml() {
-      const body = state.students.map(s => `<div style="border-bottom:1px solid #ccc;padding:12px 0;"><h3>${s.name} (${s.code}) — <b>${s.score ?? '--'}</b></h3><p>${s.feedback || ''}</p></div>`).join('');
-      const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Rapport Global ${state.moduleName}</title></head><body style="font-family:sans-serif;padding:24px;"><h1>${state.moduleName} — ${state.sessionName}</h1>${body}</body></html>`;
-      downloadTextFile(`rapport_global_${state.moduleName}.html`, html, 'text/html;charset=utf-8');
+      const body = state.students.map(s => `<div style="border-bottom:1px solid #ccc;padding:12px 0;"><h3>${s.name} (${s.savedTag || s.status}) — <b>${s.score ?? '--'}</b></h3><p>${s.feedback || ''}</p></div>`).join('');
+      downloadTextFile(`rapport_global_${state.moduleName}.html`, `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"></head><body style="font-family:sans-serif;padding:24px;"><h1>${state.moduleName}</h1>${body}</body></html>`, 'text/html;charset=utf-8');
     }
-    function exportSessionJson() {
-      downloadTextFile(`cmegc_session_${state.moduleName}.json`, JSON.stringify(state), 'application/json');
-    }
+    function exportSessionJson() { downloadTextFile(`cmegc_exam_${state.moduleName}.json`, JSON.stringify(state), 'application/json'); }
     function importSessionJson(ev) {
-      const f = ev.target.files[0];
-      if (!f) return;
+      const f = ev.target.files[0]; if (!f) return;
       const r = new FileReader();
-      r.onload = () => {
-        try {
-          state = { ...state, ...JSON.parse(r.result) };
-          saveState();
-          renderAll();
-          renderNotes();
-          showToast('Session JSON chargée.', 'ok');
-        } catch { showToast('Fichier JSON invalide.', 'err'); }
-      };
+      r.onload = () => { try { state = { ...state, ...JSON.parse(r.result) }; saveState(); renderAll(); renderNotes(); showToast('Archive chargée.', 'ok'); } catch { showToast('JSON invalide.', 'err'); } };
       r.readAsText(f);
     }
 
-    // =========================================================================
-    // DÉMARRAGE
-    // =========================================================================
     (function init() {
       const u = getSavedUser();
       if (u && u.email) {
         document.getElementById('login-email-label').textContent = u.email;
-        if (u.remember) {
-          openSessionScreen();
-        } else {
-          showAuthView('login');
-        }
-      } else {
-        showAuthView('email');
-      }
+        if (u.remember) openSessionScreen(); else showAuthView('login');
+      } else showAuthView('email');
     })();
   </script>
 </body>
