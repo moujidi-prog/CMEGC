@@ -16,6 +16,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <script>
     tailwind.config = {
@@ -396,6 +397,39 @@
           </div>
         </div>
 
+        <!-- SAUVEGARDE AUTOMATIQUE GOOGLE DRIVE -->
+        <div class="glass-card rounded-2xl p-5 space-y-3" id="gdrive-card">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-black text-emerald-300 uppercase tracking-widest">Sauvegarde automatique Google Drive</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Synchronise automatiquement votre session (<code class="text-emerald-300">CMEGC_Backup.json</code>) dans votre propre Google Drive.</p>
+            </div>
+            <span id="gdrive-status-badge" class="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400">Non connecté</span>
+          </div>
+          <div class="grid md:grid-cols-2 gap-3 text-xs items-end">
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Google OAuth Client ID (Web)</label>
+              <input type="text" id="cfg-gdrive-client-id" placeholder="xxxx.apps.googleusercontent.com"
+                class="w-full bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
+            </div>
+            <label class="flex items-center justify-between bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2.5 cursor-pointer">
+              <span class="text-slate-200 font-semibold">Sauvegarde automatique après chaque modification</span>
+              <input type="checkbox" id="cfg-gdrive-auto" onchange="saveDriveConfig()" class="accent-emerald-500 w-5 h-5" />
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="connectGoogleDrive()" class="px-4 py-2 rounded-xl bg-emerald hover:bg-emerald-400 text-[#050C16] text-xs font-extrabold transition flex items-center gap-2">
+              <i class="fab fa-google-drive"></i><span>Connecter Google Drive</span>
+            </button>
+            <button type="button" onclick="syncToGoogleDrive(true)" class="px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 border border-emerald-400/35 text-emerald-300 text-xs font-bold transition flex items-center gap-2">
+              <i class="fas fa-cloud-upload-alt"></i><span>Sauvegarder maintenant</span>
+            </button>
+            <button type="button" onclick="restoreFromGoogleDrive()" class="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-bold transition flex items-center gap-2">
+              <i class="fas fa-cloud-download-alt"></i><span>Restaurer depuis Drive</span>
+            </button>
+          </div>
+        </div>
+
         <div class="glass-card rounded-2xl p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-black text-emerald-300 uppercase tracking-widest">Configuration IA Multi-API &amp; Supabase</h3>
@@ -499,9 +533,14 @@
         <textarea id="modal-feedback-input" rows="3" class="w-full bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none"></textarea>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <button onclick="downloadStudentReport(modalStudentIndex)" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition">
-          <i class="fas fa-file-download mr-1"></i>Rapport justifié
-        </button>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="openFilePreview(modalStudentIndex)" class="px-3.5 py-2 rounded-xl bg-emerald/15 hover:bg-emerald/25 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold transition">
+            <i class="fas fa-eye mr-1"></i>Voir copie / PDF
+          </button>
+          <button onclick="downloadStudentReport(modalStudentIndex)" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition">
+            <i class="fas fa-file-download mr-1"></i>Rapport justifié
+          </button>
+        </div>
         <div class="flex gap-2">
           <button onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Fermer</button>
           <button onclick="saveDetailModal()" class="px-4 py-2 rounded-xl bg-emerald text-[#050C16] text-xs font-extrabold">Enregistrer</button>
@@ -562,6 +601,11 @@
     let pendingEmail = '';
     let generatedCode = '';
     let modalStudentIndex = -1;
+    let gdriveAccessToken = '';
+    let gdriveTokenClient = null;
+    let gdriveFileId = '';
+    let gdriveSyncTimer = null;
+    const GDRIVE_FILE_NAME = 'CMEGC_Backup.json';
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -584,7 +628,26 @@
 
     function getSavedUser() { try { return JSON.parse(localStorage.getItem(KEY_USER) || 'null'); } catch { return null; } }
     function getCfg() { try { return JSON.parse(localStorage.getItem(KEY_CFG) || '{}'); } catch { return {}; } }
-    function saveState() { try { localStorage.setItem(KEY_STATE, JSON.stringify(state)); } catch {} }
+    function saveState() {
+      try {
+        localStorage.setItem(KEY_STATE, JSON.stringify(state));
+      } catch (e) {
+        try {
+          const lightState = {
+            ...state,
+            examSubjectDataUrl: '',
+            examCorrectionDataUrl: '',
+            students: (state.students || []).map(st => {
+              const copy = { ...st };
+              delete copy.coverDataUrl;
+              return copy;
+            })
+          };
+          localStorage.setItem(KEY_STATE, JSON.stringify(lightState));
+        } catch (err) {}
+      }
+      scheduleGoogleDriveAutoSync();
+    }
     function loadState() {
       try {
         const saved = JSON.parse(localStorage.getItem(KEY_STATE) || 'null');
@@ -603,12 +666,16 @@
         'cfg-gemini-key': cfg.geminiKey || '',
         'cfg-groq-key': cfg.groqKey || '',
         'cfg-openrouter-key': cfg.openrouterKey || '',
-        'cfg-mistral-key': cfg.mistralKey || ''
+        'cfg-mistral-key': cfg.mistralKey || '',
+        'cfg-gdrive-client-id': cfg.gdriveClientId || ''
       };
       Object.entries(map).forEach(([id, val]) => {
         const el = document.getElementById(id);
         if (el) el.value = val;
       });
+      const autoEl = document.getElementById('cfg-gdrive-auto');
+      if (autoEl) autoEl.checked = Boolean(cfg.gdriveAuto);
+      updateDriveBadge();
       const active = [];
       if (cfg.supaUrl && cfg.supaKey) active.push('Supabase');
       if (cfg.geminiKey) active.push('Gemini');
@@ -621,6 +688,144 @@
         badge.className = active.length
           ? 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300 border border-emerald-400/35'
           : 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400';
+      }
+    }
+
+    function saveDriveConfig() {
+      const cfg = getCfg();
+      const cidEl = document.getElementById('cfg-gdrive-client-id');
+      const autoEl = document.getElementById('cfg-gdrive-auto');
+      cfg.gdriveClientId = cidEl ? cidEl.value.trim() : (cfg.gdriveClientId || '');
+      cfg.gdriveAuto = autoEl ? autoEl.checked : Boolean(cfg.gdriveAuto);
+      localStorage.setItem(KEY_CFG, JSON.stringify(cfg));
+      updateDriveBadge();
+    }
+
+    function updateDriveBadge(customText) {
+      const badge = document.getElementById('gdrive-status-badge');
+      if (!badge) return;
+      if (customText) {
+        badge.textContent = customText;
+        badge.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300 border border-emerald-400/35';
+        return;
+      }
+      if (gdriveAccessToken) {
+        badge.textContent = 'Connecté · Sync prête';
+        badge.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300 border border-emerald-400/35';
+      } else {
+        badge.textContent = 'Non connecté';
+        badge.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400';
+      }
+    }
+
+    function connectGoogleDrive() {
+      saveDriveConfig();
+      const cfg = getCfg();
+      if (!cfg.gdriveClientId) {
+        return showToast('Veuillez saisir votre Google OAuth Client ID (Web) dans ce bloc.');
+      }
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        return showToast('SDK Google non chargé. Vérifiez votre connexion Internet.');
+      }
+      const user = getSavedUser();
+      gdriveTokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: cfg.gdriveClientId,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+        hint: user ? user.email : '',
+        callback: (resp) => {
+          if (resp && resp.access_token) {
+            gdriveAccessToken = resp.access_token;
+            updateDriveBadge();
+            showToast('Google Drive connecté !');
+            if (cfg.gdriveAuto) syncToGoogleDrive(false);
+          } else {
+            showToast('Connexion Google Drive annulée.');
+          }
+        }
+      });
+      gdriveTokenClient.requestAccessToken({ prompt: 'consent' });
+    }
+
+    async function findGoogleDriveBackupFileId() {
+      if (gdriveFileId) return gdriveFileId;
+      const q = encodeURIComponent(`name='${GDRIVE_FILE_NAME}' and trashed=false`);
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=drive`, {
+        headers: { Authorization: `Bearer ${gdriveAccessToken}` }
+      });
+      if (!res.ok) throw new Error('Recherche Drive impossible (' + res.status + ')');
+      const data = await res.json();
+      if (data.files && data.files.length > 0) {
+        gdriveFileId = data.files[0].id;
+        return gdriveFileId;
+      }
+      return '';
+    }
+
+    function scheduleGoogleDriveAutoSync() {
+      const cfg = getCfg();
+      if (!cfg.gdriveAuto || !gdriveAccessToken) return;
+      clearTimeout(gdriveSyncTimer);
+      gdriveSyncTimer = setTimeout(() => syncToGoogleDrive(false), 2000);
+    }
+
+    async function syncToGoogleDrive(manual = false) {
+      if (!gdriveAccessToken) {
+        if (manual) showToast('Connectez d\'abord votre Google Drive.');
+        return;
+      }
+      try {
+        const existingId = await findGoogleDriveBackupFileId();
+        const payload = JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2);
+        const metadata = { name: GDRIVE_FILE_NAME, mimeType: 'application/json' };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', new Blob([payload], { type: 'application/json' }));
+
+        const url = existingId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart`
+          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+        const res = await fetch(url, {
+          method: existingId ? 'PATCH' : 'POST',
+          headers: { Authorization: `Bearer ${gdriveAccessToken}` },
+          body: form
+        });
+        if (!res.ok) throw new Error('Échec upload Drive (' + res.status + ')');
+        const out = await res.json();
+        if (out && out.id) gdriveFileId = out.id;
+        const hhmm = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        updateDriveBadge(`Sauvegardé sur Drive à ${hhmm}`);
+        if (manual) showToast('Session sauvegardée dans votre Google Drive !');
+      } catch (err) {
+        updateDriveBadge('Erreur sync Drive');
+        if (manual) showToast('Erreur Google Drive : ' + err.message);
+      }
+    }
+
+    async function restoreFromGoogleDrive() {
+      if (!gdriveAccessToken) return showToast('Connectez d\'abord votre Google Drive.');
+      try {
+        showLoading('Restauration depuis Google Drive...');
+        const fileId = await findGoogleDriveBackupFileId();
+        if (!fileId) {
+          hideLoading();
+          return showToast('Aucune sauvegarde CMEGC_Backup.json trouvée dans ce Drive.');
+        }
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+          headers: { Authorization: `Bearer ${gdriveAccessToken}` }
+        });
+        if (!res.ok) throw new Error('Téléchargement impossible (' + res.status + ')');
+        const loaded = await res.json();
+        if (loaded && typeof loaded === 'object') {
+          state = { ...state, ...loaded };
+          if (!Array.isArray(state.students)) state.students = [];
+          saveState();
+          renderAll();
+          showToast('Session restaurée depuis Google Drive !');
+        }
+      } catch (err) {
+        showToast('Erreur restauration Drive : ' + err.message);
+      } finally {
+        hideLoading();
       }
     }
 
@@ -776,622 +981,3 @@
         showAuthMsg('Erreur de connexion : ' + err.message, 'error');
       }
     }
-
-    function saveApiConfig() {
-      const cfg = {
-        supaUrl: document.getElementById('cfg-supa-url').value.trim(),
-        supaKey: document.getElementById('cfg-supa-key').value.trim(),
-        geminiKey: document.getElementById('cfg-gemini-key').value.trim(),
-        groqKey: document.getElementById('cfg-groq-key').value.trim(),
-        openrouterKey: document.getElementById('cfg-openrouter-key').value.trim(),
-        mistralKey: document.getElementById('cfg-mistral-key').value.trim()
-      };
-      localStorage.setItem(KEY_CFG, JSON.stringify(cfg));
-      loadApiConfigInputs();
-      showToast('Configuration Multi-API & Supabase enregistrée.');
-    }
-
-    async function callMultiApiAI(prompt, images) {
-      const cfg = getCfg();
-      const errors = [];
-
-      if (cfg.supaUrl && cfg.supaKey) {
-        try {
-          const res = await fetch(`${cfg.supaUrl.replace(/\/$/, '')}/functions/v1/grade-copy`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'apikey': cfg.supaKey, 'Authorization': `Bearer ${cfg.supaKey}` },
-            body: JSON.stringify({ prompt, images })
-          });
-          if (res.ok) {
-            const d = await res.json();
-            if (d.text) return { provider: d.provider || 'Supabase', text: d.text };
-          } else errors.push(`Supabase HTTP ${res.status}`);
-        } catch (e) { errors.push(e.message); }
-      }
-
-      if (cfg.geminiKey) {
-        try {
-          const parts = [{ text: prompt }];
-          images.forEach(dataUrl => {
-            const m = dataUrl.match(/^data:(.*?);base64/);
-            parts.push({ inline_data: { mime_type: m ? m[1] : 'image/jpeg', data: dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl } });
-          });
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }] })
-          });
-          if (res.ok) {
-            const d = await res.json();
-            const text = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            if (text) return { provider: 'Gemini', text };
-          } else errors.push(`Gemini HTTP ${res.status}`);
-        } catch (e) { errors.push(e.message); }
-      }
-
-      const openAiProviders = [
-        { name: 'Groq', key: cfg.groqKey, url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.2-11b-vision-preview' },
-        { name: 'OpenRouter', key: cfg.openrouterKey, url: 'https://openrouter.ai/api/v1/chat/completions', model: 'google/gemma-3-27b-it:free' },
-        { name: 'Mistral', key: cfg.mistralKey, url: 'https://api.mistral.ai/v1/chat/completions', model: 'pixtral-12b-2409' }
-      ];
-      for (const p of openAiProviders) {
-        if (!p.key) continue;
-        try {
-          const content = [{ type: 'text', text: prompt }];
-          images.forEach(u => content.push({ type: 'image_url', image_url: { url: u } }));
-          const res = await fetch(p.url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${p.key}` },
-            body: JSON.stringify({ model: p.model, messages: [{ role: 'user', content }], temperature: 0.1 })
-          });
-          if (res.ok) {
-            const d = await res.json();
-            const text = d?.choices?.[0]?.message?.content || '';
-            if (text) return { provider: p.name, text };
-          } else errors.push(`${p.name} HTTP ${res.status}`);
-        } catch (e) { errors.push(e.message); }
-      }
-
-      throw new Error(errors.join(' | ') || 'Aucune clé API configurée.');
-    }
-
-    function switchTab(tab) {
-      ['scan', 'settings', 'notes'].forEach(t => {
-        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
-        const btn = document.getElementById(`nav-${t}`);
-        btn.className = t === tab
-          ? 'px-3 py-1.5 rounded-lg tab-active transition flex items-center gap-1.5'
-          : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-1.5';
-      });
-      if (tab === 'settings') { renderCriteria(); renderExamRefUI(); loadApiConfigInputs(); }
-      if (tab === 'notes') renderNotes();
-    }
-
-    function setMode(mode) {
-      state.mode = mode;
-      saveState();
-      ['exam', 'tp', 'pfe'].forEach(m => {
-        document.getElementById(`mode-${m}`).className = m === mode
-          ? 'px-3 py-2 rounded-xl bg-emerald text-[#050C16] font-extrabold transition'
-          : 'px-3 py-2 rounded-xl bg-[#0B192C] border border-slate-700 text-slate-300 font-semibold transition';
-      });
-      const descs = {
-        exam: 'Correction d’examen manuscrit individuel sur 20.',
-        tp: 'Rapport TP (binôme / trinôme autorisé) — note bornée entre 3 et 15.',
-        pfe: 'Correction de Rapport de terrain / PFE individuel sur 20.'
-      };
-      document.getElementById('mode-desc').textContent = descs[mode];
-      document.getElementById('upload-btn-label').textContent = mode === 'exam' ? 'Importer les copies (Images / PDF)' : mode === 'tp' ? 'Télécharger le Rapport TP (PDF / Images)' : 'Télécharger le Rapport Terrain / PFE';
-      document.getElementById('btn-extract-group').classList.toggle('hidden', mode !== 'tp');
-      renderActiveStudent();
-      renderCriteria();
-    }
-
-    function getActiveStudent() { return state.students[state.activeIndex] || null; }
-
-    function renderAll() {
-      document.getElementById('hdr-session-label').textContent = `${state.sessionName} · ${state.moduleName}`;
-      setMode(state.mode);
-      renderStudentsList();
-      renderActiveStudent();
-      renderNotes();
-      loadApiConfigInputs();
-    }
-
-    function renderActiveStudent() {
-      const s = getActiveStudent();
-      document.getElementById('active-name').textContent = s ? s.name : 'Aucun étudiant';
-      document.getElementById('active-code').textContent = 'Code Apogée : ' + (s ? s.code : '—');
-      document.getElementById('pages-count').textContent = s ? (s.pages || 0) : 0;
-
-      const stEl = document.getElementById('active-status');
-      if (!s || s.status === 'pending') { stEl.textContent = 'En attente'; stEl.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300'; }
-      else if (s.status === 'absent') { stEl.textContent = 'Absent'; stEl.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300'; }
-      else { stEl.textContent = `${s.score} / ${state.mode === 'tp' ? 15 : 20}`; stEl.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300'; }
-
-      const gbox = document.getElementById('active-group-box');
-      if (state.mode === 'tp' && s && s.groupMembers && s.groupMembers.length > 1) {
-        gbox.textContent = 'Groupe TP : ' + s.groupMembers.join(', ');
-        gbox.classList.remove('hidden');
-      } else gbox.classList.add('hidden');
-
-      const fbox = document.getElementById('loaded-file-box');
-      const fname = document.getElementById('loaded-file-name');
-      if (s && (s.lastFileName || s.pages > 0)) {
-        fname.textContent = s.lastFileName ? `Fichier chargé : ${s.lastFileName}` : `${s.pages} page(s) chargée(s)`;
-        fbox.classList.remove('hidden');
-      } else fbox.classList.add('hidden');
-
-      const csum = document.getElementById('active-criteria-summary');
-      if (csum) {
-        if (s && Array.isArray(s.criteriaScores) && s.criteriaScores.length) {
-          csum.innerHTML = `<div class="text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1">Détail par critère</div>` +
-            s.criteriaScores.map(c => `<div class="flex items-center justify-between gap-2 text-xs"><span class="text-slate-200 truncate">${c.title}</span><span class="font-bold text-emerald-300 shrink-0">${c.score} / ${c.max}</span></div>`).join('');
-          csum.classList.remove('hidden');
-        } else {
-          csum.classList.add('hidden');
-        }
-      }
-
-      document.getElementById('ready-count').textContent = state.students.filter(st => (st.pages || 0) > 0 && st.status !== 'graded').length;
-    }
-
-    function renderStudentsList() {
-      const q = (document.getElementById('student-search').value || '').toLowerCase();
-      document.getElementById('students-count').textContent = state.students.length;
-      const box = document.getElementById('students-list');
-      if (!state.students.length) {
-        box.innerHTML = '<div class="text-xs text-slate-400 text-center py-8">Aucun étudiant. Cliquez sur <strong>+ Importer</strong> pour charger votre fichier Excel/CSV.</div>';
-        return;
-      }
-      box.innerHTML = state.students.map((s, idx) => {
-        if (q && !s.name.toLowerCase().includes(q) && !String(s.code).toLowerCase().includes(q)) return '';
-        const isActive = idx === state.activeIndex;
-        const badge = s.status === 'graded' ? `<span class="text-emerald-300 font-black">${s.score}</span>` : s.status === 'absent' ? '<span class="text-rose-400 font-bold">ABS</span>' : '<span class="text-amber-400">—</span>';
-        return `<button onclick="selectStudent(${idx})" class="w-full text-left px-3.5 py-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${isActive ? 'bg-emerald/15 border-emerald-400/50' : 'bg-[#0B192C]/80 border-slate-800 hover:border-slate-700'}">
-          <div class="truncate">
-            <div class="text-xs font-extrabold text-white truncate">${s.name}</div>
-            <div class="text-[10px] text-slate-400">${s.code}${s.pages ? ` · ${s.pages} p.` : ''}</div>
-          </div>
-          <div class="text-xs shrink-0">${badge}</div>
-        </button>`;
-      }).join('');
-    }
-
-    function selectStudent(idx) { state.activeIndex = idx; saveState(); renderActiveStudent(); renderStudentsList(); }
-
-    function handleFilesSelected(e) {
-      const files = Array.from(e.target.files || []);
-      const s = getActiveStudent();
-      if (!s || !files.length) return;
-      showLoading(`Chargement de ${files[0].name}...`);
-      s.pages = (s.pages || 0) + files.length;
-      s.mode = state.mode;
-      s.lastFileName = files.length > 1 ? `${files[0].name} (+${files.length - 1})` : files[0].name;
-      const reader = new FileReader();
-      reader.onload = () => {
-        s.coverDataUrl = reader.result;
-        saveState();
-        renderActiveStudent();
-        renderStudentsList();
-        hideLoading();
-        showToast(`${files.length} fichier(s) chargé(s) pour ${s.name}.`);
-      };
-      reader.onerror = () => { hideLoading(); showToast('Erreur lors du chargement du fichier.'); };
-      reader.readAsDataURL(files[0]);
-      e.target.value = '';
-    }
-
-    function clearCurrentPages() {
-      const s = getActiveStudent();
-      if (!s) return;
-      s.pages = 0; delete s.coverDataUrl; delete s.lastFileName;
-      saveState(); renderActiveStudent(); renderStudentsList();
-      showToast('Pages effacées.');
-    }
-
-    function markAbsentNext() {
-      const s = getActiveStudent();
-      if (!s) return;
-      s.status = 'absent'; s.score = 0;
-      if (state.activeIndex < state.students.length - 1) state.activeIndex++;
-      saveState(); renderActiveStudent(); renderStudentsList(); renderNotes();
-    }
-
-    async function extractGroupFromCover() {
-      if (state.mode !== 'tp') return showToast('Les binômes / trinômes sont réservés uniquement au mode Rapport TP.');
-      const s = getActiveStudent();
-      if (!s) return;
-      let extractedNames = '';
-      if (s.coverDataUrl) {
-        try {
-          showLoading('Analyse IA de la page de garde...');
-          const prompt = 'Extrais UNIQUEMENT les noms complets de tous les étudiants (binôme, trinôme, etc.) écrits sur cette page de garde. N’inclus pas le nom du professeur. Réponds uniquement par les noms séparés par une virgule.';
-          const result = await callMultiApiAI(prompt, [s.coverDataUrl]);
-          extractedNames = (result.text || '').replace(/\n/g, ', ').trim();
-          hideLoading();
-          showToast(`Extraction réussie via ${result.provider}`);
-        } catch (err) {
-          hideLoading();
-          showToast('IA indisponible, saisie manuelle proposée.');
-        }
-      }
-      const initial = extractedNames || (s.groupMembers && s.groupMembers.length ? s.groupMembers.join(', ') : s.name);
-      const input = prompt('Noms du binôme / trinôme (séparés par une virgule) :', initial);
-      if (input === null) return;
-      s.groupMembers = input.split(',').map(x => x.trim()).filter(Boolean);
-      saveState(); renderActiveStudent();
-      showToast(`${s.groupMembers.length} membre(s) enregistré(s) pour ce groupe.`);
-    }
-
-    async function gradeCurrentStudent() {
-      const s = getActiveStudent();
-      if (!s) return;
-      const isTp = state.mode === 'tp';
-      const maxScore = isTp ? 15 : 20;
-      const cfg = getCfg();
-      const hasApi = Boolean((cfg.supaUrl && cfg.supaKey) || cfg.geminiKey || cfg.groqKey || cfg.openrouterKey || cfg.mistralKey);
-
-      let score = null;
-      let feedback = '';
-      let criteriaScores = [];
-      const criteriaList = CRITERIA_MAP[state.mode] || CRITERIA_MAP.tp;
-      if (s.coverDataUrl && hasApi) {
-        try {
-          showLoading('Correction IA critère par critère en cours...');
-          const criteria = criteriaList.map(c => `${c.title} (${c.pts}): ${c.desc}`).join('\n');
-          const modeLabel = state.mode === 'exam' ? 'examen manuscrit individuel (OCR + analyse scientifique)' : state.mode === 'tp' ? 'rapport de TP' : 'rapport de terrain / PFE';
-          const corrRef = (state.mode === 'exam' && state.examCorrectionText && state.examCorrectionText.trim())
-            ? `\n\nCORRIGÉ TYPE OFFICIEL (référence obligatoire pour attribuer les points) :\n${state.examCorrectionText.trim()}\n`
-            : '';
-          const prompt = `Tu es un correcteur universitaire en ${state.moduleName}. Évalue ce ${modeLabel} selon ce barème:\n${criteria}${corrRef}\n${isTp ? 'Note finale bornée entre 3 et 15 (3 pts de socle + 4 × 3 pts = 15 max).' : 'Note finale sur 20.'}\nIgnore la page de garde et les remerciements.\nRéponds en JSON strict: {"score": number, "comment": "résumé court en français", "criteriaScores": [{"title": "nom du critère", "score": number, "max": number, "comment": "courte justification"}]}.`;
-          const result = await callMultiApiAI(prompt, [s.coverDataUrl]);
-          const jsonMatch = result.text.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0]);
-            if (typeof parsed.score === 'number') {
-              score = isTp ? Math.min(15, Math.max(3, +parsed.score.toFixed(2))) : Math.min(20, Math.max(0, +parsed.score.toFixed(2)));
-            }
-            if (parsed.comment) feedback = `[${result.provider}] ${parsed.comment}`;
-            if (Array.isArray(parsed.criteriaScores)) criteriaScores = parsed.criteriaScores;
-          }
-          hideLoading();
-        } catch (err) {
-          hideLoading();
-          showToast('API saturée — note de secours estimée.');
-        }
-      }
-
-      if (score === null) {
-        score = isTp ? +(10 + Math.random() * 4.5).toFixed(2) : +(12 + Math.random() * 6).toFixed(2);
-        feedback = feedback || 'Correction enregistrée (mode secours sans réponse IA).';
-      }
-      if (!criteriaScores.length) {
-        criteriaScores = criteriaList.map(c => {
-          const maxPt = parseFloat(c.pts) || 3;
-          const ratio = score / maxScore;
-          return { title: c.title, score: +(maxPt * ratio).toFixed(2), max: maxPt, comment: 'Estimation proportionnelle.' };
-        });
-      }
-
-      s.status = 'graded'; s.score = Math.min(maxScore, score); s.feedback = feedback; s.criteriaScores = criteriaScores; s.gradedAt = new Date().toISOString();
-      let propagated = 0;
-      if (state.mode === 'tp' && s.groupMembers && s.groupMembers.length > 1) {
-        const lowerMembers = s.groupMembers.map(m => m.toLowerCase());
-        state.students.forEach(st => {
-          if (st !== s && lowerMembers.some(m => st.name.toLowerCase().includes(m) || m.includes(st.name.toLowerCase().split(' ')[0]))) {
-            st.status = 'graded'; st.score = s.score; st.feedback = `Note propagée depuis le groupe TP de ${s.name}.`; st.criteriaScores = criteriaScores; st.gradedAt = s.gradedAt;
-            propagated++;
-          }
-        });
-      }
-      saveState(); renderActiveStudent(); renderStudentsList(); renderNotes();
-      showToast(propagated ? `Note ${s.score}/${maxScore} attribuée (+${propagated} membre(s)).` : `Note ${s.score}/${maxScore} attribuée à ${s.name}.`);
-    }
-
-    async function gradeAllReady() {
-      const ready = state.students.map((st, idx) => ((st.pages || 0) > 0 && st.status !== 'graded' ? idx : -1)).filter(i => i >= 0);
-      if (!ready.length) return showToast('Aucune copie prête à corriger.');
-      for (const idx of ready) { state.activeIndex = idx; await gradeCurrentStudent(); }
-    }
-
-    function handleImportStudents(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      showLoading('Importation de la liste Excel...');
-      const reader = new FileReader();
-      reader.onload = ev => {
-        try {
-          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
-          const sheet = wb.Sheets[wb.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-          const imported = [];
-          rows.forEach((row, i) => {
-            const c0 = String(row[0] ?? '').trim();
-            const c1 = String(row[1] ?? '').trim();
-            const c2 = String(row[2] ?? '').trim();
-            if (!c0 && !c1) return;
-            if (i === 0 && /apog|code|nom|pr[eé]nom/i.test(c0 + ' ' + c1)) return;
-            const code = c0 || String(i + 1);
-            const name = [c1, c2].filter(Boolean).join(' ').trim() || c0;
-            if (name && !name.startsWith('PK')) imported.push({ code, name, status: 'pending', score: null, pages: 0, feedback: '' });
-          });
-          if (imported.length) {
-            state.students = imported; state.activeIndex = 0; saveState(); renderAll();
-            showToast(`${imported.length} étudiant(s) importé(s).`);
-          } else showToast('Aucun étudiant détecté dans ce fichier.');
-        } catch (err) { showToast('Erreur de lecture du fichier Excel.'); }
-        hideLoading();
-      };
-      reader.readAsArrayBuffer(file);
-      e.target.value = '';
-    }
-
-    function promptAddStudent() {
-      const code = prompt('Code Apogée de l’étudiant :');
-      if (!code) return;
-      const name = prompt('Nom et Prénom :');
-      if (!name) return;
-      state.students.push({ code: code.trim(), name: name.trim(), status: 'pending', score: null, pages: 0, feedback: '' });
-      saveState(); renderAll();
-      showToast('Étudiant ajouté.');
-    }
-
-    function renderCriteria() {
-      const list = CRITERIA_MAP[state.mode] || CRITERIA_MAP.tp;
-      document.getElementById('criteria-list').innerHTML = list.map(c => `
-        <div class="rounded-xl bg-[#0B192C] border border-slate-800 p-3 flex items-center justify-between gap-3">
-          <div><div class="text-xs font-extrabold text-white">${c.title}</div><div class="text-[11px] text-slate-400">${c.desc}</div></div>
-          <span class="px-2.5 py-1 rounded-lg bg-emerald/15 border border-emerald-400/30 text-emerald-300 text-xs font-bold shrink-0">${c.pts}</span>
-        </div>`).join('');
-    }
-
-    function renderExamRefUI() {
-      const subName = document.getElementById('exam-subject-name');
-      const corrName = document.getElementById('exam-correction-name');
-      const corrText = document.getElementById('exam-correction-text');
-      const badge = document.getElementById('exam-corr-status-badge');
-      if (subName) {
-        if (state.examSubjectFileName) { subName.textContent = `Fichier chargé : ${state.examSubjectFileName}`; subName.classList.remove('hidden'); }
-        else subName.classList.add('hidden');
-      }
-      if (corrName) {
-        if (state.examCorrectionFileName) { corrName.textContent = `Fichier chargé : ${state.examCorrectionFileName}`; corrName.classList.remove('hidden'); }
-        else corrName.classList.add('hidden');
-      }
-      if (corrText) corrText.value = state.examCorrectionText || '';
-      if (badge) {
-        const hasCorr = Boolean(state.examCorrectionText && state.examCorrectionText.trim());
-        badge.textContent = hasCorr ? 'Correction sauvegardée dans le barème' : 'Aucune correction enregistrée';
-        badge.className = hasCorr
-          ? 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300 border border-emerald-400/35'
-          : 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400';
-      }
-    }
-
-    function handleExamRefFile(e, type) {
-      const file = e.target.files[0];
-      if (!file) return;
-      showLoading(`Chargement de ${file.name}...`);
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (type === 'subject') {
-          state.examSubjectFileName = file.name;
-          state.examSubjectDataUrl = reader.result;
-        } else {
-          state.examCorrectionFileName = file.name;
-          state.examCorrectionDataUrl = reader.result;
-        }
-        saveState();
-        renderExamRefUI();
-        hideLoading();
-        showToast(`${type === 'subject' ? 'Sujet' : 'Correction'} d'examen chargé(e) : ${file.name}`);
-      };
-      reader.onerror = () => { hideLoading(); showToast('Erreur de lecture du fichier.'); };
-      reader.readAsDataURL(file);
-      e.target.value = '';
-    }
-
-    async function extractExamCorrection() {
-      const images = [];
-      if (state.examSubjectDataUrl) images.push(state.examSubjectDataUrl);
-      if (state.examCorrectionDataUrl) images.push(state.examCorrectionDataUrl);
-      if (!images.length) return showToast('Importez d’abord le fichier de correction d’examen.');
-
-      try {
-        showLoading('Extraction IA de la correction d’examen...');
-        const prompt = `Tu es un assistant universitaire. Extrais et structure clairement le CORRIGÉ TYPE / CORRECTION D'EXAMEN présent dans ce document pour le module ${state.moduleName}. Indique chaque question, la réponse attendue et le barème de points associé. Réponds en français clair et structuré.`;
-        const result = await callMultiApiAI(prompt, images);
-        state.examCorrectionText = (result.text || '').trim();
-        saveState();
-        renderExamRefUI();
-        hideLoading();
-        showToast(`Correction extraite via ${result.provider}. Pensez à cliquer sur « Sauvegarder ».`);
-      } catch (err) {
-        hideLoading();
-        showToast('Extraction IA impossible. Vérifiez vos clés API ou saisissez le corrigé manuellement.');
-      }
-    }
-
-    function saveExamCorrection() {
-      const el = document.getElementById('exam-correction-text');
-      state.examCorrectionText = el ? el.value.trim() : '';
-      saveState();
-      renderExamRefUI();
-      showToast(state.examCorrectionText ? 'Correction sauvegardée dans le barème pour l’IA.' : 'Correction vidée.');
-    }
-
-    function renderNotes() {
-      const graded = state.students.filter(s => s.status === 'graded' && typeof s.score === 'number');
-      const absent = state.students.filter(s => s.status === 'absent');
-      const avg = graded.length ? (graded.reduce((a, b) => a + b.score, 0) / graded.length).toFixed(2) : '—';
-      document.getElementById('stat-graded').textContent = graded.length;
-      document.getElementById('stat-absent').textContent = absent.length;
-      document.getElementById('stat-avg').textContent = avg;
-      document.getElementById('stat-total').textContent = state.students.length;
-      document.getElementById('notes-tbody').innerHTML = state.students.map((s, idx) => `
-        <tr>
-          <td class="py-2 pr-3 text-slate-400 font-mono">${s.code}</td>
-          <td class="py-2 pr-3 font-semibold text-white">${s.name}</td>
-          <td class="py-2 pr-3">${s.status === 'graded' ? '<span class="text-emerald-400 font-bold">Corrigé</span>' : s.status === 'absent' ? '<span class="text-rose-400 font-bold">Absent</span>' : '<span class="text-slate-400">En attente</span>'}</td>
-          <td class="py-2 pr-3 font-black text-amber-400">${s.score ?? '—'}</td>
-          <td class="py-2 text-right"><button onclick="openDetailModal(${idx})" class="px-2.5 py-1 rounded-lg bg-[#0B192C] border border-emerald-400/30 text-emerald-300 font-bold hover:bg-emerald hover:text-[#050C16] transition">Voir</button></td>
-        </tr>`).join('');
-    }
-
-    function openDetailModal(idx) {
-      modalStudentIndex = idx;
-      const s = state.students[idx];
-      document.getElementById('modal-student-name').textContent = s.name;
-      document.getElementById('modal-student-code').textContent = 'Code Apogée : ' + s.code;
-      document.getElementById('modal-score-input').value = s.score ?? '';
-      document.getElementById('modal-feedback-input').value = s.feedback || '';
-
-      const cbox = document.getElementById('modal-criteria-box');
-      const clist = document.getElementById('modal-criteria-list');
-      if (s && Array.isArray(s.criteriaScores) && s.criteriaScores.length) {
-        clist.innerHTML = s.criteriaScores.map(c => `
-          <div class="rounded-xl bg-[#0B192C] border border-slate-800 p-2.5 flex items-start justify-between gap-2 text-xs">
-            <div>
-              <div class="font-bold text-white">${c.title}</div>
-              ${c.comment ? `<div class="text-[11px] text-slate-400 mt-0.5">${c.comment}</div>` : ''}
-            </div>
-            <span class="px-2 py-0.5 rounded-lg bg-emerald/15 border border-emerald-400/30 text-emerald-300 font-bold shrink-0">${c.score} / ${c.max}</span>
-          </div>`).join('');
-        cbox.classList.remove('hidden');
-      } else {
-        cbox.classList.add('hidden');
-      }
-
-      document.getElementById('detail-modal').classList.remove('hidden');
-    }
-
-    function closeDetailModal() { document.getElementById('detail-modal').classList.add('hidden'); }
-
-    function openFilePreview() {
-      const s = getActiveStudent();
-      if (!s || !s.coverDataUrl) return showToast('Aucun fichier à afficher pour cet étudiant.');
-      const title = document.getElementById('preview-modal-title');
-      const body = document.getElementById('preview-modal-body');
-      title.textContent = `Aperçu : ${s.lastFileName || s.name}`;
-      if (s.coverDataUrl.startsWith('data:application/pdf')) {
-        body.innerHTML = `<iframe src="${s.coverDataUrl}" class="w-full h-full rounded-xl border border-slate-800 bg-white"></iframe>`;
-      } else {
-        body.innerHTML = `<img src="${s.coverDataUrl}" alt="Rapport" class="max-w-full max-h-full object-contain rounded-xl" />`;
-      }
-      document.getElementById('preview-modal').classList.remove('hidden');
-    }
-
-    function closeFilePreview() {
-      document.getElementById('preview-modal').classList.add('hidden');
-      document.getElementById('preview-modal-body').innerHTML = '';
-    }
-
-    function saveDetailModal() {
-      const s = state.students[modalStudentIndex];
-      if (!s) return;
-      const val = parseFloat(document.getElementById('modal-score-input').value);
-      if (!isNaN(val)) { s.score = val; s.status = 'graded'; s.gradedAt = s.gradedAt || new Date().toISOString(); }
-      s.feedback = document.getElementById('modal-feedback-input').value.trim();
-      saveState(); renderAll(); closeDetailModal();
-      showToast('Modifications enregistrées.');
-    }
-
-    function downloadStudentReport(idx) {
-      const s = state.students[idx];
-      if (!s) return showToast('Étudiant introuvable.');
-      const maxScore = state.mode === 'tp' ? 15 : 20;
-      const criteriaRows = (s.criteriaScores || []).map(c => `
-        <tr>
-          <td style="padding:8px;border:1px solid #cbd5e1;"><strong>${c.title}</strong></td>
-          <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;"><strong>${c.score} / ${c.max}</strong></td>
-          <td style="padding:8px;border:1px solid #cbd5e1;">${c.comment || '—'}</td>
-        </tr>`).join('') || `<tr><td colspan="3" style="padding:8px;border:1px solid #cbd5e1;">Aucun détail par critère enregistré.</td></tr>`;
-      const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Rapport_${s.code}</title></head>
-        <body style="font-family:Arial,sans-serif;color:#0f172a;padding:24px;max-width:800px;margin:auto;">
-          <h1 style="margin:0 0 4px;">Rapport de correction justifiée — CMEGC</h1>
-          <p style="margin:0 0 16px;color:#475569;"><strong>Session :</strong> ${state.sessionName} &nbsp;|&nbsp; <strong>Module :</strong> ${state.moduleName} &nbsp;|&nbsp; <strong>Mode :</strong> ${state.mode.toUpperCase()}</p>
-          <div style="background:#f1f5f9;padding:12px 16px;border-radius:8px;margin-bottom:16px;">
-            <div><strong>Étudiant :</strong> ${s.name}</div>
-            <div><strong>Code Apogée :</strong> ${s.code}</div>
-            <div><strong>Note finale :</strong> <span style="font-size:1.2em;color:#047857;"><strong>${s.score ?? '—'} / ${maxScore}</strong></span></div>
-            ${s.groupMembers && s.groupMembers.length > 1 ? `<div><strong>Groupe TP :</strong> ${s.groupMembers.join(', ')}</div>` : ''}
-            <div><strong>Date :</strong> ${s.gradedAt ? new Date(s.gradedAt).toLocaleString('fr-FR') : new Date().toLocaleString('fr-FR')}</div>
-          </div>
-          <h2 style="font-size:16px;">Détail de la note par critère</h2>
-          <table style="width:100%;border-collapse:collapse;margin-bottom:16px;font-size:14px;">
-            <thead><tr style="background:#e2e8f0;"><th style="padding:8px;border:1px solid #cbd5e1;text-align:left;">Critère</th><th style="padding:8px;border:1px solid #cbd5e1;">Note</th><th style="padding:8px;border:1px solid #cbd5e1;text-align:left;">Justification</th></tr></thead>
-            <tbody>${criteriaRows}</tbody>
-          </table>
-          <h2 style="font-size:16px;">Commentaire général</h2>
-          <p style="background:#f8fafc;border:1px solid #cbd5e1;padding:12px;border-radius:8px;">${s.feedback || 'Aucun commentaire.'}</p>
-        </body></html>`;
-      const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `rapport_correction_${s.code}_${s.name.replace(/\s+/g, '_')}.html`;
-      a.click();
-      showToast('Rapport de correction justifiée téléchargé.');
-    }
-
-    function exportAllReportsHtml() {
-      const maxScore = state.mode === 'tp' ? 15 : 20;
-      const sections = state.students.map(s => {
-        const rows = (s.criteriaScores || []).map(c => `<tr><td style="padding:6px;border:1px solid #cbd5e1;">${c.title}</td><td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">${c.score}/${c.max}</td><td style="padding:6px;border:1px solid #cbd5e1;">${c.comment || '—'}</td></tr>`).join('');
-        return `<section style="margin-bottom:20px;padding:14px;border:1px solid #cbd5e1;border-radius:8px;page-break-inside:avoid;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>${s.name} (${s.code})</strong>
-            <strong style="color:#047857;">${s.status === 'graded' ? `${s.score} / ${maxScore}` : s.status === 'absent' ? 'ABSENT' : 'En attente'}</strong>
-          </div>
-          <p style="font-size:13px;color:#334155;margin:6px 0;">${s.feedback || '—'}</p>
-          ${rows ? `<table style="width:100%;border-collapse:collapse;font-size:12px;">${rows}</table>` : ''}
-        </section>`;
-      }).join('');
-      const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Rapport_Global_${state.moduleName}</title></head>
-        <body style="font-family:Arial,sans-serif;color:#0f172a;padding:24px;max-width:900px;margin:auto;">
-          <h1>Rapport global des documents corrigés — CMEGC</h1>
-          <p><strong>Session :</strong> ${state.sessionName} &nbsp;|&nbsp; <strong>Module :</strong> ${state.moduleName} &nbsp;|&nbsp; <strong>Mode :</strong> ${state.mode.toUpperCase()} &nbsp;|&nbsp; <strong>Date :</strong> ${new Date().toLocaleString('fr-FR')}</p>
-          ${sections}
-        </body></html>`;
-      const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `rapport_global_${state.moduleName.replace(/\s+/g, '_')}.html`;
-      a.click();
-      showToast('Rapport global des notes justifiées téléchargé.');
-    }
-
-    function exportCsv() {
-      const lines = ['Apogee;Nom;Statut;Note;Date;Detail_Criteres;Commentaire'];
-      state.students.forEach(s => {
-        const crit = (s.criteriaScores || []).map(c => `${c.title}:${c.score}/${c.max}`).join(' | ');
-        const dt = s.gradedAt ? new Date(s.gradedAt).toLocaleDateString('fr-FR') : '';
-        lines.push(`${s.code};${s.name};${s.status};${s.score ?? ''};${dt};${crit};${(s.feedback || '').replace(/;/g, ',')}`);
-      });
-      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `notes_${state.moduleName.replace(/\s+/g, '_')}.csv`; a.click();
-    }
-
-    function exportSessionJson() {
-      const payload = { ...state, exportedAt: new Date().toISOString() };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `cmegc_documents_corriges_${state.moduleName.replace(/\s+/g, '_')}.json`; a.click();
-      showToast('Sauvegarde complète (documents corrigés + notes justifiées) téléchargée.');
-    }
-
-    function importSessionJson(e) {
-      const file = e.target.files[0]; if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (Array.isArray(parsed.students)) { state = { ...state, ...parsed }; saveState(); renderAll(); showToast('Session JSON restaurée.'); }
-        } catch { showToast('Fichier JSON invalide.'); }
-      };
-      reader.readAsText(file); e.target.value = '';
-    }
-
-    loadState();
-    loadApiConfigInputs();
-    showAuthView(getSavedUser() ? 'login' : 'register');
-  </script>
-</body>
-</html>
