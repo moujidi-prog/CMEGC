@@ -1106,20 +1106,28 @@
         supaUrl: document.getElementById('cfg-supa-url').value.trim(),
         supaKey: document.getElementById('cfg-supa-key').value.trim()
       }));
-      showToast('Configuration API enregistrée.');
+      showToast('Configuration API & Supabase enregistrée.');
+    }
+
+    function loadApiConfigInputs() {
+      const cfg = getCfg();
+      const g = document.getElementById('cfg-gemini');
+      const u = document.getElementById('cfg-supa-url');
+      const k = document.getElementById('cfg-supa-key');
+      if (g) g.value = cfg.geminiKey || '';
+      if (u) u.value = cfg.supaUrl || '';
+      if (k) k.value = cfg.supaKey || '';
     }
 
     function renderAll() {
       renderActiveStudent();
       renderStudentsList();
       renderNotes();
-      const cfg = getCfg();
-      document.getElementById('cfg-gemini').value = cfg.geminiKey || '';
-      document.getElementById('cfg-supa-url').value = cfg.supaUrl || '';
-      document.getElementById('cfg-supa-key').value = cfg.supaKey || '';
+      loadApiConfigInputs();
     }
 
     loadState();
+    loadApiConfigInputs();
     showAuthView(getSavedUser() ? 'login' : 'register');
   </script>
 </body>
