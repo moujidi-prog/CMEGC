@@ -137,7 +137,7 @@
       </form>
 
       <!-- Connexion -->
-      <form id="step-login" onsubmit="handleLogin(event)" class="hidden mt-6 space-y-5">
+      <form id="step-login" onsubmit="handleLogin(event)" novalidate class="hidden mt-6 space-y-5">
         <div id="login-remembered-box" class="hidden rounded-xl bg-emerald/10 border border-emerald-400/35 px-4 py-3 flex items-center justify-between gap-2">
           <span class="text-sm text-emerald-300 font-bold truncate" id="remembered-email-text"></span>
           <button type="button" onclick="forgetEmail()" class="text-xs text-slate-200 hover:text-white underline ml-2 shrink-0">Changer</button>
@@ -754,8 +754,10 @@
       try {
         const u = getSavedUser();
         if (!u) return showAuthMsg('Aucun compte inscrit sur cet appareil.', 'error');
-        const email = (u.remember ? u.email : document.getElementById('login-email').value).trim().toLowerCase();
-        const enteredPass = document.getElementById('login-pass').value;
+        const emailInput = document.getElementById('login-email');
+        const email = (u.remember ? u.email : (emailInput ? emailInput.value : '')).trim().toLowerCase();
+        const enteredPass = (document.getElementById('login-pass').value || '');
+        if (!enteredPass) return showAuthMsg('Veuillez saisir votre mot de passe.', 'error');
         const enteredHash = await hashPassword(enteredPass, email);
         const valid = u.passwordHash
           ? (enteredHash === u.passwordHash || u.passwordHash === `plain:${enteredPass}`)
