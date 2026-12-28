@@ -3,28 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CMEGC — Appel, Scan &amp; Correction IA</title>
+  <title>CMEGC — Examens, TP &amp; PFE (Correction IA)</title>
+  <meta name="theme-color" content="#0d1b2a" />
   <link rel="icon" type="image/svg+xml" href="./icon_cmegc.svg" />
   <link rel="apple-touch-icon" href="./icon_cmegc.svg" />
   <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#0d1b2a" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- SheetJS pour l'import Excel .xlsx / .xls / .csv -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Google Identity Services (OAuth2 pour Google Drive) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <script>
     tailwind.config = {
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
           colors: {
-            navy: { 800: '#0B192C', 900: '#050C16', DEFAULT: '#0F2038' },
+            navy: { 800: '#0d1b2a', 900: '#08121d', DEFAULT: '#13263a' },
             emerald: { 400: '#34D399', 500: '#10B981', 600: '#059669', DEFAULT: '#10B981' },
             amber: { 400: '#FBBF24', 500: '#F59E0B' }
           }
@@ -34,1040 +33,1240 @@
   </script>
 
   <style>
-    html { font-size: 19px; }
-    @media (max-width: 640px) {
-      html { font-size: 17px; }
-    }
+    html { font-size: 17px; }
+    @media (min-width: 768px) { html { font-size: 19px; } }
+
     body {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background-color: #0d1b2a;
-      background-image: none;
       color: #eef2f6;
-      line-height: 1.5;
+      min-height: 100vh;
     }
+
     .glass-card {
-      background: rgba(20, 38, 60, 0.94);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(52, 211, 153, 0.28);
-      box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.45);
+      background: rgba(19, 38, 58, 0.90);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(52, 211, 153, 0.30);
+      box-shadow: 0 20px 45px -12px rgba(0, 0, 0, 0.55);
     }
-    .text-\[9px\], .text-\[10px\], .text-\[11px\] {
-      font-size: 0.78rem !important;
-      line-height: 1.35 !important;
+
+    .soft-card {
+      background: rgba(19, 38, 58, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
     }
-    .text-xs {
-      font-size: 0.88rem !important;
-      line-height: 1.45 !important;
-    }
-    .text-sm {
-      font-size: 0.96rem !important;
-      line-height: 1.5 !important;
-    }
-    .text-slate-400 { color: #cbd5e1 !important; }
-    .tab-active {
+
+    .tab-btn.active {
       background: #10B981;
-      color: #050C16;
+      color: #08121d;
       font-weight: 800;
     }
+
+    .mode-btn.active {
+      background: #10B981;
+      color: #08121d;
+      border-color: #34D399;
+      font-weight: 800;
+    }
+
     ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: #0d1b2a; }
-    ::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.4); border-radius: 9999px; }
+    ::-webkit-scrollbar-track { background: #08121d; }
+    ::-webkit-scrollbar-thumb { background: #1f3b58; border-radius: 999px; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="antialiased">
 
-  <!-- TOAST -->
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-5 py-3 rounded-2xl bg-[#0B192C] border border-emerald-400/50 text-emerald-300 text-xs font-bold shadow-2xl"></div>
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-[120] max-w-sm rounded-xl px-4 py-3 text-sm font-semibold shadow-2xl border"></div>
 
-  <!-- ROUE DE CHARGEMENT -->
-  <div id="loading-overlay" class="hidden fixed inset-0 z-50 bg-[#050C16]/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-card rounded-2xl px-6 py-5 flex flex-col items-center gap-3 text-center max-w-xs w-full">
-      <div class="w-10 h-10 rounded-full border-4 border-emerald/25 border-t-emerald animate-spin"></div>
-      <div id="loading-overlay-text" class="text-sm font-bold text-white">Opération en cours...</div>
-    </div>
+  <!-- LOADING OVERLAY -->
+  <div id="loading-overlay" class="hidden fixed inset-0 z-[110] bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+    <div class="w-12 h-12 rounded-full border-4 border-emerald-400/30 border-t-emerald-400 animate-spin mb-3"></div>
+    <p id="loading-text" class="text-sm font-bold text-emerald-200 text-center">Traitement en cours...</p>
   </div>
 
-  <!-- ÉCRAN 1 : AUTHENTIFICATION -->
+  <!-- ========================================================= -->
+  <!-- 1. ÉCRAN D'AUTHENTIFICATION (CENTRÉ, NON BLOQUANT)        -->
+  <!-- ========================================================= -->
   <section id="auth-screen" class="min-h-screen flex items-center justify-center p-4">
-    <div class="w-full max-w-lg glass-card rounded-3xl p-8 relative overflow-hidden">
-      <div class="text-center">
-        <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-emerald/10 border border-emerald-400/60 overflow-hidden mb-4 shadow-lg shadow-emerald/20">
-          <img src="./icon_cmegc.svg" alt="CMEGC" class="w-20 h-20 object-cover" onerror="this.style.display='none'; this.parentElement.textContent='CM';" />
-        </div>
-        <h1 class="text-3xl font-black tracking-wide text-white">CMEGC</h1>
-        <p id="auth-subtitle" class="text-sm mt-1.5 uppercase tracking-widest font-bold text-amber-400">EXAMENS &amp; TP · Connexion</p>
-      </div>
+    <div class="w-full max-w-md glass-card rounded-2xl p-6 text-center relative overflow-hidden">
+      <img src="./icon_cmegc.svg" alt="Logo CMEGC" onerror="this.style.display='none'"
+        class="w-20 h-20 mx-auto mb-3 rounded-2xl shadow-lg" />
+      <h1 class="text-2xl font-extrabold tracking-wide text-white">CMEGC</h1>
+      <p id="view-subtitle" class="text-xs mt-1 uppercase tracking-widest font-bold text-amber-400">
+        EXAMENS &amp; TP · Connexion
+      </p>
 
-      <div id="auth-msg" class="hidden mt-5 rounded-xl px-4 py-3 text-sm font-semibold text-center"></div>
+      <div id="auth-msg" class="hidden mt-4 rounded-xl px-4 py-2.5 text-xs font-semibold text-center"></div>
 
-      <!-- Inscription -->
-      <form id="step-register" onsubmit="handleSendCode(event)" class="mt-6 space-y-4">
+      <!-- ÉTAPE 1 : INSCRIPTION EMAIL -->
+      <form id="step-register" novalidate onsubmit="handleSendCode(event)" class="hidden mt-5 text-left space-y-4">
+        <p class="text-xs text-slate-300 text-center">
+          Saisissez votre <strong>email académique</strong> pour créer votre espace isolé.
+        </p>
         <div>
-          <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Email Académique</label>
-          <input type="email" id="reg-email" required placeholder="prenom.nom@ump.ac.ma"
-            class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3.5 px-4 text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400 text-base" />
+          <label class="block text-xs font-bold text-emerald-300 uppercase mb-1.5">Email Académique</label>
+          <input type="email" id="reg-email" placeholder="prenom.nom@ump.ac.ma"
+            class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
         </div>
-        <button type="submit" class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-extrabold py-3.5 text-base rounded-xl transition">
+        <button type="submit"
+          class="w-full bg-emerald hover:bg-emerald-400 text-[#08121d] font-extrabold py-3 px-4 rounded-xl transition active:scale-95">
           Envoyer le code de vérification
         </button>
-        <p class="text-center text-sm text-slate-300">Déjà inscrit ? <button type="button" onclick="showAuthView('login')" class="text-emerald-400 font-bold hover:underline">Se connecter</button></p>
+        <p class="text-center text-xs text-slate-300">
+          Déjà inscrit ?
+          <button type="button" onclick="showAuthView('login')" class="text-emerald-300 font-bold hover:underline">
+            Se connecter
+          </button>
+        </p>
       </form>
 
-      <!-- Vérification OTP -->
-      <form id="step-verify" onsubmit="handleVerifyCode(event)" class="hidden mt-6 space-y-4">
-        <div id="sim-code-banner" class="rounded-xl bg-amber-500/15 border border-amber-400/35 px-3 py-2 text-xs text-amber-300 text-center"></div>
-        <div>
-          <label class="block text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Code à 6 chiffres</label>
-          <input type="text" id="verify-code-input" maxlength="6" required placeholder="123456"
-            class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3.5 px-4 text-center tracking-[0.4em] font-mono text-lg text-white focus:outline-none focus:border-emerald-400" />
-        </div>
-        <button type="submit" class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-extrabold py-3.5 text-base rounded-xl transition">Valider le code</button>
-      </form>
-
-      <!-- Mot de passe -->
-      <form id="step-password" onsubmit="handleSetPassword(event)" class="hidden mt-6 space-y-4">
-        <input type="password" id="new-pass" required minlength="6" placeholder="Mot de passe (min 6 caractères)"
-          class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3.5 px-4 text-white text-base focus:outline-none focus:border-emerald-400" />
-        <input type="password" id="confirm-pass" required minlength="6" placeholder="Confirmer le mot de passe"
-          class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3.5 px-4 text-white text-base focus:outline-none focus:border-emerald-400" />
-        <label class="flex items-center justify-between text-sm text-slate-200">
-          <span>Se rappeler de moi</span>
-          <input type="checkbox" id="reg-remember" checked class="accent-emerald-500 w-5 h-5" />
-        </label>
-        <button type="submit" class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-extrabold py-3.5 text-base rounded-xl transition">Enregistrer &amp; Entrer</button>
-      </form>
-
-      <!-- Connexion -->
-      <form id="step-login" onsubmit="handleLogin(event)" novalidate class="hidden mt-6 space-y-5">
-        <div id="login-remembered-box" class="hidden rounded-xl bg-emerald/10 border border-emerald-400/35 px-4 py-3 flex items-center justify-between gap-2">
-          <span class="text-sm text-emerald-300 font-bold truncate" id="remembered-email-text"></span>
-          <button type="button" onclick="forgetEmail()" class="text-xs text-slate-200 hover:text-white underline ml-2 shrink-0">Changer</button>
-        </div>
-        <div id="login-email-group">
-          <input type="email" id="login-email" placeholder="prenom.nom@ump.ac.ma"
-            class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3.5 px-4 text-white text-base focus:outline-none focus:border-emerald-400" />
-        </div>
-        <input type="password" id="login-pass" required placeholder="Votre mot de passe"
-          class="w-full bg-[#0B192C] border border-emerald-400/30 rounded-xl py-3.5 px-4 text-white text-base focus:outline-none focus:border-emerald-400" />
-        <label class="flex items-center justify-between text-sm text-slate-200">
-          <span>Se rappeler de moi</span>
-          <input type="checkbox" id="login-remember" class="accent-emerald-500 w-5 h-5" />
-        </label>
-        <button type="button" onclick="handleLogin(event)" class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-extrabold py-3.5 text-base rounded-xl transition">Se connecter</button>
-        <div class="flex items-center justify-between text-xs text-slate-300 pt-1">
-          <button type="button" onclick="resetPasswordFlow()" class="text-amber-400 hover:underline font-semibold">Mot de passe oublié ?</button>
-          <button type="button" onclick="showAuthView('register')" class="text-emerald-400 font-semibold hover:underline">Nouvel enseignant ? S'inscrire</button>
-        </div>
-      </form>
-    </div>
-  </section>
-
-  <!-- ÉCRAN 2 : SÉLECTION SESSION & MODULE -->
-  <section id="session-screen" class="hidden min-h-screen flex items-center justify-center p-4">
-    <div class="w-full max-w-md glass-card rounded-3xl p-6 space-y-5">
-      <div class="text-center">
-        <h2 class="text-xl font-black text-white">Configurer la session</h2>
-        <p class="text-xs text-slate-400 mt-1">Définissez l'examen ou le module à corriger</p>
-      </div>
-      <form onsubmit="handleStartSession(event)" class="space-y-4">
-        <div>
-          <label class="block text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Session</label>
-          <input type="text" id="sess-name" required value="EXAMEN 2026"
-            class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
-        </div>
-        <div>
-          <label class="block text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1.5">Module</label>
-          <input type="text" id="sess-module" required value="SÉDIMENTOLOGIE"
-            class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
-        </div>
-        <button type="submit" class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-extrabold py-3 rounded-xl transition">
-          Ouvrir l'espace de correction
+      <!-- ÉTAPE 2 : CODE OTP -->
+      <form id="step-verify" novalidate onsubmit="handleVerifyCode(event)" class="hidden mt-5 text-left space-y-4">
+        <p class="text-xs text-slate-300 text-center">
+          Code de vérification pour <strong id="verify-email-label" class="text-emerald-300"></strong>
+        </p>
+        <div id="sim-code-banner" class="rounded-xl bg-amber-500/15 border border-amber-400/40 px-3 py-2 text-xs text-amber-300 text-center"></div>
+        <input type="text" id="verify-code-input" maxlength="6" placeholder="123456"
+          class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 px-4 text-center tracking-[0.35em] font-mono text-lg text-white focus:outline-none focus:border-emerald-400" />
+        <button type="submit"
+          class="w-full bg-emerald hover:bg-emerald-400 text-[#08121d] font-extrabold py-3 px-4 rounded-xl transition active:scale-95">
+          Valider le code
+        </button>
+        <button type="button" onclick="showAuthView('register')" class="w-full text-xs text-slate-300 hover:text-white">
+          ← Changer d'email
         </button>
       </form>
+
+      <!-- ÉTAPE 3 : CRÉATION MOT DE PASSE (SHA-256) -->
+      <form id="step-password" novalidate onsubmit="handleSetPassword(event)" class="hidden mt-5 text-left space-y-4">
+        <p class="text-xs text-slate-300 text-center">Créez votre mot de passe sécurisé (SHA-256).</p>
+        <div>
+          <label class="block text-xs font-bold text-emerald-300 uppercase mb-1.5">Nouveau mot de passe</label>
+          <input type="password" id="new-pass" placeholder="Minimum 6 caractères"
+            class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-emerald-300 uppercase mb-1.5">Confirmer le mot de passe</label>
+          <input type="password" id="confirm-pass" placeholder="Retapez le mot de passe"
+            class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
+        </div>
+        <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+          <span>Se rappeler de moi</span>
+          <input type="checkbox" id="reg-remember" checked class="w-4 h-4 accent-emerald-500" />
+        </label>
+        <button type="submit"
+          class="w-full bg-emerald hover:bg-emerald-400 text-[#08121d] font-extrabold py-3 px-4 rounded-xl transition active:scale-95">
+          Enregistrer &amp; Entrer
+        </button>
+      </form>
+
+      <!-- ÉTAPE 4 : CONNEXION -->
+      <form id="step-login" novalidate onsubmit="handleLogin(event)" class="hidden mt-5 text-left space-y-4">
+        <div id="login-remembered-box" class="hidden rounded-xl bg-emerald/10 border border-emerald-400/40 px-3 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-emerald-300 font-semibold truncate">
+            <i class="fas fa-user-check mr-1.5"></i><span id="remembered-email-text"></span>
+          </span>
+          <button type="button" onclick="forgetEmail()" class="text-xs text-slate-200 underline ml-2 shrink-0">Changer</button>
+        </div>
+        <div id="login-email-group">
+          <label class="block text-xs font-bold text-emerald-300 uppercase mb-1.5">Email Académique</label>
+          <input type="email" id="login-email" placeholder="prenom.nom@ump.ac.ma"
+            class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-emerald-300 uppercase mb-1.5">Mot de passe</label>
+          <input type="password" id="login-pass" placeholder="Votre mot de passe"
+            class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
+        </div>
+        <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+          <span>Se rappeler de moi</span>
+          <input type="checkbox" id="login-remember" class="w-4 h-4 accent-emerald-500" />
+        </label>
+        <button type="button" onclick="handleLogin(event)"
+          class="w-full bg-emerald hover:bg-emerald-400 text-[#08121d] font-extrabold py-3 px-4 rounded-xl transition active:scale-95">
+          Se connecter
+        </button>
+        <div class="flex items-center justify-between text-xs pt-1">
+          <button type="button" onclick="resetPasswordFlow()" class="text-amber-400 font-semibold hover:underline">
+            Mot de passe oublié ?
+          </button>
+          <button type="button" onclick="showAuthView('register')" class="text-emerald-300 font-semibold hover:underline">
+            S'inscrire
+          </button>
+        </div>
+      </form>
     </div>
   </section>
 
-  <!-- ÉCRAN 3 : APPLICATION PRINCIPALE -->
-  <div id="app-screen" class="hidden flex-1 flex flex-col">
-    <header class="sticky top-0 z-30 bg-[#050C16]/90 backdrop-blur-md border-b border-emerald-400/20 px-4 py-3">
-      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-emerald/15 border border-emerald-400/40 overflow-hidden flex items-center justify-center shrink-0">
-            <img src="./icon_cmegc.svg" alt="CM" class="w-10 h-10 object-cover" onerror="this.style.display='none'; this.parentElement.textContent='CM';" />
-          </div>
-          <div>
-            <div class="font-black text-base tracking-wide text-white leading-none">CMEGC</div>
-            <button onclick="openSessionScreen()" class="text-[10px] font-bold text-amber-400 uppercase tracking-widest mt-1 hover:underline flex items-center gap-1">
-              <span id="hdr-session-label">EXAMEN 2026 · SÉDIMENTOLOGIE</span>
-              <i class="fas fa-pen text-[9px]"></i>
-            </button>
+  <!-- ========================================================= -->
+  <!-- 2. ÉCRAN DE CONFIGURATION SESSION & MODULE                -->
+  <!-- ========================================================= -->
+  <section id="session-screen" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md glass-card rounded-2xl p-6 space-y-5">
+      <div class="text-center">
+        <img src="./icon_cmegc.svg" alt="CMEGC" onerror="this.style.display='none'" class="w-16 h-16 mx-auto mb-2 rounded-xl" />
+        <h2 class="text-xl font-extrabold text-white">Configurer la Session</h2>
+        <p id="session-teacher-email" class="text-xs text-emerald-300 mt-1 font-semibold"></p>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-emerald-300 uppercase mb-1.5">Session</label>
+          <input type="text" id="sess-name-input" value="EXAMEN 2026"
+            class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-emerald-300 uppercase mb-1.5">Module</label>
+          <input type="text" id="sess-module-input" value="SÉDIMENTOLOGIE"
+            class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-emerald-400" />
+        </div>
+      </div>
+      <button type="button" onclick="handleStartSession()"
+        class="w-full bg-emerald hover:bg-emerald-400 text-[#08121d] font-extrabold py-3 px-4 rounded-xl transition active:scale-95">
+        Ouvrir l'espace de correction
+      </button>
+      <button type="button" onclick="handleLogout()" class="w-full text-xs text-slate-300 hover:text-rose-300">
+        Se déconnecter
+      </button>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 3. APPLICATION PRINCIPALE                                 -->
+  <!-- ========================================================= -->
+  <div id="main-app" class="hidden min-h-screen flex flex-col">
+    <!-- EN-TÊTE -->
+    <header class="bg-[#08121d] border-b border-emerald-400/20 sticky top-0 z-40">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="./icon_cmegc.svg" alt="CMEGC" onerror="this.style.display='none'" class="w-10 h-10 rounded-xl shrink-0" />
+          <div class="min-w-0">
+            <h1 class="text-base font-extrabold text-white leading-tight truncate">
+              <span id="hdr-module">SÉDIMENTOLOGIE</span>
+            </h1>
+            <p class="text-xs text-amber-400 font-semibold truncate">
+              <span id="hdr-session">EXAMEN 2026</span> · <span id="hdr-email" class="text-emerald-300"></span>
+            </p>
           </div>
         </div>
-
-        <nav class="flex items-center bg-[#0B192C] p-1 rounded-xl border border-slate-800 text-xs">
-          <button id="nav-scan" onclick="switchTab('scan')" class="px-3 py-1.5 rounded-lg tab-active transition flex items-center gap-1.5">
-            <i class="fas fa-camera"></i><span>Appel &amp; Scan</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openSessionScreen()"
+            class="px-3 py-2 rounded-xl bg-navy border border-slate-600/40 text-xs font-semibold text-slate-200 hover:border-emerald-400">
+            <i class="fas fa-sliders-h mr-1"></i>Session
           </button>
-          <button id="nav-settings" onclick="switchTab('settings')" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-1.5">
-            <i class="fas fa-sliders-h"></i><span>Barème &amp; API</span>
-          </button>
-          <button id="nav-notes" onclick="switchTab('notes')" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-1.5">
-            <i class="fas fa-table"></i><span>Notes</span>
-          </button>
-        </nav>
-
-        <div class="flex items-center gap-2 text-xs">
-          <span id="hdr-user-email" class="hidden sm:inline px-3 py-1.5 rounded-full bg-emerald/15 border border-emerald-400/30 text-emerald-300 font-semibold"></span>
-          <button onclick="handleLogout()" class="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 font-semibold transition flex items-center gap-1.5">
-            <i class="fas fa-sign-out-alt"></i><span class="hidden sm:inline">Déconnexion</span>
+          <button type="button" onclick="handleLogout()"
+            class="px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-400/40 text-xs font-semibold text-rose-200 hover:bg-rose-500/25">
+            <i class="fas fa-sign-out-alt"></i>
           </button>
         </div>
       </div>
+
+      <!-- ONGLETS -->
+      <nav class="max-w-6xl mx-auto px-4 pb-2 flex gap-2 overflow-x-auto">
+        <button id="tab-btn-scan" type="button" onclick="switchTab('scan')"
+          class="tab-btn active px-4 py-2 rounded-xl text-xs font-semibold bg-navy border border-slate-600/30 text-slate-200 shrink-0">
+          <i class="fas fa-camera mr-1.5"></i>Appel &amp; Scan
+        </button>
+        <button id="tab-btn-notes" type="button" onclick="switchTab('notes')"
+          class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold bg-navy border border-slate-600/30 text-slate-200 shrink-0">
+          <i class="fas fa-table mr-1.5"></i>Notes
+        </button>
+        <button id="tab-btn-settings" type="button" onclick="switchTab('settings')"
+          class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold bg-navy border border-slate-600/30 text-slate-200 shrink-0">
+          <i class="fas fa-cog mr-1.5"></i>Barème &amp; API
+        </button>
+      </nav>
     </header>
 
-    <main class="max-w-7xl w-full mx-auto p-4 flex-1 space-y-4">
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-5">
 
-      <!-- ONGLET 1 : APPEL & SCAN -->
-      <div id="tab-scan" class="space-y-4">
-        <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div class="text-[11px] font-bold text-emerald-300 uppercase tracking-widest">Type d'évaluation</div>
-            <div id="mode-desc" class="text-xs text-slate-400 mt-0.5">Rapport TP (binôme / trinôme autorisé) — note bornée entre 3 et 15.</div>
+      <!-- ===================================================== -->
+      <!-- ONGLET 1 : APPEL & SCAN                               -->
+      <!-- ===================================================== -->
+      <section id="tab-scan" class="space-y-5">
+        <!-- Sélecteur de Mode -->
+        <div class="soft-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2">
+            <button id="mode-exam" type="button" onclick="setMode('exam')"
+              class="mode-btn px-4 py-2 rounded-xl border border-slate-600/40 text-xs font-semibold text-slate-200">
+              <i class="fas fa-pen-nib mr-1.5"></i>Examen (Caméra) /20
+            </button>
+            <button id="mode-tp" type="button" onclick="setMode('tp')"
+              class="mode-btn px-4 py-2 rounded-xl border border-slate-600/40 text-xs font-semibold text-slate-200">
+              <i class="fas fa-flask mr-1.5"></i>Rapport TP (3–15)
+            </button>
+            <button id="mode-pfe" type="button" onclick="setMode('pfe')"
+              class="mode-btn px-4 py-2 rounded-xl border border-slate-600/40 text-xs font-semibold text-slate-200">
+              <i class="fas fa-mountain mr-1.5"></i>Terrain / PFE /20
+            </button>
           </div>
-          <div class="flex flex-wrap gap-2 text-xs">
-            <button id="mode-exam" onclick="setMode('exam')" class="px-3 py-2 rounded-xl bg-[#0B192C] border border-slate-700 text-slate-300 font-semibold transition">
-              <i class="fas fa-camera mr-1.5"></i>Examen (Caméra)
-            </button>
-            <button id="mode-tp" onclick="setMode('tp')" class="px-3 py-2 rounded-xl bg-emerald text-[#050C16] font-extrabold transition">
-              <i class="fas fa-file-pdf mr-1.5"></i>Rapport TP
-            </button>
-            <button id="mode-pfe" onclick="setMode('pfe')" class="px-3 py-2 rounded-xl bg-[#0B192C] border border-slate-700 text-slate-300 font-semibold transition">
-              <i class="fas fa-graduation-cap mr-1.5"></i>Rapport Terrain / PFE
-            </button>
-          </div>
+          <label class="cursor-pointer px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold hover:bg-amber-500/30">
+            <i class="fas fa-file-excel mr-1.5"></i>+ Importer Excel/CSV
+            <input type="file" id="excel-upload" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportStudents(event)" />
+          </label>
         </div>
 
-        <div class="grid lg:grid-cols-12 gap-4">
-          <!-- Étudiant actif -->
-          <div class="lg:col-span-5 space-y-4">
-            <div class="glass-card rounded-2xl p-5 space-y-4">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <div class="text-[11px] font-bold text-emerald-300 uppercase tracking-widest">Étudiant actif</div>
-                  <h2 id="active-name" class="text-xl font-black text-white mt-0.5 leading-tight">Aucun étudiant</h2>
-                  <div id="active-code" class="text-xs font-bold text-amber-400 mt-0.5">Code Apogée : —</div>
-                </div>
-                <span id="active-status" class="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300">En attente</span>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- Liste des étudiants -->
+          <div class="soft-card rounded-2xl p-4 flex flex-col max-h-[65vh]">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-extrabold text-white">Étudiants (<span id="students-count">0</span>)</h3>
+              <button type="button" onclick="promptAddStudent()"
+                class="text-xs px-2.5 py-1 rounded-lg bg-emerald/15 border border-emerald-400/40 text-emerald-300 font-semibold">
+                + Ajouter
+              </button>
+            </div>
+            <div id="students-list" class="space-y-2 overflow-y-auto pr-1 flex-1"></div>
+          </div>
+
+          <!-- Panneau étudiant actif -->
+          <div class="lg:col-span-2 soft-card rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p class="text-xs uppercase tracking-wider text-amber-400 font-bold">Étudiant actif</p>
+                <h2 id="active-student-name" class="text-xl font-extrabold text-white mt-0.5">Aucun étudiant</h2>
+                <p id="active-student-meta" class="text-xs text-slate-300 mt-0.5">Importez une liste Excel ou ajoutez un étudiant.</p>
               </div>
-
-              <div id="active-group-box" class="hidden rounded-xl bg-emerald/10 border border-emerald-400/30 px-3 py-2 text-xs text-emerald-300 font-semibold"></div>
-
-              <input type="file" id="file-upload" multiple accept="image/*,.pdf" class="hidden" onchange="handleFilesSelected(event)" />
-
-              <div class="space-y-2.5">
-                <button onclick="document.getElementById('file-upload').click()" class="w-full py-3 px-4 rounded-xl bg-emerald hover:bg-emerald-400 text-[#050C16] font-extrabold text-sm transition flex items-center justify-center gap-2">
-                  <i class="fas fa-upload"></i><span id="upload-btn-label">Télécharger le Rapport TP (PDF / Images)</span>
-                </button>
-                <button id="btn-extract-group" onclick="extractGroupFromCover()" class="w-full py-2.5 px-4 rounded-xl bg-[#0B192C] hover:bg-slate-800 border border-emerald-400/30 text-emerald-300 font-bold text-xs transition flex items-center justify-center gap-2">
-                  <i class="fas fa-users"></i><span>Extraire binôme / trinôme (page de garde)</span>
-                </button>
+              <div id="active-score-badge" class="px-4 py-2 rounded-xl bg-[#08121d] border border-emerald-400/30 text-lg font-black text-emerald-300">
+                --
               </div>
-
-              <div class="grid grid-cols-2 gap-2.5 pt-1">
-                <button onclick="markAbsentNext()" class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300 font-bold text-xs transition">
-                  <i class="fas fa-user-times mr-1"></i>Absent — Suivant
-                </button>
-                <button onclick="gradeCurrentStudent()" class="py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 font-bold text-xs transition">
-                  <i class="fas fa-magic mr-1"></i>Corriger IA
-                </button>
-              </div>
-
-              <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-800">
-                <span class="text-slate-400"><strong id="pages-count" class="text-white">0</strong> page(s) chargée(s)</span>
-                <button onclick="clearCurrentPages()" class="text-rose-400 hover:underline font-medium">Effacer les anciennes pages</button>
-              </div>
-
-              <div id="loaded-file-box" class="hidden rounded-xl bg-emerald/10 border border-emerald-400/35 px-3 py-2 text-xs text-emerald-300 flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 truncate">
-                  <i class="fas fa-check-circle shrink-0"></i>
-                  <span id="loaded-file-name" class="truncate font-semibold"></span>
-                </div>
-                <button type="button" onclick="openFilePreview()" class="px-2.5 py-1 rounded-lg bg-emerald/20 hover:bg-emerald text-emerald-200 hover:text-[#050C16] font-bold text-[11px] shrink-0 transition">
-                  <i class="fas fa-eye mr-1"></i>Voir rapport
-                </button>
-              </div>
-              <div id="active-criteria-summary" class="hidden rounded-xl bg-[#0B192C] border border-slate-700/80 p-3 space-y-1.5 text-xs"></div>
             </div>
 
-            <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3">
-              <div class="text-xs text-slate-300"><strong id="ready-count" class="text-white">0</strong> copie(s) prête(s) à corriger</div>
-              <button onclick="gradeAllReady()" class="px-4 py-2 rounded-xl bg-emerald/20 hover:bg-emerald text-emerald-300 hover:text-[#050C16] font-extrabold text-xs border border-emerald-400/40 transition">
+            <!-- Groupe TP (EXCLUSIF AU MODE TP) -->
+            <div id="tp-group-controls" class="hidden space-y-2">
+              <div id="active-group-box" class="hidden rounded-xl bg-emerald/15 border border-emerald-400/40 px-4 py-2.5 text-xs text-emerald-200 font-semibold"></div>
+              <button type="button" onclick="extractGroupFromCover()"
+                class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold hover:bg-amber-500/30">
+                <i class="fas fa-users mr-1.5"></i>Extraire binôme / trinôme (page de garde)
+              </button>
+            </div>
+
+            <!-- Acquisition Copie / Rapport : CAMÉRA DIRECTE + PDF / IMAGES -->
+            <div class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Bouton Caméra directe (restauré) -->
+                <label class="cursor-pointer rounded-2xl border-2 border-emerald-400/60 bg-emerald/10 p-4 text-center hover:bg-emerald/20 transition flex flex-col items-center justify-center">
+                  <i class="fas fa-camera text-2xl text-emerald-300 mb-1.5"></i>
+                  <p class="text-sm font-extrabold text-white">Prendre photo (Caméra)</p>
+                  <p class="text-xs text-emerald-200/80 mt-0.5">Capture directe de la copie manuscrite</p>
+                  <input type="file" id="camera-upload" accept="image/*" capture="environment" class="hidden" onchange="handleFilesSelected(event)" />
+                </label>
+
+                <!-- Bouton Import PDF / Images -->
+                <label class="cursor-pointer rounded-2xl border-2 border-dashed border-slate-500/60 bg-[#08121d] p-4 text-center hover:border-emerald-400 transition flex flex-col items-center justify-center">
+                  <i class="fas fa-cloud-upload-alt text-2xl text-amber-400 mb-1.5"></i>
+                  <p class="text-sm font-extrabold text-white">Télécharger PDF / Images</p>
+                  <p class="text-xs text-slate-400 mt-0.5">Depuis la galerie ou les fichiers</p>
+                  <input type="file" id="file-upload" accept="image/*,application/pdf" multiple class="hidden" onchange="handleFilesSelected(event)" />
+                </label>
+              </div>
+
+              <div id="loaded-file-box" class="hidden rounded-xl bg-emerald/10 border border-emerald-400/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-emerald-200 truncate">
+                  <i class="fas fa-file-alt mr-1.5"></i><span id="loaded-file-name"></span>
+                </span>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="openFilePreview(state.activeIndex)"
+                    class="px-3 py-1.5 rounded-lg bg-emerald text-[#08121d] text-xs font-extrabold">
+                    <i class="fas fa-eye mr-1"></i>Voir copie / PDF
+                  </button>
+                  <button type="button" onclick="clearCurrentPages()"
+                    class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-200 text-xs font-bold">
+                    Effacer
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Actions principales -->
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="gradeCurrentStudent()"
+                class="flex-1 min-w-[160px] px-4 py-3 rounded-xl bg-emerald hover:bg-emerald-400 text-[#08121d] font-extrabold text-sm transition active:scale-95">
+                <i class="fas fa-magic mr-1.5"></i>Corriger IA
+              </button>
+              <button type="button" onclick="markAbsentNext()"
+                class="px-4 py-3 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold text-sm hover:bg-rose-500/30">
+                Absent — Suivant
+              </button>
+              <button type="button" onclick="gradeAllReady()"
+                class="px-4 py-3 rounded-xl bg-navy border border-emerald-400/40 text-emerald-300 font-bold text-sm hover:bg-emerald/10">
                 Corriger tout maintenant
               </button>
             </div>
-          </div>
 
-          <!-- Liste des étudiants -->
-          <div class="lg:col-span-7 glass-card rounded-2xl p-4 flex flex-col max-h-[600px]">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
-              <div class="text-sm font-extrabold text-white flex items-center gap-2">
-                <i class="fas fa-users text-emerald-400"></i>
-                <span>Liste des étudiants (<span id="students-count">0</span>)</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <input type="text" id="student-search" oninput="renderStudentsList()" placeholder="Rechercher..."
-                  class="bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400 w-36 sm:w-44" />
-                <input type="file" id="excel-upload" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportStudents(event)" />
-                <button onclick="document.getElementById('excel-upload').click()" class="px-3 py-1.5 rounded-xl bg-emerald/15 hover:bg-emerald text-emerald-300 hover:text-[#050C16] border border-emerald-400/35 text-xs font-bold transition">
-                  + Importer
-                </button>
-              </div>
-            </div>
-            <div id="students-list" class="mt-3 space-y-2 overflow-y-auto pr-1 flex-1"></div>
+            <!-- Résumé critère par critère -->
+            <div id="active-criteria-summary" class="hidden rounded-xl bg-[#08121d] border border-slate-600/40 p-4 space-y-2 text-xs"></div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- ONGLET 2 : BARÈME & API -->
-      <div id="tab-settings" class="hidden space-y-4">
-        <div class="glass-card rounded-2xl p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-black text-emerald-300 uppercase tracking-widest">Barème actif</h3>
-            <button onclick="promptAddStudent()" class="px-3 py-1.5 rounded-xl bg-emerald/15 border border-emerald-400/35 text-emerald-300 text-xs font-bold hover:bg-emerald hover:text-[#050C16] transition">
-              + Ajouter étudiant
-            </button>
-          </div>
-          <div id="criteria-list" class="space-y-2"></div>
-        </div>
-
-        <!-- SUJET & CORRECTION D'EXAMEN (RÉFÉRENCE IA) -->
-        <div id="exam-reference-card" class="glass-card rounded-2xl p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-black text-amber-400 uppercase tracking-widest">Sujet &amp; Correction d'Examen (Référence IA)</h3>
-              <p class="text-xs text-slate-400 mt-0.5">Importez le sujet et le corrigé, extrayez la correction puis sauvegardez-la dans le barème avant de corriger.</p>
-            </div>
-            <span id="exam-corr-status-badge" class="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400">Aucune correction enregistrée</span>
-          </div>
-
-          <div class="grid md:grid-cols-2 gap-3">
-            <div class="rounded-xl bg-[#0B192C] border border-slate-700 p-3.5 space-y-2">
-              <div class="text-xs font-bold text-white">1. Fichier Sujet d'Examen (PDF / Images)</div>
-              <input type="file" id="exam-subject-upload" accept="image/*,.pdf" class="hidden" onchange="handleExamRefFile(event, 'subject')" />
-              <button type="button" onclick="document.getElementById('exam-subject-upload').click()" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition flex items-center justify-center gap-2">
-                <i class="fas fa-file-upload text-emerald-400"></i><span>Importer le sujet d'examen</span>
-              </button>
-              <div id="exam-subject-name" class="text-[11px] text-emerald-300 truncate hidden"></div>
-            </div>
-
-            <div class="rounded-xl bg-[#0B192C] border border-slate-700 p-3.5 space-y-2">
-              <div class="text-xs font-bold text-white">2. Fichier Correction / Corrigé type</div>
-              <input type="file" id="exam-correction-upload" accept="image/*,.pdf" class="hidden" onchange="handleExamRefFile(event, 'correction')" />
-              <button type="button" onclick="document.getElementById('exam-correction-upload').click()" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition flex items-center justify-center gap-2">
-                <i class="fas fa-file-signature text-amber-400"></i><span>Importer la correction d'examen</span>
-              </button>
-              <div id="exam-correction-name" class="text-[11px] text-amber-300 truncate hidden"></div>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="extractExamCorrection()" class="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition flex items-center gap-2">
-              <i class="fas fa-magic"></i><span>Extraire la correction avec IA</span>
-            </button>
-            <button type="button" onclick="saveExamCorrection()" class="px-4 py-2 rounded-xl bg-emerald hover:bg-emerald-400 text-[#050C16] text-xs font-extrabold transition flex items-center gap-2">
-              <i class="fas fa-save"></i><span>Sauvegarder la correction dans le barème</span>
-            </button>
-          </div>
-
-          <div>
-            <label class="block text-xs text-slate-300 font-semibold mb-1.5">Contenu de la correction / corrigé type (utilisé par l'IA pour corriger les copies)</label>
-            <textarea id="exam-correction-text" rows="5" placeholder="Importez un corrigé puis cliquez sur « Extraire la correction avec IA », ou collez/saisissez directement les réponses attendues et le détail des points..." class="w-full bg-[#0B192C] border border-emerald-400/25 rounded-xl px-3 py-2.5 text-white text-xs focus:outline-none focus:border-emerald-400"></textarea>
-          </div>
-        </div>
-
-        <div class="glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 class="text-sm font-black text-white">Sauvegarde locale (JSON)</h3>
-            <p class="text-xs text-slate-400">Transférez votre session entre téléphone et PC sans Google Drive.</p>
-          </div>
-          <div class="flex gap-2">
-            <button onclick="exportSessionJson()" class="px-4 py-2 rounded-xl bg-[#0B192C] border border-emerald-400/35 text-emerald-300 text-xs font-bold hover:bg-emerald/15">Exporter JSON</button>
-            <input type="file" id="json-upload" accept=".json" class="hidden" onchange="importSessionJson(event)" />
-            <button onclick="document.getElementById('json-upload').click()" class="px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold hover:bg-amber-500/30">Charger JSON</button>
-          </div>
-        </div>
-
-        <!-- SAUVEGARDE AUTOMATIQUE GOOGLE DRIVE -->
-        <div class="glass-card rounded-2xl p-5 space-y-3" id="gdrive-card">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-black text-emerald-300 uppercase tracking-widest">Sauvegarde automatique Google Drive</h3>
-              <p class="text-xs text-slate-400 mt-0.5">Synchronise automatiquement votre session (<code class="text-emerald-300">CMEGC_Backup.json</code>) dans votre propre Google Drive.</p>
-            </div>
-            <span id="gdrive-status-badge" class="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400">Non connecté</span>
-          </div>
-          <div class="grid md:grid-cols-2 gap-3 text-xs items-end">
-            <div>
-              <label class="block text-slate-300 font-semibold mb-1">Google OAuth Client ID (Web)</label>
-              <input type="text" id="cfg-gdrive-client-id" placeholder="xxxx.apps.googleusercontent.com"
-                class="w-full bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
-            </div>
-            <label class="flex items-center justify-between bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2.5 cursor-pointer">
-              <span class="text-slate-200 font-semibold">Sauvegarde automatique après chaque modification</span>
-              <input type="checkbox" id="cfg-gdrive-auto" onchange="saveDriveConfig()" class="accent-emerald-500 w-5 h-5" />
-            </label>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="connectGoogleDrive()" class="px-4 py-2 rounded-xl bg-emerald hover:bg-emerald-400 text-[#050C16] text-xs font-extrabold transition flex items-center gap-2">
-              <i class="fab fa-google-drive"></i><span>Connecter Google Drive</span>
-            </button>
-            <button type="button" onclick="syncToGoogleDrive(true)" class="px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-slate-800 border border-emerald-400/35 text-emerald-300 text-xs font-bold transition flex items-center gap-2">
-              <i class="fas fa-cloud-upload-alt"></i><span>Sauvegarder maintenant</span>
-            </button>
-            <button type="button" onclick="restoreFromGoogleDrive()" class="px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-bold transition flex items-center gap-2">
-              <i class="fas fa-cloud-download-alt"></i><span>Restaurer depuis Drive</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="glass-card rounded-2xl p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-black text-emerald-300 uppercase tracking-widest">Configuration IA Multi-API &amp; Supabase</h3>
-            <span id="api-status-badge" class="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400">Aucun moteur configuré</span>
-          </div>
-          <p class="text-xs text-slate-400">Ordre de bascule automatique : <strong class="text-emerald-300">Supabase (grade-copy) → Gemini → Groq → OpenRouter → Mistral AI</strong>.</p>
-
-          <div class="grid md:grid-cols-2 gap-3 text-xs">
-            <div>
-              <label class="block text-slate-300 font-semibold mb-1">Supabase Project URL</label>
-              <input type="text" id="cfg-supa-url" placeholder="https://xxxx.supabase.co" class="w-full bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
-            </div>
-            <div>
-              <label class="block text-slate-300 font-semibold mb-1">Supabase Clé publique (anon)</label>
-              <input type="text" id="cfg-supa-key" placeholder="sb_publishable_... ou eyJhbGciOi..." class="w-full bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
-            </div>
-            <div>
-              <label class="block text-slate-300 font-semibold mb-1">Clé API Google Gemini</label>
-              <input type="text" id="cfg-gemini-key" placeholder="AIza..." class="w-full bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
-            </div>
-            <div>
-              <label class="block text-slate-300 font-semibold mb-1">Clé API Groq (secours #1)</label>
-              <input type="text" id="cfg-groq-key" placeholder="gsk_..." class="w-full bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
-            </div>
-            <div>
-              <label class="block text-slate-300 font-semibold mb-1">Clé API OpenRouter (secours #2)</label>
-              <input type="text" id="cfg-openrouter-key" placeholder="sk-or-..." class="w-full bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
-            </div>
-            <div>
-              <label class="block text-slate-300 font-semibold mb-1">Clé API Mistral AI (secours #3)</label>
-              <input type="text" id="cfg-mistral-key" placeholder="..." class="w-full bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-emerald-400" />
-            </div>
-          </div>
-
-          <div class="flex justify-end">
-            <button onclick="saveApiConfig()" class="px-5 py-2.5 rounded-xl bg-emerald hover:bg-emerald-400 text-[#050C16] font-extrabold text-xs transition">
-              Enregistrer la configuration
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- ONGLET 3 : NOTES -->
-      <div id="tab-notes" class="hidden space-y-4">
+      <!-- ===================================================== -->
+      <!-- ONGLET 2 : NOTES & RAPPORTS                           -->
+      <!-- ===================================================== -->
+      <section id="tab-notes" class="hidden space-y-5">
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="glass-card rounded-2xl p-4"><div class="text-[11px] text-slate-400">Copies corrigées</div><div id="stat-graded" class="text-2xl font-black text-emerald-400 mt-1">0</div></div>
-          <div class="glass-card rounded-2xl p-4"><div class="text-[11px] text-slate-400">Absents</div><div id="stat-absent" class="text-2xl font-black text-rose-400 mt-1">0</div></div>
-          <div class="glass-card rounded-2xl p-4"><div class="text-[11px] text-slate-400">Moyenne</div><div id="stat-avg" class="text-2xl font-black text-amber-400 mt-1">—</div></div>
-          <div class="glass-card rounded-2xl p-4"><div class="text-[11px] text-slate-400">Total étudiants</div><div id="stat-total" class="text-2xl font-black text-white mt-1">0</div></div>
+          <div class="soft-card rounded-2xl p-4 text-center">
+            <p class="text-xs text-slate-300">Corrigés</p>
+            <p id="stat-graded" class="text-2xl font-black text-emerald-400 mt-1">0</p>
+          </div>
+          <div class="soft-card rounded-2xl p-4 text-center">
+            <p class="text-xs text-slate-300">Absents</p>
+            <p id="stat-absent" class="text-2xl font-black text-rose-400 mt-1">0</p>
+          </div>
+          <div class="soft-card rounded-2xl p-4 text-center">
+            <p class="text-xs text-slate-300">Moyenne</p>
+            <p id="stat-avg" class="text-2xl font-black text-amber-400 mt-1">--</p>
+          </div>
+          <div class="soft-card rounded-2xl p-4 text-center">
+            <p class="text-xs text-slate-300">Total</p>
+            <p id="stat-total" class="text-2xl font-black text-white mt-1">0</p>
+          </div>
         </div>
 
-        <div class="glass-card rounded-2xl p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-black text-white">Tableau des notes</h3>
-            <div class="flex flex-wrap gap-2">
-              <button onclick="exportAllReportsHtml()" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition">
-                <i class="fas fa-file-alt mr-1"></i>Rapport global (Notes justifiées)
-              </button>
-              <button onclick="exportCsv()" class="px-4 py-2 rounded-xl bg-emerald hover:bg-emerald-400 text-[#050C16] text-xs font-extrabold">Export CSV Excel</button>
-            </div>
-          </div>
+        <div class="soft-card rounded-2xl p-4 flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportCsv()"
+            class="px-4 py-2 rounded-xl bg-emerald text-[#08121d] text-xs font-extrabold">
+            <i class="fas fa-file-csv mr-1.5"></i>Export CSV Excel
+          </button>
+          <button type="button" onclick="exportAllReportsHtml()"
+            class="px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold">
+            <i class="fas fa-file-lines mr-1.5"></i>Rapport global HTML
+          </button>
+          <button type="button" onclick="exportSessionJson()"
+            class="px-4 py-2 rounded-xl bg-navy border border-slate-500/40 text-slate-200 text-xs font-bold">
+            <i class="fas fa-download mr-1.5"></i>Sauvegarde JSON
+          </button>
+          <label class="cursor-pointer px-4 py-2 rounded-xl bg-navy border border-slate-500/40 text-slate-200 text-xs font-bold">
+            <i class="fas fa-upload mr-1.5"></i>Charger JSON
+            <input type="file" id="json-upload" accept=".json" class="hidden" onchange="importSessionJson(event)" />
+          </label>
+        </div>
+
+        <div class="soft-card rounded-2xl overflow-hidden">
           <div class="overflow-x-auto">
-            <table class="w-full text-xs text-left">
-              <thead class="text-[11px] uppercase text-slate-400 border-b border-slate-800">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#08121d] text-emerald-300 uppercase">
                 <tr>
-                  <th class="py-2 pr-3">Apogée</th>
-                  <th class="py-2 pr-3">Nom &amp; Prénom</th>
-                  <th class="py-2 pr-3">Statut</th>
-                  <th class="py-2 pr-3">Note</th>
-                  <th class="py-2 text-right">Action</th>
+                  <th class="px-4 py-3">Apogée</th>
+                  <th class="px-4 py-3">Nom &amp; Prénom</th>
+                  <th class="px-4 py-3">Statut</th>
+                  <th class="px-4 py-3">Note</th>
+                  <th class="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody id="notes-tbody" class="divide-y divide-slate-800/70"></tbody>
+              <tbody id="notes-tbody" class="divide-y divide-slate-700/50"></tbody>
             </table>
           </div>
         </div>
-      </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- ONGLET 3 : BARÈME, CORRIGÉ EXAMEN, API & DRIVE        -->
+      <!-- ===================================================== -->
+      <section id="tab-settings" class="hidden space-y-5">
+        <!-- Sujet & Corrigé d'Examen -->
+        <div class="soft-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-white">Sujet &amp; Correction d'Examen (Référence IA)</h3>
+              <p class="text-xs text-slate-300">Importez le sujet et le corrigé type pour calibrer la correction automatique.</p>
+            </div>
+            <span id="exam-ref-badge" class="px-3 py-1 rounded-full bg-slate-700/50 text-slate-300 text-xs font-bold">Non chargé</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <label class="cursor-pointer px-4 py-2 rounded-xl bg-navy border border-emerald-400/40 text-emerald-300 text-xs font-bold">
+              <i class="fas fa-file-upload mr-1.5"></i>Importer Sujet (PDF/Image)
+              <input type="file" accept="image/*,application/pdf" class="hidden" onchange="handleExamRefFile(event, 'subject')" />
+            </label>
+            <label class="cursor-pointer px-4 py-2 rounded-xl bg-navy border border-amber-400/40 text-amber-300 text-xs font-bold">
+              <i class="fas fa-file-signature mr-1.5"></i>Importer Corrigé (PDF/Image)
+              <input type="file" accept="image/*,application/pdf" class="hidden" onchange="handleExamRefFile(event, 'correction')" />
+            </label>
+            <button type="button" onclick="extractExamCorrection()"
+              class="px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold">
+              <i class="fas fa-wand-magic-sparkles mr-1.5"></i>Extraire la correction avec IA
+            </button>
+          </div>
+          <textarea id="exam-correction-text" rows="5"
+            placeholder="Collez ici le corrigé type, le barème détaillé ou vos exemples de calibration (Copie Excellente / Moyenne / Faible)..."
+            class="w-full bg-[#08121d] border border-slate-600/50 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-emerald-400"></textarea>
+          <button type="button" onclick="saveExamCorrection()"
+            class="px-4 py-2.5 rounded-xl bg-emerald text-[#08121d] text-xs font-extrabold">
+            <i class="fas fa-save mr-1.5"></i>Sauvegarder la correction dans le barème
+          </button>
+        </div>
+
+        <!-- Barème actif -->
+        <div class="soft-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-base font-extrabold text-white">Barème actif (<span id="criteria-mode-label">Examen</span>)</h3>
+          <div id="criteria-list" class="space-y-2 text-xs"></div>
+        </div>
+
+        <!-- Configuration Multi-API (liée à l'email académique) -->
+        <div class="soft-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-white">Configuration Supabase &amp; Clés IA</h3>
+              <p class="text-xs text-emerald-300">
+                Espace isolé pour : <strong id="cfg-teacher-label"></strong>
+              </p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">Supabase Project URL</label>
+              <input id="cfg-supa-url" type="text" placeholder="https://xxxx.supabase.co"
+                class="w-full bg-[#08121d] border border-slate-600/50 rounded-xl py-2.5 px-3 text-white focus:border-emerald-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">Supabase Clé publique (anon)</label>
+              <input id="cfg-supa-key" type="text" placeholder="eyJhbGci..."
+                class="w-full bg-[#08121d] border border-slate-600/50 rounded-xl py-2.5 px-3 text-white focus:border-emerald-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">Clé API Gemini (optionnel direct)</label>
+              <input id="cfg-gemini-key" type="password" placeholder="AIza..."
+                class="w-full bg-[#08121d] border border-slate-600/50 rounded-xl py-2.5 px-3 text-white focus:border-emerald-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">Clé API Groq (secours #1)</label>
+              <input id="cfg-groq-key" type="password" placeholder="gsk_..."
+                class="w-full bg-[#08121d] border border-slate-600/50 rounded-xl py-2.5 px-3 text-white focus:border-emerald-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">Clé API OpenRouter (secours #2)</label>
+              <input id="cfg-openrouter-key" type="password" placeholder="sk-or-..."
+                class="w-full bg-[#08121d] border border-slate-600/50 rounded-xl py-2.5 px-3 text-white focus:border-emerald-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">Clé API Mistral (secours #3)</label>
+              <input id="cfg-mistral-key" type="password" placeholder="..."
+                class="w-full bg-[#08121d] border border-slate-600/50 rounded-xl py-2.5 px-3 text-white focus:border-emerald-400 focus:outline-none" />
+            </div>
+          </div>
+          <button type="button" onclick="saveApiConfig()"
+            class="px-4 py-2.5 rounded-xl bg-emerald text-[#08121d] text-xs font-extrabold">
+            <i class="fas fa-save mr-1.5"></i>Enregistrer ma configuration API
+          </button>
+        </div>
+
+        <!-- Sauvegarde automatique Google Drive -->
+        <div class="soft-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-white">Sauvegarde automatique Google Drive</h3>
+              <p class="text-xs text-slate-300">Stocke <code>CMEGC_Backup.json</code> dans le Drive personnel de l'enseignant.</p>
+            </div>
+            <span id="gdrive-status-badge" class="px-3 py-1 rounded-full bg-slate-700/60 text-slate-300 text-xs font-bold">Déconnecté</span>
+          </div>
+          <div class="text-xs space-y-3">
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">Google OAuth Client ID (Web)</label>
+              <input id="cfg-gdrive-client-id" type="text" placeholder="xxxxxx.apps.googleusercontent.com"
+                class="w-full bg-[#08121d] border border-slate-600/50 rounded-xl py-2.5 px-3 text-white focus:border-emerald-400 focus:outline-none" />
+            </div>
+            <label class="flex items-center gap-2 text-slate-200 cursor-pointer">
+              <input id="cfg-gdrive-auto" type="checkbox" onchange="saveDriveConfig()" class="w-4 h-4 accent-emerald-500" />
+              <span>Activer la sauvegarde automatique à chaque modification</span>
+            </label>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="connectGoogleDrive()"
+              class="px-4 py-2 rounded-xl bg-emerald text-[#08121d] text-xs font-extrabold">
+              <i class="fab fa-google-drive mr-1.5"></i>Connecter Google Drive
+            </button>
+            <button type="button" onclick="syncToGoogleDrive(true)"
+              class="px-4 py-2 rounded-xl bg-navy border border-emerald-400/40 text-emerald-300 text-xs font-bold">
+              Sauvegarder maintenant
+            </button>
+            <button type="button" onclick="restoreFromGoogleDrive()"
+              class="px-4 py-2 rounded-xl bg-navy border border-amber-400/40 text-amber-300 text-xs font-bold">
+              Restaurer depuis Drive
+            </button>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
-  <!-- MODALE VOIR / MODIFIER -->
-  <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-[#050C16]/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-card rounded-2xl max-w-lg w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between">
+  <!-- ========================================================= -->
+  <!-- MODALE : APERÇU PDF / IMAGE                               -->
+  <!-- ========================================================= -->
+  <div id="preview-modal" class="hidden fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-4xl h-[88vh] glass-card rounded-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-[#08121d] border-b border-slate-700 flex items-center justify-between">
+        <h3 id="preview-title" class="text-sm font-extrabold text-white truncate">Aperçu du document</h3>
+        <button type="button" onclick="closeFilePreview()" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-200 text-xs font-bold">
+          Fermer
+        </button>
+      </div>
+      <div id="preview-body" class="flex-1 bg-[#08121d] flex items-center justify-center overflow-auto p-2"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALE : DÉTAIL ÉTUDIANT (NOTES -> VOIR)                  -->
+  <!-- ========================================================= -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xl glass-card rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
         <div>
-          <h3 id="modal-student-name" class="text-base font-black text-white"></h3>
-          <div id="modal-student-code" class="text-xs text-amber-400 font-semibold"></div>
+          <h3 id="modal-student-name" class="text-lg font-extrabold text-white"></h3>
+          <p id="modal-student-code" class="text-xs text-amber-400 font-semibold"></p>
         </div>
-        <button onclick="closeDetailModal()" class="text-slate-400 hover:text-white"><i class="fas fa-times"></i></button>
+        <button type="button" onclick="closeDetailModal()" class="text-slate-300 hover:text-white">
+          <i class="fas fa-times text-lg"></i>
+        </button>
       </div>
-      <div id="modal-criteria-box" class="hidden space-y-2">
-        <div class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Détail de la note par critère</div>
-        <div id="modal-criteria-list" class="space-y-1.5"></div>
-      </div>
-      <div>
-        <label class="block text-xs text-slate-300 font-semibold mb-1">Note finale</label>
-        <input type="number" step="0.25" id="modal-score-input" class="w-full bg-[#0B192C] border border-emerald-400/35 rounded-xl px-3 py-2 text-white text-sm focus:outline-none" />
-      </div>
-      <div>
-        <label class="block text-xs text-slate-300 font-semibold mb-1">Commentaire IA / Enseignant</label>
-        <textarea id="modal-feedback-input" rows="3" class="w-full bg-[#0B192C] border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none"></textarea>
-      </div>
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="openFilePreview(modalStudentIndex)" class="px-3.5 py-2 rounded-xl bg-emerald/15 hover:bg-emerald/25 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold transition">
-            <i class="fas fa-eye mr-1"></i>Voir copie / PDF
-          </button>
-          <button onclick="downloadStudentReport(modalStudentIndex)" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition">
-            <i class="fas fa-file-download mr-1"></i>Rapport justifié
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block text-emerald-300 font-bold mb-1">Note</label>
+          <input id="modal-score-input" type="number" step="0.25"
+            class="w-full bg-[#08121d] border border-emerald-400/30 rounded-xl py-2.5 px-3 text-white font-bold" />
+        </div>
+        <div class="flex items-end">
+          <button id="modal-preview-btn" type="button" onclick="openFilePreview(detailIndex)"
+            class="w-full px-3 py-2.5 rounded-xl bg-navy border border-emerald-400/40 text-emerald-300 font-bold">
+            <i class="fas fa-eye mr-1.5"></i>Voir copie / PDF
           </button>
         </div>
+      </div>
+
+      <div class="text-xs">
+        <label class="block text-emerald-300 font-bold mb-1">Commentaire / Justification</label>
+        <textarea id="modal-comment-input" rows="3"
+          class="w-full bg-[#08121d] border border-slate-600/50 rounded-xl p-3 text-white"></textarea>
+      </div>
+
+      <div id="modal-criteria-table" class="space-y-2 text-xs"></div>
+
+      <div class="flex flex-wrap justify-between gap-2 pt-2">
+        <button type="button" onclick="downloadStudentReport(detailIndex)"
+          class="px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold">
+          <i class="fas fa-file-lines mr-1.5"></i>Rapport individuel
+        </button>
         <div class="flex gap-2">
-          <button onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Fermer</button>
-          <button onclick="saveDetailModal()" class="px-4 py-2 rounded-xl bg-emerald text-[#050C16] text-xs font-extrabold">Enregistrer</button>
+          <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-navy text-slate-200 text-xs font-bold">
+            Annuler
+          </button>
+          <button type="button" onclick="saveDetailModal()" class="px-4 py-2 rounded-xl bg-emerald text-[#08121d] text-xs font-extrabold">
+            Enregistrer
+          </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- MODALE APERÇU DU RAPPORT (PDF / IMAGE) -->
-  <div id="preview-modal" class="hidden fixed inset-0 z-50 bg-[#050C16]/90 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-card rounded-2xl max-w-4xl w-full h-[85vh] flex flex-col overflow-hidden">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
-        <div class="text-sm font-black text-white truncate" id="preview-modal-title">Aperçu du rapport</div>
-        <button onclick="closeFilePreview()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">Fermer</button>
-      </div>
-      <div id="preview-modal-body" class="flex-1 bg-[#0B192C] overflow-auto flex items-center justify-center p-2"></div>
-    </div>
-  </div>
-
+  <!-- ========================================================= -->
+  <!-- SCRIPT PRINCIPAL                                          -->
+  <!-- ========================================================= -->
   <script>
     const KEY_USER = 'cmegc_user_v3';
-    const KEY_STATE = 'cmegc_state_v3';
-    const KEY_CFG = 'cmegc_cfg_v3';
+
+    // Identifiants par défaut réservés UNIQUEMENT au compte propriétaire
+    const OWNER_EMAIL = 'm.oujidi@ump.ac.ma';
+    const DEFAULT_CFG = {
+      supaUrl: 'https://rwmsfoupwrwopescuwnk.supabase.co',
+      supaKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ3bXNmb3Vwd3J3b3Blc2N1d25rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNTg1NDksImV4cCI6MjExMzkzNDU0OX0.atg5JmeEFVH5T8ZAmUjtKWQc-71V1J_CEv108-CVe18',
+      gdriveClientId: '282245199951-464ketv7pvocioh1jmth948njv4logmh.apps.googleusercontent.com',
+      gdriveAuto: true
+    };
 
     const CRITERIA_MAP = {
       exam: [
-        { title: 'Exactitude scientifique', pts: '8 pts', desc: 'Justesse des réponses et concepts.' },
-        { title: 'Raisonnement & démonstration', pts: '6 pts', desc: 'Logique, formules et schémas.' },
-        { title: 'Clarté & rédaction', pts: '6 pts', desc: 'Orthographe, soin et lisibilité.' }
+        { title: 'Exactitude scientifique', max: 8 },
+        { title: 'Raisonnement & démonstration', max: 6 },
+        { title: 'Clarté & rédaction', max: 6 }
       ],
       tp: [
-        { title: 'Socle de base (présence & rendu)', pts: '3 pts', desc: 'Rapport rendu et conforme.' },
-        { title: 'Granulométrie', pts: '3 pts', desc: 'Courbes, indices et interprétation.' },
-        { title: 'Morphoscopie', pts: '3 pts', desc: 'Degré d’usure, aspect des grains et agent de transport.' },
-        { title: 'Morphométrie', pts: '3 pts', desc: 'Indices d’aplatissement, d’émoussé et de dissymétrie.' },
-        { title: 'Figures sédimentaires', pts: '3 pts', desc: 'Identification et signification hydrodynamique.' }
+        { title: 'Socle de base (présence & rendu)', max: 3 },
+        { title: 'Granulométrie', max: 3 },
+        { title: 'Morphoscopie', max: 3 },
+        { title: 'Morphométrie', max: 3 },
+        { title: 'Figures sédimentaires', max: 3 }
       ],
       pfe: [
-        { title: 'Problématique & méthodologie', pts: '6 pts', desc: 'Objectifs et démarche terrain/labo.' },
-        { title: 'Résultats & interprétation', pts: '8 pts', desc: 'Qualité des analyses et discussion.' },
-        { title: 'Qualité rédactionnelle & soutenance', pts: '6 pts', desc: 'Bibliographie, figures et synthèse.' }
+        { title: 'Maîtrise du sujet & contexte', max: 6 },
+        { title: 'Méthodologie & observations terrain', max: 7 },
+        { title: 'Analyse, synthèse & rédaction', max: 7 }
       ]
     };
 
     let state = {
       sessionName: 'EXAMEN 2026',
       moduleName: 'SÉDIMENTOLOGIE',
-      mode: 'tp',
-      activeIndex: 0,
+      mode: 'exam',
       students: [],
-      examSubjectFileName: '',
+      activeIndex: 0,
+      examCorrectionText: '',
       examSubjectDataUrl: '',
-      examCorrectionFileName: '',
-      examCorrectionDataUrl: '',
-      examCorrectionText: ''
+      examCorrectionDataUrl: ''
     };
 
     let pendingEmail = '';
     let generatedCode = '';
-    let modalStudentIndex = -1;
+    let detailIndex = -1;
     let gdriveAccessToken = '';
     let gdriveTokenClient = null;
-    let gdriveFileId = '';
     let gdriveSyncTimer = null;
-    const GDRIVE_FILE_NAME = 'CMEGC_Backup.json';
 
-    function showToast(msg) {
+    function getSavedUser() {
+      try { return JSON.parse(localStorage.getItem(KEY_USER) || 'null'); } catch { return null; }
+    }
+    function getCurrentTeacherEmail() {
+      const u = getSavedUser();
+      return (u && u.email ? u.email : '').trim().toLowerCase();
+    }
+    function getCfgKey() {
+      const email = getCurrentTeacherEmail();
+      return email ? `cmegc_cfg_v3__${email}` : 'cmegc_cfg_v3';
+    }
+    function getStateKey() {
+      const email = getCurrentTeacherEmail();
+      return email ? `cmegc_state_v3__${email}` : 'cmegc_state_v3';
+    }
+    function getCfg() {
+      const email = getCurrentTeacherEmail();
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(getCfgKey()) || '{}'); } catch {}
+      if (email === OWNER_EMAIL) {
+        return { ...DEFAULT_CFG, ...saved };
+      }
+      return { supaUrl: '', supaKey: '', gdriveClientId: '', gdriveAuto: false, ...saved };
+    }
+    function normalizeSupaUrl(url) {
+      return (url || '').trim().replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+    }
+
+    function showToast(msg, type = 'success') {
       const el = document.getElementById('toast');
+      const styles = {
+        success: 'bg-emerald-950/95 border-emerald-400 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-400 text-rose-200',
+        info: 'bg-[#08121d]/95 border-amber-400 text-amber-200'
+      };
+      el.className = `fixed bottom-5 right-5 z-[120] max-w-sm rounded-xl px-4 py-3 text-xs font-bold shadow-2xl border ${styles[type] || styles.info}`;
       el.textContent = msg;
       el.classList.remove('hidden');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 3500);
     }
-
-    function showLoading(message = 'Opération en cours...') {
-      const el = document.getElementById('loading-overlay');
-      const txt = document.getElementById('loading-overlay-text');
-      if (txt) txt.textContent = message;
-      el.classList.remove('hidden');
+    function showLoading(text = 'Traitement en cours...') {
+      document.getElementById('loading-text').textContent = text;
+      document.getElementById('loading-overlay').classList.remove('hidden');
     }
-
     function hideLoading() {
       document.getElementById('loading-overlay').classList.add('hidden');
     }
 
-    function getSavedUser() { try { return JSON.parse(localStorage.getItem(KEY_USER) || 'null'); } catch { return null; } }
-    function getCfg() { try { return JSON.parse(localStorage.getItem(KEY_CFG) || '{}'); } catch { return {}; } }
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(getStateKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state = { ...state, ...parsed };
+            if (!Array.isArray(state.students)) state.students = [];
+          }
+        }
+      } catch {}
+    }
+
     function saveState() {
       try {
-        localStorage.setItem(KEY_STATE, JSON.stringify(state));
-      } catch (e) {
+        localStorage.setItem(getStateKey(), JSON.stringify(state));
+      } catch {
         try {
           const lightState = {
             ...state,
             examSubjectDataUrl: '',
             examCorrectionDataUrl: '',
-            students: (state.students || []).map(st => {
-              const copy = { ...st };
-              delete copy.coverDataUrl;
-              return copy;
-            })
+            students: state.students.map(s => ({ ...s, coverDataUrl: '' }))
           };
-          localStorage.setItem(KEY_STATE, JSON.stringify(lightState));
-        } catch (err) {}
+          localStorage.setItem(getStateKey(), JSON.stringify(lightState));
+        } catch {}
       }
       scheduleGoogleDriveAutoSync();
     }
-    function loadState() {
+
+    async function hashPassword(str) {
       try {
-        const saved = JSON.parse(localStorage.getItem(KEY_STATE) || 'null');
-        if (saved && typeof saved === 'object') {
-          state = { ...state, ...saved };
-          if (!Array.isArray(state.students)) state.students = [];
-        }
-      } catch {}
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      } catch {
+        return btoa(unescape(encodeURIComponent(str)));
+      }
+    }
+    function showAuthMsg(text, type = 'info') {
+      const el = document.getElementById('auth-msg');
+      const styles = {
+        info: 'bg-emerald/15 border border-emerald/30 text-emerald-300',
+        error: 'bg-rose-500/15 border border-rose-400/40 text-rose-200',
+        success: 'bg-emerald/20 border border-emerald-400 text-emerald-200'
+      };
+      el.className = `mt-4 rounded-xl px-4 py-2.5 text-xs font-semibold text-center ${styles[type] || styles.info}`;
+      el.textContent = text;
+      el.classList.remove('hidden');
+    }
+    function showAuthView(view) {
+      document.getElementById('auth-msg').classList.add('hidden');
+      ['register', 'verify', 'password', 'login'].forEach(v => {
+        document.getElementById(`step-${v}`).classList.toggle('hidden', v !== view);
+      });
+      const titles = {
+        register: 'EXAMENS & TP · Inscription',
+        verify: 'EXAMENS & TP · Vérification',
+        password: 'EXAMENS & TP · Mot de passe',
+        login: 'EXAMENS & TP · Connexion'
+      };
+      document.getElementById('view-subtitle').textContent = titles[view] || '';
+      if (view === 'login') {
+        const u = getSavedUser();
+        const isRem = Boolean(u && u.remember && u.email);
+        document.getElementById('login-remembered-box').classList.toggle('hidden', !isRem);
+        document.getElementById('login-email-group').classList.toggle('hidden', isRem);
+        document.getElementById('login-remember').checked = isRem;
+        if (isRem) document.getElementById('remembered-email-text').textContent = u.email;
+      }
+    }
+    function forgetEmail() {
+      const u = getSavedUser();
+      if (u) { u.remember = false; localStorage.setItem(KEY_USER, JSON.stringify(u)); }
+      showAuthView('login');
+    }
+    function handleSendCode(e) {
+      if (e) e.preventDefault();
+      const email = document.getElementById('reg-email').value.trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        showAuthMsg('Veuillez saisir un email académique valide.', 'error');
+        return;
+      }
+      pendingEmail = email;
+      generatedCode = String(Math.floor(100000 + Math.random() * 900000));
+      document.getElementById('verify-email-label').textContent = pendingEmail;
+      document.getElementById('sim-code-banner').innerHTML =
+        `<i class="fas fa-key mr-1"></i>Code de vérification : <strong class="font-mono tracking-widest">${generatedCode}</strong>`;
+      showAuthView('verify');
+    }
+    function handleVerifyCode(e) {
+      if (e) e.preventDefault();
+      if (document.getElementById('verify-code-input').value.trim() !== generatedCode) {
+        showAuthMsg('Code invalide.', 'error');
+        return;
+      }
+      showAuthView('password');
+      showAuthMsg('Code validé ! Créez votre mot de passe.', 'success');
+    }
+    async function handleSetPassword(e) {
+      if (e) e.preventDefault();
+      const p1 = document.getElementById('new-pass').value;
+      const p2 = document.getElementById('confirm-pass').value;
+      if (p1.length < 6) { showAuthMsg('Minimum 6 caractères.', 'error'); return; }
+      if (p1 !== p2) { showAuthMsg('Les mots de passe ne correspondent pas.', 'error'); return; }
+      const hash = await hashPassword(p1);
+      const user = { email: pendingEmail, passwordHash: hash, remember: document.getElementById('reg-remember').checked };
+      localStorage.setItem(KEY_USER, JSON.stringify(user));
+      openSessionScreen();
+    }
+    async function handleLogin(e) {
+      if (e) e.preventDefault();
+      const u = getSavedUser();
+      if (!u) { showAuthMsg('Aucun compte trouvé. Cliquez sur S\'inscrire.', 'error'); return; }
+      const enteredEmail = (u.remember && u.email)
+        ? u.email.trim().toLowerCase()
+        : document.getElementById('login-email').value.trim().toLowerCase();
+      const pass = document.getElementById('login-pass').value;
+      if (!enteredEmail || !pass) { showAuthMsg('Veuillez saisir votre email et mot de passe.', 'error'); return; }
+      if (enteredEmail !== u.email.trim().toLowerCase()) { showAuthMsg('Email incorrect.', 'error'); return; }
+      const hash = await hashPassword(pass);
+      if (u.passwordHash && hash !== u.passwordHash) { showAuthMsg('Mot de passe incorrect.', 'error'); return; }
+      u.remember = document.getElementById('login-remember').checked;
+      localStorage.setItem(KEY_USER, JSON.stringify(u));
+      openSessionScreen();
+    }
+    function resetPasswordFlow() {
+      const u = getSavedUser();
+      if (!u || !u.email) { showAuthView('register'); return; }
+      pendingEmail = u.email;
+      generatedCode = String(Math.floor(100000 + Math.random() * 900000));
+      document.getElementById('verify-email-label').textContent = pendingEmail;
+      document.getElementById('sim-code-banner').innerHTML =
+        `<i class="fas fa-key mr-1"></i>Code de réinitialisation : <strong class="font-mono tracking-widest">${generatedCode}</strong>`;
+      showAuthView('verify');
+    }
+    function handleLogout() {
+      document.getElementById('main-app').classList.add('hidden');
+      document.getElementById('session-screen').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      showAuthView('login');
+    }
+
+    function openSessionScreen() {
+      loadState();
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('main-app').classList.add('hidden');
+      document.getElementById('session-screen').classList.remove('hidden');
+      document.getElementById('session-teacher-email').textContent = getCurrentTeacherEmail();
+      document.getElementById('sess-name-input').value = state.sessionName || 'EXAMEN 2026';
+      document.getElementById('sess-module-input').value = state.moduleName || 'SÉDIMENTOLOGIE';
+    }
+    function handleStartSession() {
+      state.sessionName = document.getElementById('sess-name-input').value.trim() || 'EXAMEN 2026';
+      state.moduleName = document.getElementById('sess-module-input').value.trim() || 'SÉDIMENTOLOGIE';
+      saveState();
+      document.getElementById('session-screen').classList.add('hidden');
+      document.getElementById('main-app').classList.remove('hidden');
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      ['scan', 'notes', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`tab-btn-${t}`).classList.toggle('active', t === tab);
+      });
+      if (tab === 'notes') renderNotes();
+      if (tab === 'settings') {
+        renderCriteria();
+        loadApiConfigInputs();
+        renderExamRefUI();
+      }
+    }
+    function setMode(mode) {
+      state.mode = mode;
+      saveState();
+      renderAll();
+    }
+    function renderAll() {
+      document.getElementById('hdr-module').textContent = state.moduleName;
+      document.getElementById('hdr-session').textContent = state.sessionName;
+      document.getElementById('hdr-email').textContent = getCurrentTeacherEmail();
+      ['exam', 'tp', 'pfe'].forEach(m => {
+        document.getElementById(`mode-${m}`).classList.toggle('active', state.mode === m);
+      });
+      document.getElementById('tp-group-controls').classList.toggle('hidden', state.mode !== 'tp');
+      renderStudentsList();
+      renderActiveStudent();
+      renderNotes();
+      renderCriteria();
+      loadApiConfigInputs();
+      renderExamRefUI();
+      updateDriveBadge();
     }
 
     function loadApiConfigInputs() {
       const cfg = getCfg();
-      const map = {
-        'cfg-supa-url': cfg.supaUrl || '',
-        'cfg-supa-key': cfg.supaKey || '',
-        'cfg-gemini-key': cfg.geminiKey || '',
-        'cfg-groq-key': cfg.groqKey || '',
-        'cfg-openrouter-key': cfg.openrouterKey || '',
-        'cfg-mistral-key': cfg.mistralKey || '',
-        'cfg-gdrive-client-id': cfg.gdriveClientId || ''
+      const label = document.getElementById('cfg-teacher-label');
+      if (label) label.textContent = getCurrentTeacherEmail() || 'Non connecté';
+      document.getElementById('cfg-supa-url').value = cfg.supaUrl || '';
+      document.getElementById('cfg-supa-key').value = cfg.supaKey || '';
+      document.getElementById('cfg-gemini-key').value = cfg.geminiKey || '';
+      document.getElementById('cfg-groq-key').value = cfg.groqKey || '';
+      document.getElementById('cfg-openrouter-key').value = cfg.openrouterKey || '';
+      document.getElementById('cfg-mistral-key').value = cfg.mistralKey || '';
+      document.getElementById('cfg-gdrive-client-id').value = cfg.gdriveClientId || '';
+      document.getElementById('cfg-gdrive-auto').checked = Boolean(cfg.gdriveAuto);
+    }
+    function saveApiConfig() {
+      const current = getCfg();
+      const next = {
+        ...current,
+        supaUrl: normalizeSupaUrl(document.getElementById('cfg-supa-url').value),
+        supaKey: document.getElementById('cfg-supa-key').value.trim(),
+        geminiKey: document.getElementById('cfg-gemini-key').value.trim(),
+        groqKey: document.getElementById('cfg-groq-key').value.trim(),
+        openrouterKey: document.getElementById('cfg-openrouter-key').value.trim(),
+        mistralKey: document.getElementById('cfg-mistral-key').value.trim(),
+        gdriveClientId: document.getElementById('cfg-gdrive-client-id').value.trim(),
+        gdriveAuto: document.getElementById('cfg-gdrive-auto').checked
       };
-      Object.entries(map).forEach(([id, val]) => {
-        const el = document.getElementById(id);
-        if (el) el.value = val;
-      });
-      const autoEl = document.getElementById('cfg-gdrive-auto');
-      if (autoEl) autoEl.checked = Boolean(cfg.gdriveAuto);
-      updateDriveBadge();
-      const active = [];
-      if (cfg.supaUrl && cfg.supaKey) active.push('Supabase');
-      if (cfg.geminiKey) active.push('Gemini');
-      if (cfg.groqKey) active.push('Groq');
-      if (cfg.openrouterKey) active.push('OpenRouter');
-      if (cfg.mistralKey) active.push('Mistral');
-      const badge = document.getElementById('api-status-badge');
-      if (badge) {
-        badge.textContent = active.length ? `Actifs : ${active.join(' · ')}` : 'Aucun moteur configuré';
-        badge.className = active.length
-          ? 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300 border border-emerald-400/35'
-          : 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400';
-      }
+      localStorage.setItem(getCfgKey(), JSON.stringify(next));
+      showToast(`Configuration enregistrée pour ${getCurrentTeacherEmail()}`, 'success');
     }
-
     function saveDriveConfig() {
-      const cfg = getCfg();
-      const cidEl = document.getElementById('cfg-gdrive-client-id');
-      const autoEl = document.getElementById('cfg-gdrive-auto');
-      cfg.gdriveClientId = cidEl ? cidEl.value.trim() : (cfg.gdriveClientId || '');
-      cfg.gdriveAuto = autoEl ? autoEl.checked : Boolean(cfg.gdriveAuto);
-      localStorage.setItem(KEY_CFG, JSON.stringify(cfg));
+      const current = getCfg();
+      current.gdriveClientId = document.getElementById('cfg-gdrive-client-id').value.trim();
+      current.gdriveAuto = document.getElementById('cfg-gdrive-auto').checked;
+      localStorage.setItem(getCfgKey(), JSON.stringify(current));
       updateDriveBadge();
     }
-
-    function updateDriveBadge(customText) {
+    function updateDriveBadge() {
       const badge = document.getElementById('gdrive-status-badge');
       if (!badge) return;
-      if (customText) {
-        badge.textContent = customText;
-        badge.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300 border border-emerald-400/35';
-        return;
-      }
       if (gdriveAccessToken) {
-        badge.textContent = 'Connecté · Sync prête';
-        badge.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300 border border-emerald-400/35';
+        badge.textContent = 'Connecté';
+        badge.className = 'px-3 py-1 rounded-full bg-emerald/20 text-emerald-300 text-xs font-bold';
       } else {
-        badge.textContent = 'Non connecté';
-        badge.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400';
+        badge.textContent = 'Déconnecté';
+        badge.className = 'px-3 py-1 rounded-full bg-slate-700/60 text-slate-300 text-xs font-bold';
       }
     }
-
     function connectGoogleDrive() {
       saveDriveConfig();
       const cfg = getCfg();
-      if (!cfg.gdriveClientId) {
-        return showToast('Veuillez saisir votre Google OAuth Client ID (Web) dans ce bloc.');
-      }
+      if (!cfg.gdriveClientId) { showToast('Saisissez d\'abord votre Google OAuth Client ID.', 'error'); return; }
       if (!window.google || !google.accounts || !google.accounts.oauth2) {
-        return showToast('SDK Google non chargé. Vérifiez votre connexion Internet.');
+        showToast('Service Google Identity non chargé. Vérifiez votre connexion internet.', 'error');
+        return;
       }
-      const user = getSavedUser();
       gdriveTokenClient = google.accounts.oauth2.initTokenClient({
         client_id: cfg.gdriveClientId,
         scope: 'https://www.googleapis.com/auth/drive.file',
-        hint: user ? user.email : '',
         callback: (resp) => {
           if (resp && resp.access_token) {
             gdriveAccessToken = resp.access_token;
             updateDriveBadge();
-            showToast('Google Drive connecté !');
+            showToast('Google Drive connecté !', 'success');
             if (cfg.gdriveAuto) syncToGoogleDrive(false);
           } else {
-            showToast('Connexion Google Drive annulée.');
+            showToast('Autorisation Google Drive annulée.', 'error');
           }
         }
       });
-      gdriveTokenClient.requestAccessToken({ prompt: 'consent' });
+      gdriveTokenClient.requestAccessToken({ prompt: '' });
     }
-
     async function findGoogleDriveBackupFileId() {
-      if (gdriveFileId) return gdriveFileId;
-      const q = encodeURIComponent(`name='${GDRIVE_FILE_NAME}' and trashed=false`);
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=drive`, {
+      const q = encodeURIComponent("name='CMEGC_Backup.json' and trashed=false");
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
         headers: { Authorization: `Bearer ${gdriveAccessToken}` }
       });
-      if (!res.ok) throw new Error('Recherche Drive impossible (' + res.status + ')');
+      if (!res.ok) throw new Error('Erreur lecture Google Drive');
       const data = await res.json();
-      if (data.files && data.files.length > 0) {
-        gdriveFileId = data.files[0].id;
-        return gdriveFileId;
-      }
-      return '';
+      return data.files && data.files.length ? data.files[0].id : null;
     }
-
     function scheduleGoogleDriveAutoSync() {
       const cfg = getCfg();
       if (!cfg.gdriveAuto || !gdriveAccessToken) return;
       clearTimeout(gdriveSyncTimer);
       gdriveSyncTimer = setTimeout(() => syncToGoogleDrive(false), 2000);
     }
-
     async function syncToGoogleDrive(manual = false) {
       if (!gdriveAccessToken) {
-        if (manual) showToast('Connectez d\'abord votre Google Drive.');
+        if (manual) showToast('Connectez d\'abord Google Drive.', 'error');
         return;
       }
       try {
-        const existingId = await findGoogleDriveBackupFileId();
-        const payload = JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2);
-        const metadata = { name: GDRIVE_FILE_NAME, mimeType: 'application/json' };
+        const fileId = await findGoogleDriveBackupFileId();
+        const payload = JSON.stringify({
+          teacher: getCurrentTeacherEmail(),
+          updatedAt: new Date().toISOString(),
+          state: { ...state, students: state.students.map(s => ({ ...s, coverDataUrl: '' })) }
+        });
+        const metadata = { name: 'CMEGC_Backup.json', mimeType: 'application/json' };
         const form = new FormData();
         form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
         form.append('file', new Blob([payload], { type: 'application/json' }));
-
-        const url = existingId
-          ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart`
+        const url = fileId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart`
           : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-        const res = await fetch(url, {
-          method: existingId ? 'PATCH' : 'POST',
-          headers: { Authorization: `Bearer ${gdriveAccessToken}` },
-          body: form
-        });
-        if (!res.ok) throw new Error('Échec upload Drive (' + res.status + ')');
-        const out = await res.json();
-        if (out && out.id) gdriveFileId = out.id;
-        const hhmm = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-        updateDriveBadge(`Sauvegardé sur Drive à ${hhmm}`);
-        if (manual) showToast('Session sauvegardée dans votre Google Drive !');
-      } catch (err) {
-        updateDriveBadge('Erreur sync Drive');
-        if (manual) showToast('Erreur Google Drive : ' + err.message);
+        const res = await fetch(url, { method: fileId ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${gdriveAccessToken}` }, body: form });
+        if (!res.ok) throw new Error('Échec sauvegarde Drive');
+        if (manual) showToast('Session sauvegardée sur Google Drive !', 'success');
+      } catch (e) {
+        if (manual) showToast(`Erreur Google Drive : ${e.message}`, 'error');
       }
     }
-
     async function restoreFromGoogleDrive() {
-      if (!gdriveAccessToken) return showToast('Connectez d\'abord votre Google Drive.');
+      if (!gdriveAccessToken) { showToast('Connectez d\'abord Google Drive.', 'error'); return; }
       try {
         showLoading('Restauration depuis Google Drive...');
         const fileId = await findGoogleDriveBackupFileId();
-        if (!fileId) {
-          hideLoading();
-          return showToast('Aucune sauvegarde CMEGC_Backup.json trouvée dans ce Drive.');
-        }
+        if (!fileId) { hideLoading(); showToast('Aucune sauvegarde CMEGC_Backup.json trouvée.', 'info'); return; }
         const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
           headers: { Authorization: `Bearer ${gdriveAccessToken}` }
         });
-        if (!res.ok) throw new Error('Téléchargement impossible (' + res.status + ')');
-        const loaded = await res.json();
-        if (loaded && typeof loaded === 'object') {
-          state = { ...state, ...loaded };
-          if (!Array.isArray(state.students)) state.students = [];
+        const data = await res.json();
+        if (data && data.state) {
+          state = { ...state, ...data.state };
           saveState();
           renderAll();
-          showToast('Session restaurée depuis Google Drive !');
+          showToast('Session restaurée depuis Google Drive !', 'success');
         }
-      } catch (err) {
-        showToast('Erreur restauration Drive : ' + err.message);
+      } catch (e) {
+        showToast(`Erreur restauration : ${e.message}`, 'error');
       } finally {
         hideLoading();
       }
     }
 
-    function showAuthMsg(text, type = 'info') {
-      const el = document.getElementById('auth-msg');
-      if (!el) return;
-      const styles = {
-        info: 'bg-emerald/15 border border-emerald/30 text-emerald-300',
-        error: 'bg-rose-500/15 border border-rose-400/30 text-rose-300',
-        success: 'bg-emerald/20 border border-emerald-400 text-emerald-200'
+    async function callMultiApiAI(prompt, images = []) {
+      const cfg = getCfg();
+      const supaUrl = normalizeSupaUrl(cfg.supaUrl);
+      if (supaUrl && cfg.supaKey) {
+        try {
+          const res = await fetch(`${supaUrl}/functions/v1/grade-copy`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', apikey: cfg.supaKey, Authorization: `Bearer ${cfg.supaKey}` },
+            body: JSON.stringify({ prompt, images })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.text) return { provider: data.provider || 'Supabase', text: data.text };
+          }
+        } catch {}
+      }
+      if (cfg.geminiKey) {
+        try {
+          const parts = [{ text: prompt }];
+          for (const d of images) {
+            const m = d.match(/^data:(.*?);base64,/);
+            parts.push({ inline_data: { mime_type: m ? m[1] : 'image/jpeg', data: d.split(',')[1] || d } });
+          }
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`,
+            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }] }) }
+          );
+          if (res.ok) {
+            const data = await res.json();
+            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (text) return { provider: 'Gemini', text };
+          }
+        } catch {}
+      }
+      if (cfg.groqKey) {
+        try {
+          const content = [{ type: 'text', text: prompt }, ...images.map(u => ({ type: 'image_url', image_url: { url: u } }))];
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.groqKey}` },
+            body: JSON.stringify({ model: 'llama-3.2-11b-vision-preview', messages: [{ role: 'user', content }], temperature: 0.1 })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const text = data?.choices?.[0]?.message?.content || '';
+            if (text) return { provider: 'Groq', text };
+          }
+        } catch {}
+      }
+      if (cfg.openrouterKey) {
+        try {
+          const content = [{ type: 'text', text: prompt }, ...images.map(u => ({ type: 'image_url', image_url: { url: u } }))];
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.openrouterKey}` },
+            body: JSON.stringify({ model: 'google/gemma-3-27b-it:free', messages: [{ role: 'user', content }], temperature: 0.1 })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const text = data?.choices?.[0]?.message?.content || '';
+            if (text) return { provider: 'OpenRouter', text };
+          }
+        } catch {}
+      }
+      if (cfg.mistralKey) {
+        try {
+          const content = [{ type: 'text', text: prompt }, ...images.map(u => ({ type: 'image_url', image_url: { url: u } }))];
+          const res = await fetch('https://api.mistral.ai/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.mistralKey}` },
+            body: JSON.stringify({ model: 'pixtral-12b-2409', messages: [{ role: 'user', content }], temperature: 0.1 })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const text = data?.choices?.[0]?.message?.content || '';
+            if (text) return { provider: 'Mistral', text };
+          }
+        } catch {}
+      }
+      throw new Error('Aucun moteur IA configuré ou disponible.');
+    }
+
+    function renderExamRefUI() {
+      const ta = document.getElementById('exam-correction-text');
+      const badge = document.getElementById('exam-ref-badge');
+      if (ta) ta.value = state.examCorrectionText || '';
+      if (badge) {
+        const has = Boolean((state.examCorrectionText || '').trim());
+        badge.textContent = has ? 'Corrigé actif' : 'Non chargé';
+        badge.className = has
+          ? 'px-3 py-1 rounded-full bg-emerald/20 text-emerald-300 text-xs font-bold'
+          : 'px-3 py-1 rounded-full bg-slate-700/50 text-slate-300 text-xs font-bold';
+      }
+    }
+    function handleExamRefFile(e, kind) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (kind === 'subject') state.examSubjectDataUrl = reader.result;
+        else state.examCorrectionDataUrl = reader.result;
+        saveState();
+        showToast(`${kind === 'subject' ? 'Sujet' : 'Corrigé'} chargé : ${file.name}`, 'success');
       };
-      el.className = `mt-5 rounded-xl px-4 py-3 text-sm font-semibold text-center ${styles[type] || styles.info}`;
-      el.textContent = text;
-      el.classList.remove('hidden');
+      reader.readAsDataURL(file);
     }
-
-    function showAuthView(view) {
-      const msg = document.getElementById('auth-msg');
-      if (msg) msg.classList.add('hidden');
-      ['register', 'verify', 'password', 'login'].forEach(v => {
-        const form = document.getElementById(`step-${v}`);
-        if (form) form.classList.toggle('hidden', v !== view);
-      });
-      const subtitles = {
-        register: 'EXAMENS & TP · Inscription',
-        verify: 'EXAMENS & TP · Validation code',
-        password: 'EXAMENS & TP · Mot de passe',
-        login: 'EXAMENS & TP · Connexion'
-      };
-      const sub = document.getElementById('auth-subtitle');
-      if (sub) sub.textContent = subtitles[view] || '';
-      if (view === 'login') {
-        const u = getSavedUser();
-        const isRem = Boolean(u && u.remember && u.email);
-        document.getElementById('login-remembered-box').classList.toggle('hidden', !isRem);
-        document.getElementById('login-email-group').classList.toggle('hidden', isRem);
-        document.getElementById('login-email').required = !isRem;
-        document.getElementById('login-remember').checked = isRem;
-        if (isRem) document.getElementById('remembered-email-text').textContent = u.email;
-      }
-    }
-
-    function forgetEmail() {
-      const u = getSavedUser();
-      if (u) {
-        u.remember = false;
-        localStorage.setItem(KEY_USER, JSON.stringify(u));
-      }
-      showAuthView('login');
-    }
-
-    function openSessionScreen() {
-      document.getElementById('app-screen').classList.add('hidden');
-      document.getElementById('session-screen').classList.remove('hidden');
-      document.getElementById('sess-name').value = state.sessionName || 'EXAMEN 2026';
-      document.getElementById('sess-module').value = state.moduleName || 'SÉDIMENTOLOGIE';
-    }
-
-    function handleStartSession(e) {
-      e.preventDefault();
-      state.sessionName = document.getElementById('sess-name').value.trim() || 'EXAMEN 2026';
-      state.moduleName = document.getElementById('sess-module').value.trim() || 'SÉDIMENTOLOGIE';
-      saveState();
-      document.getElementById('session-screen').classList.add('hidden');
-      document.getElementById('app-screen').classList.remove('hidden');
-      renderAll();
-    }
-
-    function handleLogout() {
-      document.getElementById('app-screen').classList.add('hidden');
-      document.getElementById('session-screen').classList.add('hidden');
-      document.getElementById('auth-screen').classList.remove('hidden');
-      document.getElementById('login-pass').value = '';
-      showAuthView('login');
-    }
-
-    async function hashPassword(password, email) {
+    async function extractExamCorrection() {
+      const imgs = [state.examSubjectDataUrl, state.examCorrectionDataUrl].filter(Boolean);
+      if (!imgs.length) { showToast('Importez d\'abord le sujet ou le corrigé.', 'error'); return; }
       try {
-        if (window.crypto && crypto.subtle) {
-          const data = new TextEncoder().encode(`${email.trim().toLowerCase()}:${password}`);
-          const buf = await crypto.subtle.digest('SHA-256', data);
-          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-        }
-      } catch (e) {}
-      return `plain:${password}`;
-    }
-
-    function resetPasswordFlow() {
-      const u = getSavedUser();
-      if (u && u.email) {
-        pendingEmail = u.email;
-        showAuthView('password');
-        showAuthMsg('Définissez votre nouveau mot de passe pour ' + u.email, 'info');
-      } else {
-        showAuthView('register');
-      }
-    }
-
-    function handleSendCode(e) {
-      e.preventDefault();
-      pendingEmail = document.getElementById('reg-email').value.trim().toLowerCase();
-      const existing = getSavedUser();
-      if (existing && existing.email === pendingEmail) {
-        showAuthView('login');
-        return showAuthMsg('Un compte existe déjà pour cet email. Connectez-vous avec votre mot de passe.', 'error');
-      }
-      generatedCode = String(Math.floor(100000 + Math.random() * 900000));
-      document.getElementById('sim-code-banner').innerHTML = `Code de vérification : <strong class="font-mono tracking-widest">${generatedCode}</strong>`;
-      showAuthView('verify');
-    }
-
-    function handleVerifyCode(e) {
-      e.preventDefault();
-      if (document.getElementById('verify-code-input').value.trim() !== generatedCode) return showAuthMsg('Code invalide.', 'error');
-      showAuthView('password');
-    }
-
-    async function handleSetPassword(e) {
-      e.preventDefault();
-      const p1 = document.getElementById('new-pass').value;
-      const p2 = document.getElementById('confirm-pass').value;
-      if (p1 !== p2) return showAuthMsg('Les mots de passe ne correspondent pas.', 'error');
-      const passwordHash = await hashPassword(p1, pendingEmail);
-      localStorage.setItem(KEY_USER, JSON.stringify({ email: pendingEmail, passwordHash, remember: document.getElementById('reg-remember').checked }));
-      document.getElementById('auth-screen').classList.add('hidden');
-      document.getElementById('hdr-user-email').textContent = pendingEmail;
-      openSessionScreen();
-    }
-
-    async function handleLogin(e) {
-      if (e && e.preventDefault) e.preventDefault();
-      try {
-        const u = getSavedUser();
-        if (!u) return showAuthMsg('Aucun compte inscrit sur cet appareil.', 'error');
-        const emailInput = document.getElementById('login-email');
-        const email = (u.remember ? u.email : (emailInput ? emailInput.value : '')).trim().toLowerCase();
-        const enteredPass = (document.getElementById('login-pass').value || '');
-        if (!enteredPass) return showAuthMsg('Veuillez saisir votre mot de passe.', 'error');
-        const enteredHash = await hashPassword(enteredPass, email);
-        const valid = u.passwordHash
-          ? (enteredHash === u.passwordHash || u.passwordHash === `plain:${enteredPass}`)
-          : (enteredPass === u.password);
-        if (email !== (u.email || '').trim().toLowerCase() || !valid) {
-          return showAuthMsg('Email ou mot de passe incorrect. Cliquez sur « Mot de passe oublié ? » si besoin.', 'error');
-        }
-        if (!u.passwordHash) { u.passwordHash = enteredHash; delete u.password; }
-        u.remember = document.getElementById('login-remember').checked;
-        localStorage.setItem(KEY_USER, JSON.stringify(u));
-        document.getElementById('auth-screen').classList.add('hidden');
-        document.getElementById('hdr-user-email').textContent = u.email;
-        openSessionScreen();
-      } catch (err) {
-        showAuthMsg('Erreur de connexion : ' + err.message, 'error');
-      }
-    }
-
-    function switchTab(tab) {
-      ['scan', 'settings', 'notes'].forEach(t => {
-        const panel = document.getElementById(`tab-${t}`);
-        const nav = document.getElementById(`nav-${t}`);
-        if (panel) panel.classList.toggle('hidden', t !== tab);
-        if (nav) {
-          nav.classList.toggle('tab-active', t === tab);
-          nav.classList.toggle('text-slate-300', t !== tab);
-        }
-      });
-      if (tab === 'notes') renderNotes();
-      if (tab === 'settings') {
-        renderCriteria();
+        showLoading('Extraction IA du corrigé type...');
+        const prompt = `Extrais de manière structurée et concise le corrigé type et le barème de cet examen de ${state.moduleName}.`;
+        const res = await callMultiApiAI(prompt, imgs);
+        state.examCorrectionText = res.text;
+        saveState();
         renderExamRefUI();
-        loadApiConfigInputs();
+        showToast(`Corrigé extrait via ${res.provider}`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        hideLoading();
       }
     }
-
-    function setMode(mode) {
-      state.mode = mode;
+    function saveExamCorrection() {
+      state.examCorrectionText = document.getElementById('exam-correction-text').value.trim();
       saveState();
-      const map = {
-        exam: { desc: 'Examen manuscrit (caméra) — évaluation individuelle sur /20 avec corrigé type.', label: 'Importer les copies d\'examen (Photos / PDF)' },
-        tp: { desc: 'Rapport TP (binôme / trinôme autorisé) — note bornée entre 3 et 15.', label: 'Télécharger le Rapport TP (PDF / Images)' },
-        pfe: { desc: 'Rapport Terrain / PFE — évaluation individuelle sur /20.', label: 'Télécharger le Rapport Terrain / PFE (PDF / Images)' }
-      };
-      const info = map[mode] || map.tp;
-      document.getElementById('mode-desc').textContent = info.desc;
-      document.getElementById('upload-btn-label').textContent = info.label;
-      ['exam', 'tp', 'pfe'].forEach(m => {
-        const btn = document.getElementById(`mode-${m}`);
-        if (!btn) return;
-        if (m === mode) {
-          btn.className = 'px-3 py-2 rounded-xl bg-emerald text-[#050C16] font-extrabold transition';
-        } else {
-          btn.className = 'px-3 py-2 rounded-xl bg-[#0B192C] border border-slate-700 text-slate-300 font-semibold transition';
-        }
-      });
-      const btnGrp = document.getElementById('btn-extract-group');
-      const grpBox = document.getElementById('active-group-box');
-      if (btnGrp) btnGrp.classList.toggle('hidden', mode !== 'tp');
-      if (grpBox && mode !== 'tp') grpBox.classList.add('hidden');
-      renderActiveStudent();
-      renderCriteria();
-    }
-
-    function renderAll() {
-      document.getElementById('hdr-session-label').textContent = `${state.sessionName} · ${state.moduleName}`;
-      setMode(state.mode || 'tp');
-      renderStudentsList();
-      renderActiveStudent();
-      renderCriteria();
       renderExamRefUI();
-      loadApiConfigInputs();
-      renderNotes();
+      showToast('Corrigé sauvegardé dans le barème !', 'success');
     }
 
-    function renderStudentsList() {
-      const list = document.getElementById('students-list');
-      const q = (document.getElementById('student-search').value || '').trim().toLowerCase();
-      document.getElementById('students-count').textContent = state.students.length;
-      const ready = state.students.filter(s => s.coverDataUrl && s.status !== 'graded' && s.status !== 'absent').length;
-      document.getElementById('ready-count').textContent = ready;
-      if (!state.students.length) {
-        list.innerHTML = `<div class="text-xs text-slate-400 text-center py-8">Aucun étudiant. Importez un fichier Excel (.xlsx) ou ajoutez-en un depuis Barème &amp; API.</div>`;
-        return;
-      }
-      list.innerHTML = state.students.map((s, idx) => {
-        if (q && !(s.name || '').toLowerCase().includes(q) && !(s.code || '').toLowerCase().includes(q)) return '';
-        const isActive = idx === state.activeIndex;
-        const badge = s.status === 'graded'
-          ? `<span class="px-2 py-0.5 rounded-full bg-emerald/20 text-emerald-300 text-[10px] font-bold">${s.score ?? '—'}/${state.mode === 'tp' ? 15 : 20}</span>`
-          : s.status === 'absent'
-            ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-bold">ABS</span>`
-            : s.coverDataUrl
-              ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">Prête</span>`
-              : `<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[10px] font-bold">En attente</span>`;
-        return `
-          <button type="button" onclick="selectStudent(${idx})" class="w-full text-left px-3 py-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${isActive ? 'bg-emerald/15 border-emerald-400/60' : 'bg-[#0B192C] border-slate-800 hover:border-slate-700'}">
-            <div class="truncate">
-              <div class="text-xs font-bold text-white truncate">${s.name}</div>
-              <div class="text-[10px] text-slate-400">${s.code || '—'}</div>
-            </div>
-            ${badge}
-          </button>`;
-      }).join('');
+    function handleImportStudents(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      showLoading('Lecture du fichier Excel / CSV...');
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+          const imported = [];
+          for (let i = 0; i < rows.length; i++) {
+            const r = rows[i];
+            if (!r || !r.length) continue;
+            const c0 = String(r[0] || '').trim();
+            const c1 = String(r[1] || '').trim();
+            const c2 = String(r[2] || '').trim();
+            if (!c0 && !c1) continue;
+            if (/apog|code|nom|pr[eé]nom/i.test(c0 + c1)) continue;
+            if (c0.startsWith('PK')) continue;
+            const name = c2 ? `${c1} ${c2}`.trim() : (c1 || c0);
+            const code = c1 ? c0 : String(imported.length + 1);
+            imported.push({ code, name, status: 'pending', score: null, feedback: '', criteriaScores: [], fileName: '', coverDataUrl: '', groupMembers: [] });
+          }
+          if (!imported.length) { showToast('Aucun étudiant détecté.', 'error'); return; }
+          state.students = imported;
+          state.activeIndex = 0;
+          saveState();
+          renderAll();
+          showToast(`${imported.length} étudiant(s) importé(s).`, 'success');
+        } catch (err) {
+          showToast('Erreur lecture Excel : ' + err.message, 'error');
+        } finally {
+          hideLoading();
+          e.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function promptAddStudent() {
+      const name = prompt('Nom et Prénom de l\'étudiant :');
+      if (!name || !name.trim()) return;
+      const code = prompt('Code Apogée :', String(state.students.length + 1)) || String(state.students.length + 1);
+      state.students.push({ code: code.trim(), name: name.trim(), status: 'pending', score: null, feedback: '', criteriaScores: [], fileName: '', coverDataUrl: '', groupMembers: [] });
+      state.activeIndex = state.students.length - 1;
+      saveState();
+      renderAll();
     }
 
     function selectStudent(idx) {
@@ -1076,96 +1275,99 @@
       renderActiveStudent();
     }
 
-    function renderActiveStudent() {
-      const s = state.students[state.activeIndex];
-      const nameEl = document.getElementById('active-name');
-      const codeEl = document.getElementById('active-code');
-      const statusEl = document.getElementById('active-status');
-      const pagesEl = document.getElementById('pages-count');
-      const fileBox = document.getElementById('loaded-file-box');
-      const fileNameEl = document.getElementById('loaded-file-name');
-      const grpBox = document.getElementById('active-group-box');
-      const critSum = document.getElementById('active-criteria-summary');
-
-      if (!s) {
-        nameEl.textContent = 'Aucun étudiant';
-        codeEl.textContent = 'Code Apogée : —';
-        statusEl.textContent = 'En attente';
-        pagesEl.textContent = '0';
-        fileBox.classList.add('hidden');
-        grpBox.classList.add('hidden');
-        critSum.classList.add('hidden');
+    function renderStudentsList() {
+      const list = document.getElementById('students-list');
+      document.getElementById('students-count').textContent = state.students.length;
+      if (!state.students.length) {
+        list.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Aucun étudiant.</p>`;
         return;
       }
-      nameEl.textContent = s.name;
-      codeEl.textContent = `Code Apogée : ${s.code || '—'}`;
-      pagesEl.textContent = s.pages || (s.coverDataUrl ? 1 : 0);
-      if (s.status === 'graded') {
-        statusEl.textContent = `Noté ${s.score}/${state.mode === 'tp' ? 15 : 20}`;
-        statusEl.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300';
-      } else if (s.status === 'absent') {
-        statusEl.textContent = 'ABS';
-        statusEl.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300';
-      } else if (s.coverDataUrl) {
-        statusEl.textContent = 'Copie prête';
-        statusEl.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300';
-      } else {
-        statusEl.textContent = 'En attente';
-        statusEl.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300';
-      }
+      list.innerHTML = state.students.map((s, i) => {
+        const active = i === state.activeIndex;
+        const maxPts = state.mode === 'tp' ? 15 : 20;
+        const badge = s.status === 'absent'
+          ? '<span class="text-rose-400 font-bold">ABS</span>'
+          : (s.score !== null && s.score !== undefined
+            ? `<span class="text-emerald-300 font-bold">${s.score}/${maxPts}</span>`
+            : '<span class="text-slate-400">--</span>');
+        return `<button type="button" onclick="selectStudent(${i})"
+          class="w-full text-left px-3 py-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${active ? 'bg-emerald/15 border-emerald-400 text-white' : 'bg-[#08121d] border-slate-700/60 text-slate-200 hover:border-slate-500'}">
+          <div class="min-w-0">
+            <p class="text-xs font-bold truncate">${s.name}</p>
+            <p class="text-[11px] text-slate-400">${s.code}${s.fileName ? ' · 📎' : ''}</p>
+          </div>
+          <div class="text-xs shrink-0">${badge}</div>
+        </button>`;
+      }).join('');
+    }
 
-      if (s.fileName && s.coverDataUrl) {
-        fileNameEl.textContent = `Fichier chargé : ${s.fileName}`;
-        fileBox.classList.remove('hidden');
-      } else {
-        fileBox.classList.add('hidden');
+    function renderActiveStudent() {
+      const s = state.students[state.activeIndex];
+      const maxPts = state.mode === 'tp' ? 15 : 20;
+      if (!s) {
+        document.getElementById('active-student-name').textContent = 'Aucun étudiant';
+        document.getElementById('active-student-meta').textContent = 'Importez une liste Excel ou ajoutez un étudiant.';
+        document.getElementById('active-score-badge').textContent = '--';
+        document.getElementById('loaded-file-box').classList.add('hidden');
+        document.getElementById('active-group-box').classList.add('hidden');
+        document.getElementById('active-criteria-summary').classList.add('hidden');
+        return;
       }
+      document.getElementById('active-student-name').textContent = s.name;
+      document.getElementById('active-student-meta').textContent = `Apogée : ${s.code} · Statut : ${s.status === 'absent' ? 'Absent' : (s.score !== null ? 'Corrigé' : 'En attente')}`;
+      document.getElementById('active-score-badge').textContent = s.status === 'absent' ? 'ABS' : (s.score !== null ? `${s.score} / ${maxPts}` : `-- / ${maxPts}`);
 
-      if (state.mode === 'tp' && Array.isArray(s.groupMembers) && s.groupMembers.length > 0) {
+      const hasFile = Boolean(s.coverDataUrl || s.fileName);
+      document.getElementById('loaded-file-box').classList.toggle('hidden', !hasFile);
+      document.getElementById('loaded-file-name').textContent = s.fileName || 'Document chargé';
+
+      const grpBox = document.getElementById('active-group-box');
+      if (state.mode === 'tp' && s.groupMembers && s.groupMembers.length) {
         grpBox.textContent = `Groupe TP : ${s.groupMembers.join(', ')}`;
         grpBox.classList.remove('hidden');
       } else {
         grpBox.classList.add('hidden');
       }
 
-      if (Array.isArray(s.criteriaScores) && s.criteriaScores.length > 0) {
-        critSum.innerHTML = `<div class="text-[11px] font-bold text-emerald-300 uppercase">Détail par critère</div>` +
-          s.criteriaScores.map(c => `<div class="flex justify-between text-slate-200"><span>${c.title}</span><strong class="text-emerald-300">${c.score}/${c.max}</strong></div>`).join('');
-        critSum.classList.remove('hidden');
+      const critBox = document.getElementById('active-criteria-summary');
+      if (s.criteriaScores && s.criteriaScores.length) {
+        critBox.innerHTML = `<p class="font-bold text-emerald-300 mb-1">Détail par critère</p>` +
+          s.criteriaScores.map(c => `<div class="flex justify-between border-b border-slate-700/60 pb-1"><span>${c.title}</span><strong class="text-white">${c.score} / ${c.max}</strong></div>`).join('') +
+          (s.feedback ? `<p class="text-slate-300 pt-1 italic">${s.feedback}</p>` : '');
+        critBox.classList.remove('hidden');
+      } else if (s.feedback) {
+        critBox.innerHTML = `<p class="text-slate-200">${s.feedback}</p>`;
+        critBox.classList.remove('hidden');
       } else {
-        critSum.classList.add('hidden');
+        critBox.classList.add('hidden');
       }
     }
 
     function handleFilesSelected(e) {
       const s = state.students[state.activeIndex];
-      if (!s) return showToast('Sélectionnez d\'abord un étudiant.');
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-      const first = files[0];
+      const file = e.target.files?.[0];
+      if (!s || !file) return;
       const reader = new FileReader();
       reader.onload = () => {
+        s.fileName = file.name || `photo_${s.code}.jpg`;
         s.coverDataUrl = reader.result;
-        s.fileName = first.name;
-        s.pages = files.length;
         saveState();
-        renderActiveStudent();
         renderStudentsList();
-        showToast(`Copie chargée : ${first.name}`);
+        renderActiveStudent();
+        showToast(`Copie chargée : ${s.fileName}`, 'success');
       };
-      reader.readAsDataURL(first);
+      reader.readAsDataURL(file);
       e.target.value = '';
     }
 
     function clearCurrentPages() {
       const s = state.students[state.activeIndex];
       if (!s) return;
-      delete s.coverDataUrl;
-      delete s.fileName;
-      s.pages = 0;
+      s.fileName = '';
+      s.coverDataUrl = '';
       saveState();
-      renderActiveStudent();
       renderStudentsList();
+      renderActiveStudent();
     }
 
     function markAbsentNext() {
@@ -1176,172 +1378,24 @@
       s.feedback = 'Absent';
       saveState();
       if (state.activeIndex < state.students.length - 1) state.activeIndex++;
-      renderStudentsList();
-      renderActiveStudent();
-      showToast('Marqué absent.');
-    }
-
-    function openFilePreview(idx) {
-      const i = (typeof idx === 'number' && idx >= 0) ? idx : state.activeIndex;
-      const s = state.students[i];
-      if (!s || !s.coverDataUrl) return showToast('Aucun fichier chargé pour cet étudiant.');
-      document.getElementById('preview-modal-title').textContent = s.fileName || s.name;
-      const body = document.getElementById('preview-modal-body');
-      if (String(s.coverDataUrl).startsWith('data:application/pdf')) {
-        body.innerHTML = `<iframe src="${s.coverDataUrl}" class="w-full h-full rounded-xl bg-white"></iframe>`;
-      } else {
-        body.innerHTML = `<img src="${s.coverDataUrl}" alt="Copie" class="max-w-full max-h-full rounded-xl object-contain" />`;
-      }
-      document.getElementById('preview-modal').classList.remove('hidden');
-    }
-
-    function closeFilePreview() {
-      document.getElementById('preview-modal').classList.add('hidden');
-    }
-
-    function renderCriteria() {
-      const list = document.getElementById('criteria-list');
-      if (!list) return;
-      const crits = CRITERIA_MAP[state.mode] || CRITERIA_MAP.tp;
-      list.innerHTML = crits.map(c => `
-        <div class="rounded-xl bg-[#0B192C] border border-slate-800 p-3 flex items-center justify-between gap-2 text-xs">
-          <div>
-            <div class="font-bold text-white">${c.title}</div>
-            <div class="text-slate-400">${c.desc}</div>
-          </div>
-          <span class="px-2.5 py-1 rounded-full bg-emerald/15 text-emerald-300 font-bold shrink-0">${c.pts}</span>
-        </div>`).join('');
-    }
-
-    function renderExamRefUI() {
-      const subEl = document.getElementById('exam-subject-name');
-      const corEl = document.getElementById('exam-correction-name');
-      const txtEl = document.getElementById('exam-correction-text');
-      const badge = document.getElementById('exam-corr-status-badge');
-      if (subEl) {
-        subEl.textContent = state.examSubjectFileName ? `Sujet : ${state.examSubjectFileName}` : '';
-        subEl.classList.toggle('hidden', !state.examSubjectFileName);
-      }
-      if (corEl) {
-        corEl.textContent = state.examCorrectionFileName ? `Corrigé : ${state.examCorrectionFileName}` : '';
-        corEl.classList.toggle('hidden', !state.examCorrectionFileName);
-      }
-      if (txtEl && document.activeElement !== txtEl) txtEl.value = state.examCorrectionText || '';
-      if (badge) {
-        const ok = Boolean((state.examCorrectionText || '').trim());
-        badge.textContent = ok ? 'Correction sauvegardée' : 'Aucune correction enregistrée';
-        badge.className = ok
-          ? 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300 border border-emerald-400/35'
-          : 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400';
-      }
-    }
-
-    function handleExamRefFile(e, type) {
-      const file = (e.target.files || [])[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (type === 'subject') {
-          state.examSubjectFileName = file.name;
-          state.examSubjectDataUrl = reader.result;
-        } else {
-          state.examCorrectionFileName = file.name;
-          state.examCorrectionDataUrl = reader.result;
-        }
-        saveState();
-        renderExamRefUI();
-        showToast(`Fichier ${type === 'subject' ? 'sujet' : 'corrigé'} chargé.`);
-      };
-      reader.readAsDataURL(file);
-      e.target.value = '';
-    }
-
-    async function extractExamCorrection() {
-      if (!state.examCorrectionDataUrl) return showToast('Importez d\'abord le fichier de correction d\'examen.');
-      showLoading('Extraction du corrigé type avec IA...');
-      try {
-        const prompt = `Extrais de façon structurée la correction type et le barème de cet examen de ${state.moduleName} en français.`;
-        const res = await callMultiApiAI(prompt, [state.examCorrectionDataUrl]);
-        state.examCorrectionText = res.text || '';
-        document.getElementById('exam-correction-text').value = state.examCorrectionText;
-        saveState();
-        renderExamRefUI();
-        showToast(`Correction extraite (${res.provider}).`);
-      } catch (err) {
-        showToast('Erreur extraction IA : ' + err.message);
-      } finally {
-        hideLoading();
-      }
-    }
-
-    function saveExamCorrection() {
-      state.examCorrectionText = (document.getElementById('exam-correction-text').value || '').trim();
-      saveState();
-      renderExamRefUI();
-      showToast('Correction sauvegardée dans le barème !');
-    }
-
-    function saveApiConfig() {
-      const cfg = {
-        ...getCfg(),
-        supaUrl: (document.getElementById('cfg-supa-url').value || '').trim(),
-        supaKey: (document.getElementById('cfg-supa-key').value || '').trim(),
-        geminiKey: (document.getElementById('cfg-gemini-key').value || '').trim(),
-        groqKey: (document.getElementById('cfg-groq-key').value || '').trim(),
-        openrouterKey: (document.getElementById('cfg-openrouter-key').value || '').trim(),
-        mistralKey: (document.getElementById('cfg-mistral-key').value || '').trim()
-      };
-      localStorage.setItem(KEY_CFG, JSON.stringify(cfg));
-      loadApiConfigInputs();
-      showToast('Configuration API enregistrée.');
-    }
-
-    async function callMultiApiAI(prompt, images) {
-      const cfg = getCfg();
-      if (cfg.supaUrl && cfg.supaKey) {
-        const r = await fetch(`${cfg.supaUrl.replace(/\/$/, '')}/functions/v1/grade-copy`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', apikey: cfg.supaKey, Authorization: `Bearer ${cfg.supaKey}` },
-          body: JSON.stringify({ prompt, images })
-        });
-        if (r.ok) {
-          const d = await r.json();
-          if (d && d.text) return { provider: d.provider || 'Supabase', text: d.text };
-        }
-      }
-      if (cfg.geminiKey) {
-        const parts = [{ text: prompt }];
-        images.forEach(dataUrl => {
-          const m = dataUrl.match(/^data:(.*?);base64/);
-          parts.push({ inline_data: { mime_type: m ? m[1] : 'image/jpeg', data: dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl } });
-        });
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts }] })
-        });
-        if (r.ok) {
-          const d = await r.json();
-          const t = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          if (t) return { provider: 'Gemini', text: t };
-        }
-      }
-      throw new Error('Aucun moteur IA disponible. Vérifiez Barème & API.');
+      renderAll();
     }
 
     async function extractGroupFromCover() {
+      if (state.mode !== 'tp') return;
       const s = state.students[state.activeIndex];
-      if (!s || !s.coverDataUrl) return showToast('Chargez d\'abord la page de garde du TP.');
-      showLoading('Détection du binôme / trinôme...');
+      if (!s || !s.coverDataUrl) { showToast('Chargez d\'abord le rapport TP (PDF/Image).', 'error'); return; }
       try {
-        const res = await callMultiApiAI('Liste uniquement les noms complets des étudiants présents sur cette page de garde, séparés par des virgules.', [s.coverDataUrl]);
-        const names = (res.text || '').split(',').map(x => x.trim()).filter(Boolean);
-        s.groupMembers = names;
+        showLoading('Extraction du binôme / trinôme...');
+        const prompt = 'Lis la page de garde et renvoie UNIQUEMENT les noms complets des étudiants séparés par des virgules (ex: NOM1 Prénom1, NOM2 Prénom2).';
+        const res = await callMultiApiAI(prompt, [s.coverDataUrl]);
+        const members = res.text.split(',').map(x => x.trim()).filter(Boolean);
+        s.groupMembers = members;
         saveState();
         renderActiveStudent();
-        showToast(`Groupe détecté (${names.length} membre(s)).`);
+        showToast(`Groupe détecté : ${members.join(', ')}`, 'success');
       } catch (err) {
-        showToast('Erreur extraction groupe : ' + err.message);
+        showToast(err.message, 'error');
       } finally {
         hideLoading();
       }
@@ -1349,29 +1403,49 @@
 
     async function gradeCurrentStudent() {
       const s = state.students[state.activeIndex];
-      if (!s || !s.coverDataUrl) return showToast('Chargez d\'abord la copie de l\'étudiant.');
-      const crits = CRITERIA_MAP[state.mode] || CRITERIA_MAP.tp;
-      const minScore = state.mode === 'tp' ? 3 : 0;
-      const maxScore = state.mode === 'tp' ? 15 : 20;
-      const corrBlock = (state.mode === 'exam' && state.examCorrectionText) ? `\nCORRIGÉ TYPE DE RÉFÉRENCE :\n${state.examCorrectionText}\n` : '';
-      const prompt = `Tu es un enseignant universitaire corrigeant le module ${state.moduleName} (${state.sessionName}).\nBarème : ${JSON.stringify(crits)}.\nNote strictement bornée entre ${minScore} et ${maxScore}.${corrBlock}\nRéponds UNIQUEMENT en JSON : {"score": 12.5, "comment": "...", "criteriaScores": [{"title":"...","score":2.5,"max":3,"comment":"..."}]}`;
-      showLoading(`Correction IA de ${s.name}...`);
+      if (!s) { showToast('Sélectionnez un étudiant.', 'error'); return; }
+      if (!s.coverDataUrl) { showToast('Prenez une photo ou téléchargez la copie/rapport.', 'error'); return; }
+      const criteria = CRITERIA_MAP[state.mode];
+      const maxPts = state.mode === 'tp' ? 15 : 20;
+      const minPts = state.mode === 'tp' ? 3 : 0;
+      const refBlock = (state.mode === 'exam' && state.examCorrectionText)
+        ? `\nCORRIGÉ TYPE & BARÈME DE RÉFÉRENCE :\n${state.examCorrectionText}\n`
+        : '';
+      const prompt = `Tu es professeur universitaire de ${state.moduleName}. Évalue ce travail (mode: ${state.mode}).${refBlock}
+Critères : ${criteria.map(c => `${c.title} (/${c.max})`).join(', ')}.
+Ignore la page de garde. Réponds UNIQUEMENT en JSON valide :
+{"score": 12.5, "comment": "Résumé court en français", "criteriaScores": [{"title":"...","score":2.5,"max":3,"comment":"..."}]}`;
       try {
+        showLoading(`Correction IA de ${s.name}...`);
         const res = await callMultiApiAI(prompt, [s.coverDataUrl]);
-        const m = (res.text || '').match(/\{[\s\S]*\}/);
-        const parsed = m ? JSON.parse(m[0]) : { score: minScore, comment: res.text, criteriaScores: [] };
-        const score = Math.min(maxScore, Math.max(minScore, Number(parsed.score) || minScore));
-        s.score = score;
+        const m = res.text.match(/\{[\s\S]*\}/);
+        const parsed = m ? JSON.parse(m[0]) : { score: minPts, comment: res.text, criteriaScores: [] };
+        let finalScore = parseFloat(parsed.score);
+        if (isNaN(finalScore)) finalScore = minPts;
+        finalScore = Math.max(minPts, Math.min(maxPts, Math.round(finalScore * 4) / 4));
         s.status = 'graded';
-        s.feedback = `[${res.provider}] ${parsed.comment || ''}`;
+        s.score = finalScore;
+        s.feedback = `[${res.provider}] ${parsed.comment || ''}`.trim();
         s.criteriaScores = Array.isArray(parsed.criteriaScores) ? parsed.criteriaScores : [];
-        s.gradedAt = new Date().toISOString();
+
+        if (state.mode === 'tp' && s.groupMembers && s.groupMembers.length) {
+          for (const memberName of s.groupMembers) {
+            const norm = memberName.toLowerCase();
+            state.students.forEach((other, idx) => {
+              if (idx !== state.activeIndex && other.name.toLowerCase().includes(norm.split(' ')[0])) {
+                other.status = 'graded';
+                other.score = finalScore;
+                other.criteriaScores = s.criteriaScores;
+                other.feedback = `Note propagée depuis le groupe TP de ${s.name}. ${s.feedback}`;
+              }
+            });
+          }
+        }
         saveState();
-        renderActiveStudent();
-        renderStudentsList();
-        showToast(`Note attribuée : ${score}/${maxScore}`);
+        renderAll();
+        showToast(`${s.name} : ${finalScore}/${maxPts} (${res.provider})`, 'success');
       } catch (err) {
-        showToast('Erreur correction IA : ' + err.message);
+        showToast(err.message, 'error');
       } finally {
         hideLoading();
       }
@@ -1387,165 +1461,154 @@
       }
     }
 
-    function handleImportStudents(e) {
-      const file = (e.target.files || [])[0];
-      if (!file) return;
-      showLoading('Importation Excel...');
-      const reader = new FileReader();
-      reader.onload = ev => {
-        try {
-          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
-          const imported = [];
-          rows.slice(1).forEach(r => {
-            if (!r || !r.length) return;
-            const code = String(r[0] || '').trim();
-            const name = [r[1], r[2]].filter(Boolean).join(' ').trim() || String(r[0] || '').trim();
-            if (name && !name.startsWith('PK')) imported.push({ code, name, status: 'pending', score: null, feedback: '', pages: 0 });
-          });
-          if (imported.length) {
-            state.students = imported;
-            state.activeIndex = 0;
-            saveState();
-            renderAll();
-            showToast(`${imported.length} étudiant(s) importé(s).`);
-          }
-        } catch (err) {
-          showToast('Erreur import : ' + err.message);
-        } finally {
-          hideLoading();
-        }
-      };
-      reader.readAsArrayBuffer(file);
-      e.target.value = '';
+    function openFilePreview(idx) {
+      const s = state.students[idx];
+      if (!s || !s.coverDataUrl) {
+        showToast('Aucun fichier PDF/Image stocké pour cet étudiant.', 'info');
+        return;
+      }
+      document.getElementById('preview-title').textContent = s.fileName || s.name;
+      const body = document.getElementById('preview-body');
+      if (s.coverDataUrl.startsWith('data:application/pdf')) {
+        body.innerHTML = `<iframe src="${s.coverDataUrl}" class="w-full h-full rounded-xl bg-white"></iframe>`;
+      } else {
+        body.innerHTML = `<img src="${s.coverDataUrl}" alt="Copie" class="max-w-full max-h-full rounded-xl shadow-lg" />`;
+      }
+      document.getElementById('preview-modal').classList.remove('hidden');
+    }
+    function closeFilePreview() {
+      document.getElementById('preview-modal').classList.add('hidden');
+      document.getElementById('preview-body').innerHTML = '';
     }
 
-    function promptAddStudent() {
-      const name = (prompt('Nom & Prénom de l\'étudiant :') || '').trim();
-      if (!name) return;
-      const code = (prompt('Code Apogée :') || '').trim();
-      state.students.push({ code, name, status: 'pending', score: null, feedback: '', pages: 0 });
-      saveState();
-      renderAll();
+    function renderCriteria() {
+      const labels = { exam: 'Examen /20', tp: 'Rapport TP (3–15)', pfe: 'Terrain / PFE /20' };
+      document.getElementById('criteria-mode-label').textContent = labels[state.mode] || state.mode;
+      const list = CRITERIA_MAP[state.mode] || [];
+      document.getElementById('criteria-list').innerHTML = list.map(c =>
+        `<div class="flex justify-between items-center bg-[#08121d] px-4 py-2.5 rounded-xl border border-slate-700/60">
+          <span class="text-slate-200 font-semibold">${c.title}</span>
+          <span class="text-emerald-300 font-black">/ ${c.max} pts</span>
+        </div>`
+      ).join('');
     }
 
     function renderNotes() {
-      const graded = state.students.filter(s => s.status === 'graded');
-      const absent = state.students.filter(s => s.status === 'absent');
-      const avg = graded.length ? (graded.reduce((a, b) => a + Number(b.score || 0), 0) / graded.length).toFixed(2) : '—';
-      document.getElementById('stat-graded').textContent = graded.length;
-      document.getElementById('stat-absent').textContent = absent.length;
-      document.getElementById('stat-avg').textContent = avg;
-      document.getElementById('stat-total').textContent = state.students.length;
       const tbody = document.getElementById('notes-tbody');
-      tbody.innerHTML = state.students.map((s, idx) => `
-        <tr>
-          <td class="py-2 pr-3 text-slate-400">${s.code || '—'}</td>
-          <td class="py-2 pr-3 font-semibold text-white">${s.name}</td>
-          <td class="py-2 pr-3">${s.status === 'graded' ? 'Corrigé' : s.status === 'absent' ? 'ABS' : 'En attente'}</td>
-          <td class="py-2 pr-3 font-bold text-emerald-300">${s.score ?? '—'}</td>
-          <td class="py-2 text-right"><button onclick="openDetailModal(${idx})" class="px-3 py-1 rounded-lg bg-[#0B192C] border border-emerald-400/35 text-emerald-300 text-xs font-bold">Voir</button></td>
-        </tr>`).join('');
+      const maxPts = state.mode === 'tp' ? 15 : 20;
+      let graded = 0, absent = 0, sum = 0;
+      tbody.innerHTML = state.students.map((s, i) => {
+        if (s.status === 'absent') absent++;
+        else if (s.score !== null && s.score !== undefined) { graded++; sum += Number(s.score); }
+        return `<tr class="hover:bg-white/5">
+          <td class="px-4 py-3 font-mono text-slate-300">${s.code}</td>
+          <td class="px-4 py-3 font-bold text-white">${s.name}</td>
+          <td class="px-4 py-3">${s.status === 'absent' ? '<span class="text-rose-400 font-bold">ABS</span>' : (s.score !== null ? '<span class="text-emerald-300 font-bold">Corrigé</span>' : '<span class="text-slate-400">En attente</span>')}</td>
+          <td class="px-4 py-3 font-black text-white">${s.score !== null && s.score !== undefined ? `${s.score} / ${maxPts}` : '--'}</td>
+          <td class="px-4 py-3 text-right">
+            <button type="button" onclick="openDetailModal(${i})" class="px-3 py-1 rounded-lg bg-emerald/15 border border-emerald-400/40 text-emerald-300 font-bold">Voir</button>
+          </td>
+        </tr>`;
+      }).join('');
+      document.getElementById('stat-graded').textContent = graded;
+      document.getElementById('stat-absent').textContent = absent;
+      document.getElementById('stat-avg').textContent = graded ? (sum / graded).toFixed(2) : '--';
+      document.getElementById('stat-total').textContent = state.students.length;
     }
 
     function openDetailModal(idx) {
-      modalStudentIndex = idx;
       const s = state.students[idx];
       if (!s) return;
+      detailIndex = idx;
       document.getElementById('modal-student-name').textContent = s.name;
-      document.getElementById('modal-student-code').textContent = s.code || '—';
-      document.getElementById('modal-score-input').value = s.score ?? '';
-      document.getElementById('modal-feedback-input').value = s.feedback || '';
-      const box = document.getElementById('modal-criteria-box');
-      const list = document.getElementById('modal-criteria-list');
-      if (Array.isArray(s.criteriaScores) && s.criteriaScores.length) {
-        list.innerHTML = s.criteriaScores.map(c => `<div class="flex justify-between text-xs bg-[#0B192C] px-3 py-1.5 rounded-lg"><span>${c.title}</span><strong class="text-emerald-300">${c.score}/${c.max}</strong></div>`).join('');
-        box.classList.remove('hidden');
-      } else {
-        box.classList.add('hidden');
-      }
+      document.getElementById('modal-student-code').textContent = `Apogée : ${s.code}`;
+      document.getElementById('modal-score-input').value = s.score !== null && s.score !== undefined ? s.score : '';
+      document.getElementById('modal-comment-input').value = s.feedback || '';
+      document.getElementById('modal-preview-btn').classList.toggle('opacity-50', !s.coverDataUrl);
+      document.getElementById('modal-criteria-table').innerHTML = (s.criteriaScores || []).map(c =>
+        `<div class="flex justify-between bg-[#08121d] px-3 py-2 rounded-lg border border-slate-700/60">
+          <span>${c.title}</span><strong class="text-emerald-300">${c.score} / ${c.max}</strong>
+        </div>`
+      ).join('');
       document.getElementById('detail-modal').classList.remove('hidden');
     }
-
-    function closeDetailModal() { document.getElementById('detail-modal').classList.add('hidden'); }
-
+    function closeDetailModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+    }
     function saveDetailModal() {
-      const s = state.students[modalStudentIndex];
+      const s = state.students[detailIndex];
       if (!s) return;
       const val = document.getElementById('modal-score-input').value;
       s.score = val === '' ? null : Number(val);
-      if (s.score !== null) s.status = 'graded';
-      s.feedback = document.getElementById('modal-feedback-input').value;
+      s.status = s.score !== null ? 'graded' : s.status;
+      s.feedback = document.getElementById('modal-comment-input').value.trim();
       saveState();
       closeDetailModal();
-      renderNotes();
-      renderActiveStudent();
-      renderStudentsList();
-      showToast('Modifications enregistrées.');
+      renderAll();
+      showToast('Note mise à jour.', 'success');
     }
 
     function downloadStudentReport(idx) {
       const s = state.students[idx];
       if (!s) return;
-      const html = `<html><head><meta charset="utf-8"><title>Rapport - ${s.name}</title></head><body style="font-family:Arial;padding:32px"><h1>Rapport de correction — ${state.moduleName}</h1><p><strong>Étudiant :</strong> ${s.name} (${s.code || '—'})</p><p><strong>Note :</strong> ${s.score ?? '—'}</p><p><strong>Justification :</strong> ${s.feedback || ''}</p></body></html>`;
+      const maxPts = state.mode === 'tp' ? 15 : 20;
+      const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Rapport ${s.name}</title></head><body style="font-family:sans-serif;padding:24px;">
+        <h2>${state.moduleName} — ${state.sessionName}</h2>
+        <p><strong>Étudiant :</strong> ${s.name} (${s.code})</p>
+        <p><strong>Note :</strong> ${s.score !== null ? `${s.score} / ${maxPts}` : '--'}</p>
+        <p><strong>Commentaire :</strong> ${s.feedback || ''}</p>
+        <ul>${(s.criteriaScores || []).map(c => `<li>${c.title} : ${c.score}/${c.max} — ${c.comment || ''}</li>`).join('')}</ul>
+      </body></html>`;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-      a.download = `rapport_${(s.code || s.name).replace(/\s+/g, '_')}.html`;
+      a.download = `rapport_${s.code}.html`;
       a.click();
     }
-
     function exportAllReportsHtml() {
-      const rows = state.students.map(s => `<div style="border-bottom:1px solid #ccc;padding:12px 0"><h3>${s.name} (${s.code || '—'}) — Note : ${s.score ?? '—'}</h3><p>${s.feedback || ''}</p></div>`).join('');
-      const html = `<html><head><meta charset="utf-8"><title>Rapport Global - ${state.moduleName}</title></head><body style="font-family:Arial;padding:32px"><h1>Rapport global — ${state.sessionName} · ${state.moduleName}</h1>${rows}</body></html>`;
+      const maxPts = state.mode === 'tp' ? 15 : 20;
+      const body = state.students.map(s => `<div style="border-bottom:1px solid #ccc;padding:12px 0;">
+        <h3>${s.name} (${s.code}) — ${s.score !== null ? `${s.score}/${maxPts}` : 'En attente'}</h3>
+        <p>${s.feedback || ''}</p></div>`).join('');
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-      a.download = `rapport_global_${state.moduleName.replace(/\s+/g, '_')}.html`;
+      a.href = URL.createObjectURL(new Blob([`<!DOCTYPE html><html lang="fr"><meta charset="UTF-8"><body><h1>${state.moduleName}</h1>${body}</body></html>`], { type: 'text/html' }));
+      a.download = `rapports_${state.moduleName}.html`;
       a.click();
     }
-
     function exportCsv() {
-      const header = 'Apogee;Nom;Statut;Note;Date;Detail_Criteres;Commentaire\n';
-      const lines = state.students.map(s => {
-        const crit = Array.isArray(s.criteriaScores) ? s.criteriaScores.map(c => `${c.title}:${c.score}/${c.max}`).join(' | ') : '';
-        return `${s.code || ''};${s.name};${s.status};${s.score ?? ''};${s.gradedAt || ''};"${crit}";"${(s.feedback || '').replace(/"/g, '""')}"`;
-      }).join('\n');
+      const lines = ['Apogee;Nom;Statut;Note;Commentaire'];
+      state.students.forEach(s => {
+        lines.push(`${s.code};"${s.name}";${s.status};${s.score ?? ''};"${(s.feedback || '').replace(/"/g, '""')}"`);
+      });
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob(['\uFEFF' + header + lines], { type: 'text/csv;charset=utf-8;' }));
-      a.download = `notes_${state.moduleName.replace(/\s+/g, '_')}.csv`;
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `notes_${state.moduleName}.csv`;
       a.click();
     }
-
     function exportSessionJson() {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' }));
-      a.download = `cmegc_session_${state.moduleName.replace(/\s+/g, '_')}.json`;
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+      a.download = `cmegc_session_${state.moduleName}.json`;
       a.click();
     }
-
     function importSessionJson(e) {
-      const file = (e.target.files || [])[0];
+      const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = ev => {
+      reader.onload = () => {
         try {
-          const data = JSON.parse(ev.target.result);
-          if (data && typeof data === 'object') {
-            state = { ...state, ...data };
-            saveState();
-            renderAll();
-            showToast('Session JSON chargée !');
-          }
-        } catch (err) {
-          showToast('JSON invalide : ' + err.message);
+          const parsed = JSON.parse(reader.result);
+          state = { ...state, ...parsed };
+          saveState();
+          renderAll();
+          showToast('Session JSON chargée !', 'success');
+        } catch {
+          showToast('Fichier JSON invalide.', 'error');
         }
       };
       reader.readAsText(file);
-      e.target.value = '';
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      loadState();
-      loadApiConfigInputs();
       const u = getSavedUser();
       showAuthView(u ? 'login' : 'register');
     });
