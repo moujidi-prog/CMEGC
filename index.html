@@ -621,7 +621,7 @@
     let pendingEmail = '';
     let generatedOtp = '';
     let modalStudentIndex = -1;
-
+    let studentFilesMap = {}; // Stocke les vrais fichiers (PDF / images) en base64 par Apogée
     // ---------- UTILITAIRES ----------
     function showToast(msg, type = 'success') {
       const el = document.getElementById('toast');
@@ -952,6 +952,21 @@
       s.pages = (s.pages || 0) + files.length;
       s.mode = state.mode;
       if (s.status === 'absent') s.status = 'pending';
+
+      // Conserve le contenu (dataURL) pour l'envoi à l'IA (extraction page de garde & correction)
+      if (!studentFilesMap[s.apogee]) studentFilesMap[s.apogee] = [];
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          studentFilesMap[s.apogee].push({
+            name: file.name,
+            type: file.type || 'application/pdf',
+            dataUrl: String(reader.result || '')
+          });
+        };
+        reader.readAsDataURL(file);
+      });
+
       saveState();
       renderActiveStudent();
       renderStudentsList();
@@ -1058,30 +1073,95 @@
       const s = state.students[state.activeIndex];
       if (!s) return;
       s.pages = 0;
+      delete studentFilesMap[s.apogee];
       saveState();
       renderActiveStudent();
       renderStudentsList();
       showToast('Pages effacées.', 'info');
     }
-
-    function markAbsentAndNext() {
+    async function extractGroupFromCover() {
       const s = state.students[state.activeIndex];
       if (!s) return;
-      s.status = 'absent';
-      s.score = null;
-      if (state.activeIndex < state.students.length - 1) state.activeIndex++;
-      saveState();
-      renderActiveStudent();
-      renderStudentsList();
-      showToast(`${s.name} marqué absent.`, 'info');
-    }
 
-    function extractGroupFromCover() {
-      const s = state.students[state.activeIndex];
-      if (!s) return;
-      const input = prompt('Noms du binôme / trinôme (séparés par une virgule) :', (s.group && s.group.length) ? s.group.join(', ') : s.name);
-      if (input === null) return;
-      s.group = input.split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+      const uploaded = studentFilesMap[s.apogee] || [];
+      const cfg = getApiCfg();
+      const hasAi = Boolean((cfg.sbUrl && cfg.sbAnon) || cfg.geminiKey);
+
+      if (uploaded.length > 0 && hasAi) {
+        showToast('Analyse IA de la page de garde en cours...', 'info');
+        try {
+          const promptText =
+            "Analyse uniquement la page de garde de ce rapport universitaire. " +
+            "Extrais TOUS les noms et prénoms des étudiants qui ont réalisé ce rapport (binôme, trinôme, ou plus). " +
+            "N'inclus PAS le nom de l'enseignant ni l'encadrant. " +
+            "Réponds UNIQUEMENT par la liste des noms complets séparés par des virgules, sans autre texte.";
+
+          let aiText = '';
+          const images = uploaded.map(f => f.dataUrl);
+
+          // 1. Priorité à l'Edge Function Supabase (grade-copy) si configurée
+          if (cfg.sbUrl && cfg.sbAnon) {
+            const fnUrl = cfg.sbUrl.replace(/\/+$/, '') + '/functions/v1/grade-copy';
+            const res = await fetch(fnUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + cfg.sbAnon,
+                'apikey': cfg.sbAnon
+              },
+              body: JSON.stringify({ prompt: promptText, images })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data?.error || 'Erreur Supabase Edge Function');
+            aiText = data?.text || '';
+          } else if (cfg.geminiKey) {
+            // 2. Repli direct sur l'API Google Gemini
+            const parts = [{ text: promptText }];
+            for (const f of uploaded) {
+              const base64Data = f.dataUrl.includes(',') ? f.dataUrl.split(',')[1] : f.dataUrl;
+              const mime = f.type || 'application/pdf';
+              parts.push({ inline_data: { mime_type: mime, data: base64Data } });
+            }
+            const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(cfg.geminiKey);
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ parts }] })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data?.error?.message || 'Erreur API Gemini');
+            aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          }
+
+          const extracted = aiText
+            .split(/[,\n;]+/)
+            .map(x => x.replace(/^[-*•\d.)\s]+/, '').trim().toUpperCase())
+            .filter(x => x.length >= 3);
+
+          if (extracted.length > 0) {
+            s.group = extracted;
+            saveState();
+            renderActiveStudent();
+            showToast(`${extracted.length} étudiant(s) extrait(s) de la page de garde !`, 'success');
+            return;
+          }
+          showToast('Aucun nom détecté automatiquement, vérifiez manuellement.', 'info');
+        } catch (err) {
+          showToast('Erreur extraction IA : ' + err.message, 'error');
+        }
+      } else if (uploaded.length === 0) {
+        showToast('Importez d\'abord le PDF / image du rapport pour l\'extraction IA.', 'info');
+      } else {
+        showToast('Configurez votre clé Gemini ou Supabase dans Barème & API.', 'info');
+      }
+
+      // Secours manuel (avec pré-remplissage du groupe existant ou du nom actif)
+      const fallbackInput = prompt(
+        'Noms du binôme / trinôme (séparés par une virgule) :',
+        (s.group && s.group.length) ? s.group.join(', ') : s.name
+      );
+      if (fallbackInput === null) return;
+      s.group = fallbackInput.split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
       saveState();
       renderActiveStudent();
       showToast('Binôme / trinôme enregistré.', 'success');
