@@ -472,12 +472,14 @@
         <div class="card p-4 space-y-3">
           <h2 class="font-extrabold text-white">Configuration Supabase &amp; Clés IA</h2>
           <p class="text-xs text-emerald-300">Espace isolé : <b id="cfg-teacher-email"></b></p>
-          <input id="cfg-supa-url" type="text" class="inp text-xs" placeholder="Supabase Project URL" />
-          <input id="cfg-supa-key" type="text" class="inp text-xs" placeholder="Supabase Clé publique (anon)" />
-          <input id="cfg-gemini-key" type="password" class="inp text-xs" placeholder="Clé API Gemini (optionnel direct)" />
-          <input id="cfg-groq-key" type="password" class="inp text-xs" placeholder="Clé API Groq (secours #1)" />
-          <input id="cfg-openrouter-key" type="password" class="inp text-xs" placeholder="Clé API OpenRouter (secours #2)" />
-          <input id="cfg-mistral-key" type="password" class="inp text-xs" placeholder="Clé API Mistral (secours #3)" />
+          <input id="cfg-supa-url" type="text" class="inp text-xs" placeholder="Supabase Project URL (https://...supabase.co)" />
+          <input id="cfg-supa-key" type="password" class="inp text-xs" placeholder="Supabase Clé publique (anon)" />
+          <input id="cfg-openrouter-key" type="password" class="inp text-xs" placeholder="Clé API OpenRouter (priorité #1)" />
+          <input id="cfg-gemini-key" type="password" class="inp text-xs" placeholder="Clé API Gemini (secours #1 — images + PDF)" />
+          <input id="cfg-github-key" type="password" class="inp text-xs" placeholder="Token GitHub Models (secours #2 — GITHUB_TOKEN)" />
+          <input id="cfg-hf-key" type="password" class="inp text-xs" placeholder="Clé API Hugging Face (secours #3 — HF_API_KEY)" />
+          <input id="cfg-groq-key" type="password" class="inp text-xs" placeholder="Clé API Groq (secours #4)" />
+          <input id="cfg-mistral-key" type="password" class="inp text-xs" placeholder="Clé API Mistral (secours #5)" />
           <button onclick="saveApiConfig()" class="btn-primary w-full text-sm">Enregistrer ma configuration API</button>
         </div>
       </div>
@@ -545,7 +547,7 @@
     const DEFAULT_CFG = {
       supaUrl: 'https://rwmsfoupwrwopescuwnk.supabase.co',
       supaKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ3bXNmb3Vwd3J3b3Blc2N1d25rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNTg1NDksImV4cCI6MjExMzkzNDU0OX0.atg5JmwF8p_2v6eJ8d2zK7cR9xY1mN4qP6sT3uV5wX8',
-      geminiKey: '', groqKey: '', openrouterKey: '', mistralKey: ''
+      openrouterKey: '', geminiKey: '', githubKey: '', hfKey: '', groqKey: '', mistralKey: ''
     };
 
     if (window.pdfjsLib) {
@@ -581,7 +583,7 @@
       const em = getCurrentTeacherEmail();
       let saved = {};
       try { saved = JSON.parse(localStorage.getItem(getCfgKey()) || '{}'); } catch {}
-      const base = em === OWNER_EMAIL ? { ...DEFAULT_CFG } : { supaUrl: '', supaKey: '', geminiKey: '', groqKey: '', openrouterKey: '', mistralKey: '' };
+      const base = em === OWNER_EMAIL ? { ...DEFAULT_CFG } : { supaUrl: '', supaKey: '', openrouterKey: '', geminiKey: '', githubKey: '', hfKey: '', groqKey: '', mistralKey: '' };
       return { ...base, ...saved };
     }
     function normalizeSupaUrl(u) { return (u || '').trim().replace(/\/+$/, ''); }
@@ -879,9 +881,11 @@
       document.getElementById('cfg-teacher-email').textContent = getCurrentTeacherEmail() || 'défaut';
       document.getElementById('cfg-supa-url').value = cfg.supaUrl || '';
       document.getElementById('cfg-supa-key').value = cfg.supaKey || '';
-      document.getElementById('cfg-gemini-key').value = cfg.geminiKey || '';
-      document.getElementById('cfg-groq-key').value = cfg.groqKey || '';
       document.getElementById('cfg-openrouter-key').value = cfg.openrouterKey || '';
+      document.getElementById('cfg-gemini-key').value = cfg.geminiKey || '';
+      document.getElementById('cfg-github-key').value = cfg.githubKey || '';
+      document.getElementById('cfg-hf-key').value = cfg.hfKey || '';
+      document.getElementById('cfg-groq-key').value = cfg.groqKey || '';
       document.getElementById('cfg-mistral-key').value = cfg.mistralKey || '';
       document.getElementById('cfg-max-score').value = state.maxScore || 20;
       document.getElementById('cfg-total-q').value = state.totalQuestions || 10;
@@ -904,35 +908,36 @@
       const cfg = {
         supaUrl: normalizeSupaUrl(document.getElementById('cfg-supa-url').value),
         supaKey: document.getElementById('cfg-supa-key').value.trim(),
-        geminiKey: document.getElementById('cfg-gemini-key').value.trim(),
-        groqKey: document.getElementById('cfg-groq-key').value.trim(),
         openrouterKey: document.getElementById('cfg-openrouter-key').value.trim(),
+        geminiKey: document.getElementById('cfg-gemini-key').value.trim(),
+        githubKey: document.getElementById('cfg-github-key').value.trim(),
+        hfKey: document.getElementById('cfg-hf-key').value.trim(),
+        groqKey: document.getElementById('cfg-groq-key').value.trim(),
         mistralKey: document.getElementById('cfg-mistral-key').value.trim()
       };
       localStorage.setItem(getCfgKey(), JSON.stringify(cfg));
       showToast('Configuration API enregistrée.', 'ok');
     }
-    async function callOpenAICompatibleDirect(url, apiKey, model, prompt, imgs, extraHeaders = {}) {
-      const content = [{ type: 'text', text: prompt }, ...imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))];
-      const res = await fetchWithTimeout(url, {
+    async function callOpenAICompatibleDirect(endpoint, apiKey, model, prompt, images, extraHeaders = {}) {
+      const onlyImages = images.filter(d => !d.startsWith('data:application/pdf'));
+      if (!onlyImages.length) throw new Error(`[${model}] PDF non supporté`);
+      const content = [{ type: 'text', text: prompt }, ...onlyImages.map(url => ({ type: 'image_url', image_url: { url } }))];
+      const res = await fetchWithTimeout(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}`, ...extraHeaders },
         body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.1 })
       }, 12000);
-      if (!res.ok) {
-        const txt = (await res.text()).slice(0, 120).replace(/\s+/g, ' ');
-        throw new Error(`${model} -> HTTP ${res.status} (${txt})`);
-      }
-      const data = await res.json();
-      return data?.choices?.[0]?.message?.content || '';
+      if (!res.ok) throw new Error(`${model} HTTP ${res.status}`);
+      const d = await res.json();
+      return d?.choices?.[0]?.message?.content || '';
     }
-    async function callMultiApiAI(prompt, images = [], maxPages = 4) {
+    async function callMultiApiAI(prompt, images, maxPages = 4) {
       const cfg = getCfg();
       const supaUrl = normalizeSupaUrl(cfg.supaUrl);
       const errors = [];
       const lightImages = await prepareImagesForAI(images, maxPages);
 
-      // 1. Supabase Edge Function
+      // 1. Supabase Edge Function (contient déjà les 6 fournisseurs)
       if (supaUrl && cfg.supaKey) {
         try {
           const res = await fetchWithTimeout(`${supaUrl}/functions/v1/grade-copy`, {
@@ -947,25 +952,12 @@
         } catch (e) { errors.push('Supabase: ' + (e.name === 'AbortError' ? 'Timeout 15s' : e.message)); }
       }
 
-      // 2. Groq Direct (multi-modèles valides)
-      if (cfg.groqKey) {
-        const groqModels = [
-          'meta-llama/llama-4-maverick-17b-128e-instruct',
-          'llama-3.3-70b-versatile'
-        ];
-        for (const m of groqModels) {
-          try {
-            const t = await callOpenAICompatibleDirect('https://api.groq.com/openai/v1/chat/completions', cfg.groqKey, m, prompt, lightImages);
-            if (t) return { provider: `Groq (${m})`, text: t };
-          } catch (e) { errors.push('Groq ' + (e.name === 'AbortError' ? `${m} Timeout` : e.message)); }
-        }
-      }
-
-      // 3. OpenRouter Direct (modèles gratuits actuels)
+      // 2. OpenRouter Direct (priorité #1)
       if (cfg.openrouterKey) {
         const orModels = [
           'nvidia/nemotron-3.5-super-vl:free',
           'google/gemma-4-31b-it:free',
+          'google/gemma-4-26b-a4b-it:free',
           'openrouter/free'
         ];
         for (const m of orModels) {
@@ -983,22 +975,57 @@
         }
       }
 
-      // 4. Gemini Direct
+      // 3. Gemini Direct (secours #1 — images + PDF)
       if (cfg.geminiKey) {
-        try {
-          const parts = [{ text: prompt }, ...lightImages.map(d => ({ inline_data: { mime_type: 'image/jpeg', data: d.split(',')[1] || d } }))];
-          const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }] })
-          }, 12000);
-          if (res.ok) {
-            const d = await res.json();
-            const t = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            if (t) return { provider: 'Gemini', text: t };
-          } else errors.push(`Gemini HTTP ${res.status}`);
-        } catch (e) { errors.push('Gemini: ' + (e.name === 'AbortError' ? 'Timeout 12s' : e.message)); }
+        for (const m of ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']) {
+          try {
+            const parts = [{ text: prompt }, ...lightImages.map(d => ({ inline_data: { mime_type: 'image/jpeg', data: d.split(',')[1] || d } }))];
+            const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }] })
+            }, 12000);
+            if (res.ok) {
+              const d = await res.json();
+              const t = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              if (t) return { provider: `Gemini (${m})`, text: t };
+            } else errors.push(`Gemini ${m} HTTP ${res.status}`);
+          } catch (e) { errors.push(`Gemini ${m}: ` + (e.name === 'AbortError' ? 'Timeout 12s' : e.message)); }
+        }
       }
 
-      // 5. Mistral Direct
+      // 4. GitHub Models Direct (secours #2 — GRATUIT avec GITHUB_TOKEN)
+      if (cfg.githubKey) {
+        const ghModels = ['gpt-4o-mini', 'Llama-3.2-90B-Vision-Instruct', 'Llama-3.2-11B-Vision-Instruct'];
+        for (const m of ghModels) {
+          try {
+            const t = await callOpenAICompatibleDirect('https://models.inference.ai.azure.com/chat/completions', cfg.githubKey, m, prompt, lightImages);
+            if (t) return { provider: `GitHub Models (${m})`, text: t };
+          } catch (e) { errors.push('GitHub ' + (e.name === 'AbortError' ? `${m} Timeout` : e.message)); }
+        }
+      }
+
+      // 5. Hugging Face Router Direct (secours #3 — GRATUIT avec HF_API_KEY)
+      if (cfg.hfKey) {
+        const hfModels = ['Qwen/Qwen2.5-VL-72B-Instruct', 'meta-llama/Llama-3.2-11B-Vision-Instruct'];
+        for (const m of hfModels) {
+          try {
+            const t = await callOpenAICompatibleDirect('https://router.huggingface.co/v1/chat/completions', cfg.hfKey, m, prompt, lightImages);
+            if (t) return { provider: `Hugging Face (${m})`, text: t };
+          } catch (e) { errors.push('HF ' + (e.name === 'AbortError' ? `${m} Timeout` : e.message)); }
+        }
+      }
+
+      // 6. Groq Direct (secours #4)
+      if (cfg.groqKey) {
+        const groqModels = ['qwen/qwen3.8-27b', 'llama-3.3-70b-versatile'];
+        for (const m of groqModels) {
+          try {
+            const t = await callOpenAICompatibleDirect('https://api.groq.com/openai/v1/chat/completions', cfg.groqKey, m, prompt, lightImages);
+            if (t) return { provider: `Groq (${m})`, text: t };
+          } catch (e) { errors.push('Groq ' + (e.name === 'AbortError' ? `${m} Timeout` : e.message)); }
+        }
+      }
+
+      // 7. Mistral Direct (secours #5)
       if (cfg.mistralKey) {
         try {
           const t = await callOpenAICompatibleDirect('https://api.mistral.ai/v1/chat/completions', cfg.mistralKey, 'pixtral-12b-2409', prompt, lightImages);
