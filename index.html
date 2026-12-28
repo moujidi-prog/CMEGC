@@ -371,7 +371,6 @@
           <button onclick="gradeAllReady()" class="btn-sec">Corriger tout</button>
         </div>
 
-        <!-- Ajout rapide manuel de tampons V / 0 -->
         <div class="flex flex-wrap items-center justify-between gap-2 bg-[#0a1624] border border-[#1f3a56] rounded-xl p-3">
           <span class="text-xs font-bold text-slate-300">Ajout rapide manuel :</span>
           <div class="flex gap-2">
@@ -436,15 +435,22 @@
             </div>
           </div>
           <div>
-            <label class="block text-xs text-slate-300 mb-1">Sujet / Corrigé type de l'examen</label>
-            <textarea id="exam-correction-text" rows="4" class="inp text-xs" placeholder="Collez ou décrivez ici le corrigé type / barème détaillé de l'examen..."></textarea>
+            <label class="block text-xs text-slate-300 mb-1">Réponses attendues &amp; Barème détaillé de l'examen</label>
+            <textarea id="exam-correction-text" rows="5" class="inp text-xs" placeholder="Q1 : Réponse attendue... (2 pts)&#10;Q2 : Réponse attendue... (3 pts)"></textarea>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <label class="btn-sec text-xs cursor-pointer">
-              Importer Sujet/Corrigé (PDF/Img)
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="btn-sec text-xs cursor-pointer text-center">
+              <i class="fa-solid fa-file-lines mr-1 text-amber-400"></i>Importer Sujet d'examen (PDF/Img)
+              <input id="exam-subject-upload" type="file" accept="image/*,application/pdf" class="hidden" onchange="handleExamSubjectFile(event)" />
+            </label>
+            <label class="btn-sec text-xs cursor-pointer text-center">
+              <i class="fa-solid fa-file-circle-check mr-1 text-emerald-400"></i>Importer Correction / Barème (PDF/Img)
               <input id="exam-ref-upload" type="file" accept="image/*,application/pdf" class="hidden" onchange="handleExamRefFile(event)" />
             </label>
-            <button onclick="extractExamCorrection()" class="btn-sec text-xs text-emerald-300">Extraire corrigé IA</button>
+          </div>
+          <div id="exam-files-status" class="space-y-1 text-[11px]"></div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="extractExamCorrection()" class="btn-sec text-xs text-emerald-300 flex-1"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Extraire réponses &amp; barème (IA)</button>
             <button onclick="saveExamCorrection()" class="btn-primary text-xs">Sauvegarder</button>
           </div>
         </div>
@@ -523,16 +529,13 @@
     </div>
 
     <div class="flex-1 bg-[#0a1624] rounded-xl overflow-auto relative flex items-center justify-center p-2">
-      <!-- Conteneur interactif pour Image (tampons positionnables) -->
       <div id="preview-stage" class="relative inline-block max-w-full cursor-crosshair" onclick="handleStageClick(event)">
         <img id="preview-img" src="" class="hidden max-w-full max-h-[80vh] rounded-lg select-none block" draggable="false" />
         <div id="preview-stamps-layer" class="absolute inset-0"></div>
       </div>
 
-      <!-- Conteneur pour PDF -->
       <iframe id="preview-pdf" src="" class="hidden w-full h-full min-h-[75vh] bg-white rounded-lg border-0"></iframe>
 
-      <!-- Panneau latéral résumé V / 0 -->
       <div id="preview-stamps-overlay" class="hidden absolute top-3 right-3 bg-[#0d1b2a]/92 border border-[#1f3a56] rounded-xl p-2.5 max-h-[82%] overflow-y-auto space-y-1.5 shadow-xl min-w-[140px]"></div>
     </div>
   </div>
@@ -557,6 +560,8 @@
       totalQuestions: 10,
       students: [],
       activeIndex: -1,
+      examSubjectDataUrl: '',
+      examSubjectName: '',
       examRefDataUrl: '',
       examRefName: '',
       examCorrectionText: '',
@@ -601,6 +606,7 @@
       } catch {
         const slim = {
           ...state,
+          examSubjectDataUrl: '',
           examRefDataUrl: '',
           modelCopies: (state.modelCopies || []).map(m => ({ ...m, dataUrl: '' })),
           students: (state.students || []).map(s => ({ ...s, coverDataUrl: '' }))
@@ -838,26 +844,36 @@
         const c = document.createElement('canvas');
         c.width = Math.round(vp.width);
         c.height = Math.round(vp.height);
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(0, 0, c.width, c.height);
-        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
         out.push(c.toDataURL('image/jpeg', 0.72));
       }
       return out;
     }
-    async function prepareImagesForAI(rawFiles, maxPages = 6) {
+    async function prepareImagesForAI(images = [], maxPages = 4) {
       const out = [];
-      for (const d of rawFiles) {
-        if (!d) continue;
-        if (d.startsWith('data:application/pdf')) out.push(...(await extractPagesFromPdf(d, maxPages)));
-        else out.push(await compressImageDataUrl(d));
+      for (const dataUrl of images) {
+        if (!dataUrl) continue;
+        if (dataUrl.startsWith('data:application/pdf')) {
+          const pages = await extractPagesFromPdf(dataUrl, maxPages);
+          out.push(...pages);
+        } else {
+          out.push(await compressImageDataUrl(dataUrl, 1024, 0.68));
+        }
         if (out.length >= maxPages) break;
       }
       return out.slice(0, maxPages);
     }
 
-    // MULTI-API
+    // MULTI-API (Rapide avec timeout de 12s par fournisseur)
+    async function fetchWithTimeout(url, options, timeoutMs = 12000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     function loadApiConfigInputs() {
       const cfg = getCfg();
       document.getElementById('cfg-teacher-email').textContent = getCurrentTeacherEmail() || 'défaut';
@@ -870,6 +886,19 @@
       document.getElementById('cfg-max-score').value = state.maxScore || 20;
       document.getElementById('cfg-total-q').value = state.totalQuestions || 10;
       document.getElementById('exam-correction-text').value = state.examCorrectionText || '';
+      renderExamFilesStatus();
+    }
+    function renderExamFilesStatus() {
+      const box = document.getElementById('exam-files-status');
+      if (!box) return;
+      const items = [];
+      if (state.examSubjectDataUrl) {
+        items.push(`<div class="flex items-center justify-between bg-[#0a1624] border border-amber-700/60 rounded-lg px-2.5 py-1.5"><span class="truncate text-amber-300"><i class="fa-solid fa-file-lines mr-1"></i><b>Sujet :</b> ${state.examSubjectName || 'Sujet chargé'}</span><button onclick="state.examSubjectDataUrl='';state.examSubjectName='';saveState();renderExamFilesStatus();" class="text-rose-400 font-bold ml-2">×</button></div>`);
+      }
+      if (state.examRefDataUrl) {
+        items.push(`<div class="flex items-center justify-between bg-[#0a1624] border border-emerald-700/60 rounded-lg px-2.5 py-1.5"><span class="truncate text-emerald-300"><i class="fa-solid fa-file-circle-check mr-1"></i><b>Correction :</b> ${state.examRefName || 'Correction chargée'}</span><button onclick="state.examRefDataUrl='';state.examRefName='';saveState();renderExamFilesStatus();" class="text-rose-400 font-bold ml-2">×</button></div>`);
+      }
+      box.innerHTML = items.join('');
     }
     function saveApiConfig() {
       const cfg = {
@@ -883,67 +912,100 @@
       localStorage.setItem(getCfgKey(), JSON.stringify(cfg));
       showToast('Configuration API enregistrée.', 'ok');
     }
-    async function callOpenAICompatibleDirect(url, apiKey, model, prompt, imgs) {
+    async function callOpenAICompatibleDirect(url, apiKey, model, prompt, imgs, extraHeaders = {}) {
       const content = [{ type: 'text', text: prompt }, ...imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))];
-      const res = await fetch(url, {
+      const res = await fetchWithTimeout(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}`, ...extraHeaders },
         body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.1 })
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      }, 12000);
+      if (!res.ok) {
+        const txt = (await res.text()).slice(0, 120).replace(/\s+/g, ' ');
+        throw new Error(`${model} -> HTTP ${res.status} (${txt})`);
+      }
       const data = await res.json();
       return data?.choices?.[0]?.message?.content || '';
     }
-    async function callMultiApiAI(prompt, images = []) {
+    async function callMultiApiAI(prompt, images = [], maxPages = 4) {
       const cfg = getCfg();
       const supaUrl = normalizeSupaUrl(cfg.supaUrl);
       const errors = [];
-      const lightImages = await prepareImagesForAI(images, 6);
+      const lightImages = await prepareImagesForAI(images, maxPages);
 
+      // 1. Supabase Edge Function
       if (supaUrl && cfg.supaKey) {
         try {
-          const res = await fetch(`${supaUrl}/functions/v1/grade-copy`, {
+          const res = await fetchWithTimeout(`${supaUrl}/functions/v1/grade-copy`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', apikey: cfg.supaKey, Authorization: `Bearer ${cfg.supaKey}` },
             body: JSON.stringify({ prompt, images: lightImages })
-          });
+          }, 15000);
           if (res.ok) {
             const d = await res.json();
             if (d?.text) return { provider: d.provider || 'Supabase', text: d.text };
           } else errors.push(`Supabase HTTP ${res.status}`);
-        } catch (e) { errors.push('Supabase: ' + e.message); }
+        } catch (e) { errors.push('Supabase: ' + (e.name === 'AbortError' ? 'Timeout 15s' : e.message)); }
       }
+
+      // 2. Groq Direct (multi-modèles valides)
+      if (cfg.groqKey) {
+        const groqModels = [
+          'meta-llama/llama-4-maverick-17b-128e-instruct',
+          'llama-3.3-70b-versatile'
+        ];
+        for (const m of groqModels) {
+          try {
+            const t = await callOpenAICompatibleDirect('https://api.groq.com/openai/v1/chat/completions', cfg.groqKey, m, prompt, lightImages);
+            if (t) return { provider: `Groq (${m})`, text: t };
+          } catch (e) { errors.push('Groq ' + (e.name === 'AbortError' ? `${m} Timeout` : e.message)); }
+        }
+      }
+
+      // 3. OpenRouter Direct (modèles gratuits actuels)
+      if (cfg.openrouterKey) {
+        const orModels = [
+          'nvidia/nemotron-3.5-super-vl:free',
+          'google/gemma-4-31b-it:free',
+          'openrouter/free'
+        ];
+        for (const m of orModels) {
+          try {
+            const t = await callOpenAICompatibleDirect(
+              'https://openrouter.ai/api/v1/chat/completions',
+              cfg.openrouterKey,
+              m,
+              prompt,
+              lightImages,
+              { 'HTTP-Referer': 'https://moujidi-prog.github.io/CMEGC/', 'X-Title': 'CMEGC' }
+            );
+            if (t) return { provider: `OpenRouter (${m})`, text: t };
+          } catch (e) { errors.push('OpenRouter ' + (e.name === 'AbortError' ? `${m} Timeout` : e.message)); }
+        }
+      }
+
+      // 4. Gemini Direct
       if (cfg.geminiKey) {
         try {
           const parts = [{ text: prompt }, ...lightImages.map(d => ({ inline_data: { mime_type: 'image/jpeg', data: d.split(',')[1] || d } }))];
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
+          const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }] })
-          });
+          }, 12000);
           if (res.ok) {
             const d = await res.json();
             const t = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
             if (t) return { provider: 'Gemini', text: t };
           } else errors.push(`Gemini HTTP ${res.status}`);
-        } catch (e) { errors.push('Gemini: ' + e.message); }
+        } catch (e) { errors.push('Gemini: ' + (e.name === 'AbortError' ? 'Timeout 12s' : e.message)); }
       }
-      if (cfg.groqKey) {
-        try {
-          const t = await callOpenAICompatibleDirect('https://api.groq.com/openai/v1/chat/completions', cfg.groqKey, 'meta-llama/llama-4-scout-17b-16e-instruct', prompt, lightImages);
-          if (t) return { provider: 'Groq', text: t };
-        } catch (e) { errors.push('Groq: ' + e.message); }
-      }
-      if (cfg.openrouterKey) {
-        try {
-          const t = await callOpenAICompatibleDirect('https://openrouter.ai/api/v1/chat/completions', cfg.openrouterKey, 'google/gemma-3-27b-it:free', prompt, lightImages);
-          if (t) return { provider: 'OpenRouter', text: t };
-        } catch (e) { errors.push('OpenRouter: ' + e.message); }
-      }
+
+      // 5. Mistral Direct
       if (cfg.mistralKey) {
         try {
           const t = await callOpenAICompatibleDirect('https://api.mistral.ai/v1/chat/completions', cfg.mistralKey, 'pixtral-12b-2409', prompt, lightImages);
           if (t) return { provider: 'Mistral', text: t };
-        } catch (e) { errors.push('Mistral: ' + e.message); }
+        } catch (e) { errors.push('Mistral ' + (e.name === 'AbortError' ? 'Timeout 12s' : e.message)); }
       }
+
       throw new Error(errors.join(' | ') || 'Aucune API configurée.');
     }
 
@@ -979,7 +1041,7 @@
       t.className = type === 'err' ? 'bg-rose-950 text-rose-100 border border-rose-600' : type === 'ok' ? 'bg-emerald-950 text-emerald-100 border border-emerald-500' : 'bg-slate-900 text-slate-100 border border-slate-600';
       t.classList.remove('hidden');
       clearTimeout(t._t);
-      t._t = setTimeout(() => t.classList.add('hidden'), 4500);
+      t._t = setTimeout(() => t.classList.add('hidden'), 5500);
     }
     function showLoading(txt) { document.getElementById('loading-text').textContent = txt; document.getElementById('loading-overlay').classList.remove('hidden'); }
     function hideLoading() { document.getElementById('loading-overlay').classList.add('hidden'); }
@@ -1099,54 +1161,89 @@
         : `NOTATION PAR BARÈME (sur ${state.maxScore}).`;
       const prompt = `Tu es enseignant en ${state.moduleName}. Corrige cette copie d'examen.
 ${modeDesc}
-${state.examCorrectionText ? 'Corrigé type :\n' + state.examCorrectionText : ''}${modelsDesc}
-Pour chaque question, attribue le tampon "V" si juste, ou "0" si fausse.
-Réponds STRICTEMENT en JSON :
-{"score": number, "comment": "résumé court", "questions": [{"question":"Q1","stamp":"V","correct":true,"points":1,"comment":"..."}]}`;
-      showLoading('Correction IA avec tampons V / 0...');
+${state.examCorrectionText ? `\nCorrigé type / Barème :\n${state.examCorrectionText}` : ''}${modelsDesc}
+Réponds UNIQUEMENT en JSON valide :
+{"score": 12.5, "comment": "Résumé court", "questions": [{"question": "Q1", "correct": true, "stamp": "V", "points": 2, "comment": "Justification"}]}`;
+
+      showLoading(`Correction IA de ${s.name}...`);
       try {
-        const res = await callMultiApiAI(prompt, [s.coverDataUrl]);
+        const res = await callMultiApiAI(prompt, [s.coverDataUrl], 4);
         const m = res.text.match(/\{[\s\S]*\}/);
-        const parsed = m ? JSON.parse(m[0]) : { score: 0, comment: res.text, questions: [] };
-        const qs = Array.isArray(parsed.questions) ? parsed.questions : [];
-        const rightCount = qs.filter(q => q.correct === true || q.stamp === 'V').length;
-        s.questions = qs;
-        s.score = state.gradingMode === 'count' ? rightCount : Number(parsed.score) || 0;
+        if (!m) throw new Error('Réponse IA non structurée.');
+        const parsed = JSON.parse(m[0]);
+        s.score = typeof parsed.score === 'number' ? parsed.score : Number(parsed.score) || 0;
+        s.feedback = `[${res.provider}] ${parsed.comment || ''}`.trim();
+        s.questions = Array.isArray(parsed.questions) ? parsed.questions : [];
         s.status = 'CORRIGE';
         s.savedTag = buildSavedCopyName(s, true);
-        s.feedback = `[${res.provider}] ${parsed.comment || ''}`;
         saveState();
         renderAll();
-        showToast(`Corrigé : ${s.score} (${s.savedTag})`, 'ok');
+        showToast(`Copie corrigée (${res.provider}) : ${s.score}`, 'ok');
       } catch (e) {
         showToast(e.message, 'err');
-      } finally { hideLoading(); }
+      } finally {
+        hideLoading();
+      }
     }
     async function gradeAllReady() {
-      for (let i = 0; i < state.students.length; i++) {
-        if (state.students[i].coverDataUrl && state.students[i].status !== 'CORRIGE') {
-          state.activeIndex = i;
-          await gradeCurrentStudent();
-        }
+      const indices = state.students.map((s, i) => (s.coverDataUrl && s.status !== 'CORRIGE' ? i : -1)).filter(i => i >= 0);
+      if (!indices.length) return showToast('Aucune copie prête à corriger.', 'info');
+      for (const i of indices) {
+        state.activeIndex = i;
+        renderAll();
+        await gradeCurrentStudent();
       }
     }
 
-    // SUJET / CORRIGÉ
+    // SUJET & CORRIGÉ (2 fichiers distincts)
+    function handleExamSubjectFile(ev) {
+      const f = ev.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        state.examSubjectDataUrl = r.result;
+        state.examSubjectName = f.name;
+        saveState();
+        renderExamFilesStatus();
+        showToast(`Sujet d'examen chargé : ${f.name}`, 'ok');
+      };
+      r.readAsDataURL(f);
+      ev.target.value = '';
+    }
     function handleExamRefFile(ev) {
       const f = ev.target.files[0]; if (!f) return;
       const r = new FileReader();
-      r.onload = () => { state.examRefDataUrl = r.result; state.examRefName = f.name; saveState(); showToast('Sujet/Corrigé chargé.', 'ok'); };
+      r.onload = () => {
+        state.examRefDataUrl = r.result;
+        state.examRefName = f.name;
+        saveState();
+        renderExamFilesStatus();
+        showToast(`Correction / Barème chargé : ${f.name}`, 'ok');
+      };
       r.readAsDataURL(f);
+      ev.target.value = '';
     }
     async function extractExamCorrection() {
-      if (!state.examRefDataUrl) return showToast('Importez le sujet/corrigé d’abord.', 'err');
-      showLoading('Extraction du corrigé type...');
+      const docs = [state.examSubjectDataUrl, state.examRefDataUrl].filter(Boolean);
+      if (!docs.length) return showToast('Importez le sujet et/ou la correction d’abord.', 'err');
+      showLoading('Extraction rapide des réponses attendues & du barème...');
       try {
-        const res = await callMultiApiAI('Extrais le corrigé type structuré et le barème de ce document d’examen en français.', [state.examRefDataUrl]);
+        const prompt = `Tu es enseignant en ${state.moduleName}. À partir des documents fournis (sujet d'examen et/ou corrigé officiel), extrais de façon claire et concise en français :
+- Chaque question numérotée (Q1, Q2, ...)
+- La réponse attendue exacte
+- Le barème en points (total sur ${state.maxScore}).
+Format attendu :
+Q1 : [Réponse attendue] — [X pts]
+Q2 : [Réponse attendue] — [X pts]`;
+        const res = await callMultiApiAI(prompt, docs, 4);
         state.examCorrectionText = res.text;
         document.getElementById('exam-correction-text').value = res.text;
-        saveState(); showToast('Corrigé extrait.', 'ok');
-      } catch (e) { showToast(e.message, 'err'); } finally { hideLoading(); }
+        saveState();
+        showToast(`Réponses & barème extraits (${res.provider}).`, 'ok');
+      } catch (e) {
+        showToast(e.message, 'err');
+      } finally {
+        hideLoading();
+      }
     }
     function saveExamCorrection() {
       state.maxScore = Number(document.getElementById('cfg-max-score').value) || 20;
