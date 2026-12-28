@@ -1227,14 +1227,23 @@ Réponds UNIQUEMENT en JSON valide :
       if (!docs.length) return showToast('Importez le sujet et/ou la correction d’abord.', 'err');
       showLoading('Extraction rapide des réponses attendues & du barème...');
       try {
-        const prompt = `Tu es enseignant en ${state.moduleName}. À partir des documents fournis (sujet d'examen et/ou corrigé officiel), extrais de façon claire et concise en français :
+        // Quota adapté : 3 pages du Sujet + 7 pages de la Correction (10 pages max)
+        const subjectPages = state.examSubjectDataUrl
+          ? await prepareImagesForAI([state.examSubjectDataUrl], 3)
+          : [];
+        const refPages = state.examRefDataUrl
+          ? await prepareImagesForAI([state.examRefDataUrl], 7)
+          : [];
+        const combinedPages = [...subjectPages, ...refPages];
+
+        const prompt = `Tu es enseignant en ${state.moduleName}. À partir des documents fournis (les ${subjectPages.length} premières pages sont le sujet d'examen, les ${refPages.length} suivantes sont le corrigé officiel), extrais de façon claire et concise en français :
 - Chaque question numérotée (Q1, Q2, ...)
 - La réponse attendue exacte
 - Le barème en points (total sur ${state.maxScore}).
 Format attendu :
 Q1 : [Réponse attendue] — [X pts]
 Q2 : [Réponse attendue] — [X pts]`;
-        const res = await callMultiApiAI(prompt, docs, 4);
+        const res = await callMultiApiAI(prompt, combinedPages, combinedPages.length || 10);
         state.examCorrectionText = res.text;
         document.getElementById('exam-correction-text').value = res.text;
         saveState();
