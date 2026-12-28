@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon_cmegc.svg" />
   <link rel="apple-touch-icon" href="./icon_cmegc.svg" />
   <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#050C16" />
+  <meta name="theme-color" content="#0d1b2a" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -34,34 +34,48 @@
 
   <style>
     html {
-      font-size: 18px;
+      font-size: 19px;
     }
     @media (max-width: 640px) {
-      html { font-size: 16px; }
+      html { font-size: 17px; }
     }
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      background-color: #050C16;
-      background-image:
-        linear-gradient(rgba(16, 185, 129, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(16, 185, 129, 0.03) 1px, transparent 1px);
-      background-size: 32px 32px;
-      color: #F8FAFC;
+      background-color: #0d1b2a;
+      background-image: none;
+      color: #eef2f6;
+      line-height: 1.5;
     }
     .glass-card {
-      background: rgba(15, 32, 56, 0.88);
-      backdrop-filter: blur(14px);
-      border: 1px solid rgba(52, 211, 153, 0.25);
-      box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.55);
+      background: rgba(20, 38, 60, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.45);
+    }
+    /* Confort des yeux : agrandir les petits textes Tailwind */
+    .text-\[9px\], .text-\[10px\], .text-\[11px\] {
+      font-size: 0.78rem !important;
+      line-height: 1.35 !important;
+    }
+    .text-xs {
+      font-size: 0.88rem !important;
+      line-height: 1.45 !important;
+    }
+    .text-sm {
+      font-size: 0.96rem !important;
+      line-height: 1.5 !important;
+    }
+    .text-slate-400 {
+      color: #cbd5e1 !important;
     }
     .tab-active {
       background: #10B981;
       color: #050C16;
       font-weight: 800;
     }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #050C16; }
-    ::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.3); border-radius: 9999px; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0d1b2a; }
+    ::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.4); border-radius: 9999px; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -492,8 +506,114 @@
       document.getElementById('loading-overlay').classList.add('hidden');
     }
 
-    // AUTH
+    // AUTH & STATE
     function getSavedUser() { try { return JSON.parse(localStorage.getItem(KEY_USER) || 'null'); } catch { return null; } }
+    function getCfg() { try { return JSON.parse(localStorage.getItem(KEY_CFG) || '{}'); } catch { return {}; } }
+    function saveState() { try { localStorage.setItem(KEY_STATE, JSON.stringify(state)); } catch {} }
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(KEY_STATE) || 'null');
+        if (saved && typeof saved === 'object') {
+          state = { ...state, ...saved };
+          if (!Array.isArray(state.students)) state.students = [];
+        }
+      } catch {}
+    }
+    function loadApiConfigInputs() {
+      const cfg = getCfg();
+      const map = {
+        'cfg-supa-url': cfg.supaUrl || '',
+        'cfg-supa-key': cfg.supaKey || '',
+        'cfg-gemini-key': cfg.geminiKey || '',
+        'cfg-groq-key': cfg.groqKey || '',
+        'cfg-openrouter-key': cfg.openrouterKey || '',
+        'cfg-mistral-key': cfg.mistralKey || ''
+      };
+      Object.entries(map).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+      });
+      const active = [];
+      if (cfg.supaUrl && cfg.supaKey) active.push('Supabase');
+      if (cfg.geminiKey) active.push('Gemini');
+      if (cfg.groqKey) active.push('Groq');
+      if (cfg.openrouterKey) active.push('OpenRouter');
+      if (cfg.mistralKey) active.push('Mistral');
+      const badge = document.getElementById('api-status-badge');
+      if (badge) {
+        badge.textContent = active.length ? `Actifs : ${active.join(' · ')}` : 'Aucun moteur configuré';
+        badge.className = active.length
+          ? 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300 border border-emerald-400/35'
+          : 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400';
+      }
+    }
+    function showAuthMsg(text, type = 'info') {
+      const el = document.getElementById('auth-msg');
+      if (!el) return;
+      const styles = {
+        info: 'bg-emerald/15 border border-emerald/30 text-emerald-300',
+        error: 'bg-rose-500/15 border border-rose-400/30 text-rose-300',
+        success: 'bg-emerald/20 border border-emerald-400 text-emerald-200'
+      };
+      el.className = `mt-5 rounded-xl px-4 py-3 text-sm font-semibold text-center ${styles[type] || styles.info}`;
+      el.textContent = text;
+      el.classList.remove('hidden');
+    }
+    function showAuthView(view) {
+      const msg = document.getElementById('auth-msg');
+      if (msg) msg.classList.add('hidden');
+      ['register', 'verify', 'password', 'login'].forEach(v => {
+        const form = document.getElementById(`step-${v}`);
+        if (form) form.classList.toggle('hidden', v !== view);
+      });
+      const subtitles = {
+        register: 'EXAMENS & TP · Inscription',
+        verify: 'EXAMENS & TP · Validation code',
+        password: 'EXAMENS & TP · Mot de passe',
+        login: 'EXAMENS & TP · Connexion'
+      };
+      const sub = document.getElementById('auth-subtitle');
+      if (sub) sub.textContent = subtitles[view] || '';
+      if (view === 'login') {
+        const u = getSavedUser();
+        const isRem = Boolean(u && u.remember && u.email);
+        document.getElementById('login-remembered-box').classList.toggle('hidden', !isRem);
+        document.getElementById('login-email-group').classList.toggle('hidden', isRem);
+        document.getElementById('login-email').required = !isRem;
+        document.getElementById('login-remember').checked = isRem;
+        if (isRem) document.getElementById('remembered-email-text').textContent = u.email;
+      }
+    }
+    function forgetEmail() {
+      const u = getSavedUser();
+      if (u) {
+        u.remember = false;
+        localStorage.setItem(KEY_USER, JSON.stringify(u));
+      }
+      showAuthView('login');
+    }
+    function openSessionScreen() {
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('session-screen').classList.remove('hidden');
+      document.getElementById('sess-name').value = state.sessionName || 'EXAMEN 2026';
+      document.getElementById('sess-module').value = state.moduleName || 'SÉDIMENTOLOGIE';
+    }
+    function handleStartSession(e) {
+      e.preventDefault();
+      state.sessionName = document.getElementById('sess-name').value.trim() || 'EXAMEN 2026';
+      state.moduleName = document.getElementById('sess-module').value.trim() || 'SÉDIMENTOLOGIE';
+      saveState();
+      document.getElementById('session-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+      renderAll();
+    }
+    function handleLogout() {
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('session-screen').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('login-pass').value = '';
+      showAuthView('login');
+    }
     async function hashPassword(password, email) {
       try {
         if (window.crypto && crypto.subtle) {
