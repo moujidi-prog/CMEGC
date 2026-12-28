@@ -251,16 +251,17 @@
           </div>
         </div>
 
-        <div class="grid lg:grid-cols-12 gap-4">
-          <!-- Étudiant actif -->
-          <div class="lg:col-span-5 space-y-4">
-            <div class="glass-card rounded-2xl p-5 space-y-4">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <div class="text-[11px] font-bold text-emerald-300 uppercase tracking-widest">Étudiant actif</div>
-                  <h2 id="active-name" class="text-xl font-black text-white mt-1">—</h2>
-                  <div id="active-code" class="text-xs font-bold text-amber-400 mt-0.5">Code Apogée : —</div>
+              <div id="loaded-file-box" class="hidden rounded-xl bg-emerald/10 border border-emerald-400/35 px-3 py-2 text-xs text-emerald-300 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 truncate">
+                  <i class="fas fa-check-circle shrink-0"></i>
+                  <span id="loaded-file-name" class="truncate font-semibold"></span>
                 </div>
+                <button type="button" onclick="openFilePreview()" class="px-2.5 py-1 rounded-lg bg-emerald/20 hover:bg-emerald text-emerald-200 hover:text-[#050C16] font-bold text-[11px] shrink-0 transition">
+                  <i class="fas fa-eye mr-1"></i>Voir rapport
+                </button>
+              </div>
+              <div id="active-criteria-summary" class="hidden rounded-xl bg-[#0B192C] border border-slate-700/80 p-3 space-y-1.5 text-xs"></div>
+            </div>
                 <span id="active-status" class="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300">En attente</span>
               </div>
 
@@ -427,7 +428,7 @@
 
   <!-- MODALE VOIR / MODIFIER -->
   <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-[#050C16]/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-card rounded-2xl max-w-md w-full p-5 space-y-4">
+    <div class="glass-card rounded-2xl max-w-lg w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <div>
           <h3 id="modal-student-name" class="text-base font-black text-white"></h3>
@@ -435,8 +436,12 @@
         </div>
         <button onclick="closeDetailModal()" class="text-slate-400 hover:text-white"><i class="fas fa-times"></i></button>
       </div>
+      <div id="modal-criteria-box" class="hidden space-y-2">
+        <div class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Détail de la note par critère</div>
+        <div id="modal-criteria-list" class="space-y-1.5"></div>
+      </div>
       <div>
-        <label class="block text-xs text-slate-300 font-semibold mb-1">Note</label>
+        <label class="block text-xs text-slate-300 font-semibold mb-1">Note finale</label>
         <input type="number" step="0.25" id="modal-score-input" class="w-full bg-[#0B192C] border border-emerald-400/35 rounded-xl px-3 py-2 text-white text-sm focus:outline-none" />
       </div>
       <div>
@@ -447,6 +452,17 @@
         <button onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Fermer</button>
         <button onclick="saveDetailModal()" class="px-4 py-2 rounded-xl bg-emerald text-[#050C16] text-xs font-extrabold">Enregistrer</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODALE APERÇU DU RAPPORT (PDF / IMAGE) -->
+  <div id="preview-modal" class="hidden fixed inset-0 z-50 bg-[#050C16]/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-4xl w-full h-[85vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <div class="text-sm font-black text-white truncate" id="preview-modal-title">Aperçu du rapport</div>
+        <button onclick="closeFilePreview()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">Fermer</button>
+      </div>
+      <div id="preview-modal-body" class="flex-1 bg-[#0B192C] overflow-auto flex items-center justify-center p-2"></div>
     </div>
   </div>
 
@@ -829,6 +845,17 @@
         fbox.classList.remove('hidden');
       } else fbox.classList.add('hidden');
 
+      const csum = document.getElementById('active-criteria-summary');
+      if (csum) {
+        if (s && Array.isArray(s.criteriaScores) && s.criteriaScores.length) {
+          csum.innerHTML = `<div class="text-[11px] font-bold text-emerald-300 uppercase tracking-wider mb-1">Détail par critère</div>` +
+            s.criteriaScores.map(c => `<div class="flex items-center justify-between gap-2 text-xs"><span class="text-slate-200 truncate">${c.title}</span><span class="font-bold text-emerald-300 shrink-0">${c.score} / ${c.max}</span></div>`).join('');
+          csum.classList.remove('hidden');
+        } else {
+          csum.classList.add('hidden');
+        }
+      }
+
       document.getElementById('ready-count').textContent = state.students.filter(st => (st.pages || 0) > 0 && st.status !== 'graded').length;
     }
 
@@ -929,11 +956,13 @@
 
       let score = null;
       let feedback = '';
+      let criteriaScores = [];
+      const criteriaList = CRITERIA_MAP[state.mode] || CRITERIA_MAP.tp;
       if (s.coverDataUrl && hasApi) {
         try {
-          showLoading('Correction IA en cours...');
-          const criteria = (CRITERIA_MAP[state.mode] || CRITERIA_MAP.tp).map(c => `${c.title} (${c.pts}): ${c.desc}`).join('\n');
-          const prompt = `Tu es un correcteur universitaire en ${state.moduleName}. Évalue ce document selon ce barème:\n${criteria}\n${isTp ? 'Note finale bornée entre 3 et 15 (3 pts de socle + 4 × 3 pts = 15 max).' : 'Note finale sur 20.'}\nIgnore la page de garde et les remerciements.\nRéponds en JSON strict: {"score": number, "comment": "résumé court en français"}.`;
+          showLoading('Correction IA critère par critère en cours...');
+          const criteria = criteriaList.map(c => `${c.title} (${c.pts}): ${c.desc}`).join('\n');
+          const prompt = `Tu es un correcteur universitaire en ${state.moduleName}. Évalue ce document selon ce barème:\n${criteria}\n${isTp ? 'Note finale bornée entre 3 et 15 (3 pts de socle + 4 × 3 pts = 15 max).' : 'Note finale sur 20.'}\nIgnore la page de garde et les remerciements.\nRéponds en JSON strict: {"score": number, "comment": "résumé court en français", "criteriaScores": [{"title": "nom du critère", "score": number, "max": number, "comment": "courte justification"}]}.`;
           const result = await callMultiApiAI(prompt, [s.coverDataUrl]);
           const jsonMatch = result.text.match(/\{[\s\S]*\}/);
           if (jsonMatch) {
@@ -942,6 +971,7 @@
               score = isTp ? Math.min(15, Math.max(3, +parsed.score.toFixed(2))) : Math.min(20, Math.max(0, +parsed.score.toFixed(2)));
             }
             if (parsed.comment) feedback = `[${result.provider}] ${parsed.comment}`;
+            if (Array.isArray(parsed.criteriaScores)) criteriaScores = parsed.criteriaScores;
           }
           hideLoading();
         } catch (err) {
@@ -954,14 +984,21 @@
         score = isTp ? +(10 + Math.random() * 4.5).toFixed(2) : +(12 + Math.random() * 6).toFixed(2);
         feedback = feedback || 'Correction enregistrée (mode secours sans réponse IA).';
       }
+      if (!criteriaScores.length) {
+        criteriaScores = criteriaList.map(c => {
+          const maxPt = parseFloat(c.pts) || 3;
+          const ratio = score / maxScore;
+          return { title: c.title, score: +(maxPt * ratio).toFixed(2), max: maxPt, comment: 'Estimation proportionnelle.' };
+        });
+      }
 
-      s.status = 'graded'; s.score = Math.min(maxScore, score); s.feedback = feedback;
+      s.status = 'graded'; s.score = Math.min(maxScore, score); s.feedback = feedback; s.criteriaScores = criteriaScores;
       let propagated = 0;
       if (s.groupMembers && s.groupMembers.length > 1) {
         const lowerMembers = s.groupMembers.map(m => m.toLowerCase());
         state.students.forEach(st => {
           if (st !== s && lowerMembers.some(m => st.name.toLowerCase().includes(m) || m.includes(st.name.toLowerCase().split(' ')[0]))) {
-            st.status = 'graded'; st.score = s.score; st.feedback = `Note propagée depuis le groupe de ${s.name}.`;
+            st.status = 'graded'; st.score = s.score; st.feedback = `Note propagée depuis le groupe de ${s.name}.`; st.criteriaScores = criteriaScores;
             propagated++;
           }
         });
@@ -1053,7 +1090,43 @@
       document.getElementById('modal-student-code').textContent = 'Code Apogée : ' + s.code;
       document.getElementById('modal-score-input').value = s.score ?? '';
       document.getElementById('modal-feedback-input').value = s.feedback || '';
+
+      const cbox = document.getElementById('modal-criteria-box');
+      const clist = document.getElementById('modal-criteria-list');
+      if (s && Array.isArray(s.criteriaScores) && s.criteriaScores.length) {
+        clist.innerHTML = s.criteriaScores.map(c => `
+          <div class="rounded-xl bg-[#0B192C] border border-slate-800 p-2.5 flex items-start justify-between gap-2 text-xs">
+            <div>
+              <div class="font-bold text-white">${c.title}</div>
+              ${c.comment ? `<div class="text-[11px] text-slate-400 mt-0.5">${c.comment}</div>` : ''}
+            </div>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald/15 border border-emerald-400/30 text-emerald-300 font-bold shrink-0">${c.score} / ${c.max}</span>
+          </div>`).join('');
+        cbox.classList.remove('hidden');
+      } else {
+        cbox.classList.add('hidden');
+      }
+
       document.getElementById('detail-modal').classList.remove('hidden');
+    }
+    function closeDetailModal() { document.getElementById('detail-modal').classList.add('hidden'); }
+
+    function openFilePreview() {
+      const s = getActiveStudent();
+      if (!s || !s.coverDataUrl) return showToast('Aucun fichier à afficher pour cet étudiant.');
+      const title = document.getElementById('preview-modal-title');
+      const body = document.getElementById('preview-modal-body');
+      title.textContent = `Aperçu : ${s.lastFileName || s.name}`;
+      if (s.coverDataUrl.startsWith('data:application/pdf')) {
+        body.innerHTML = `<iframe src="${s.coverDataUrl}" class="w-full h-full rounded-xl border border-slate-800 bg-white"></iframe>`;
+      } else {
+        body.innerHTML = `<img src="${s.coverDataUrl}" alt="Rapport" class="max-w-full max-h-full object-contain rounded-xl" />`;
+      }
+      document.getElementById('preview-modal').classList.remove('hidden');
+    }
+    function closeFilePreview() {
+      document.getElementById('preview-modal').classList.add('hidden');
+      document.getElementById('preview-modal-body').innerHTML = '';
     }
     function closeDetailModal() { document.getElementById('detail-modal').classList.add('hidden'); }
     function saveDetailModal() {
