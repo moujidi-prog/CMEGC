@@ -1,15 +1,15 @@
 {
 "name": "CMEGC — Correction IA",
 "short_name": "CMEGC",
-"description": "Plateforme d'appel, scan et correction d'examens manuscrits avec Supabase, Google Drive et IA multi-fournisseurs.",
+"description": "Plateforme d'appel, scan et correction d'examens manuscrits, TP et PFE avec IA.",
 "start_url": "./index.html",
 "display": "standalone",
-"background_color": "#0f172a",
-"theme_color": "#0f172a",
+"background_color": "#050C16",
+"theme_color": "#050C16",
 "icons": [
 {
-"src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Crect x='36' y='36' width='440' height='440' rx='88' fill='%2310b981' fill-opacity='0.14' stroke='%2334d399' stroke-opacity='0.45' stroke-width='12'/%3E%3Ctext x='256' y='315' font-family='Arial,sans-serif' font-size='190' font-weight='900' text-anchor='middle' fill='%236ee7b7'%3ECM%3C/text%3E%3C/svg%3E",
-"sizes": "192x192 512x512",
+"src": "./icon_cmegc.svg",
+"sizes": "any",
 "type": "image/svg+xml",
 "purpose": "any maskable"
 }
