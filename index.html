@@ -152,7 +152,7 @@
           <span>Se rappeler de moi</span>
           <input type="checkbox" id="login-remember" class="accent-emerald-500 w-5 h-5" />
         </label>
-        <button type="submit" class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-extrabold py-3.5 text-base rounded-xl transition">Se connecter</button>
+        <button type="button" onclick="handleLogin(event)" class="w-full bg-emerald hover:bg-emerald-400 text-[#050C16] font-extrabold py-3.5 text-base rounded-xl transition">Se connecter</button>
         <div class="flex items-center justify-between text-xs text-slate-300 pt-1">
           <button type="button" onclick="resetPasswordFlow()" class="text-amber-400 hover:underline font-semibold">Mot de passe oublié ?</button>
           <button type="button" onclick="showAuthView('register')" class="text-emerald-400 font-semibold hover:underline">Nouvel enseignant ? S'inscrire</button>
@@ -745,12 +745,13 @@
       if (p1 !== p2) return showAuthMsg('Les mots de passe ne correspondent pas.', 'error');
       const passwordHash = await hashPassword(p1, pendingEmail);
       localStorage.setItem(KEY_USER, JSON.stringify({ email: pendingEmail, passwordHash, remember: document.getElementById('reg-remember').checked }));
-      showAuthView('login');
-      showAuthMsg('Compte créé et mot de passe sécurisé (SHA-256) ! Connectez-vous.', 'success');
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('hdr-user-email').textContent = pendingEmail;
+      openSessionScreen();
     }
 
     async function handleLogin(e) {
-      e.preventDefault();
+      if (e && e.preventDefault) e.preventDefault();
       try {
         const u = getSavedUser();
         if (!u) return showAuthMsg('Aucun compte inscrit sur cet appareil.', 'error');
