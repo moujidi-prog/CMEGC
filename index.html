@@ -981,3 +981,574 @@
         showAuthMsg('Erreur de connexion : ' + err.message, 'error');
       }
     }
+
+    function switchTab(tab) {
+      ['scan', 'settings', 'notes'].forEach(t => {
+        const panel = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (panel) panel.classList.toggle('hidden', t !== tab);
+        if (nav) {
+          nav.classList.toggle('tab-active', t === tab);
+          nav.classList.toggle('text-slate-300', t !== tab);
+        }
+      });
+      if (tab === 'notes') renderNotes();
+      if (tab === 'settings') {
+        renderCriteria();
+        renderExamRefUI();
+        loadApiConfigInputs();
+      }
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      saveState();
+      const map = {
+        exam: { desc: 'Examen manuscrit (caméra) — évaluation individuelle sur /20 avec corrigé type.', label: 'Importer les copies d\'examen (Photos / PDF)' },
+        tp: { desc: 'Rapport TP (binôme / trinôme autorisé) — note bornée entre 3 et 15.', label: 'Télécharger le Rapport TP (PDF / Images)' },
+        pfe: { desc: 'Rapport Terrain / PFE — évaluation individuelle sur /20.', label: 'Télécharger le Rapport Terrain / PFE (PDF / Images)' }
+      };
+      const info = map[mode] || map.tp;
+      document.getElementById('mode-desc').textContent = info.desc;
+      document.getElementById('upload-btn-label').textContent = info.label;
+      ['exam', 'tp', 'pfe'].forEach(m => {
+        const btn = document.getElementById(`mode-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'px-3 py-2 rounded-xl bg-emerald text-[#050C16] font-extrabold transition';
+        } else {
+          btn.className = 'px-3 py-2 rounded-xl bg-[#0B192C] border border-slate-700 text-slate-300 font-semibold transition';
+        }
+      });
+      const btnGrp = document.getElementById('btn-extract-group');
+      const grpBox = document.getElementById('active-group-box');
+      if (btnGrp) btnGrp.classList.toggle('hidden', mode !== 'tp');
+      if (grpBox && mode !== 'tp') grpBox.classList.add('hidden');
+      renderActiveStudent();
+      renderCriteria();
+    }
+
+    function renderAll() {
+      document.getElementById('hdr-session-label').textContent = `${state.sessionName} · ${state.moduleName}`;
+      setMode(state.mode || 'tp');
+      renderStudentsList();
+      renderActiveStudent();
+      renderCriteria();
+      renderExamRefUI();
+      loadApiConfigInputs();
+      renderNotes();
+    }
+
+    function renderStudentsList() {
+      const list = document.getElementById('students-list');
+      const q = (document.getElementById('student-search').value || '').trim().toLowerCase();
+      document.getElementById('students-count').textContent = state.students.length;
+      const ready = state.students.filter(s => s.coverDataUrl && s.status !== 'graded' && s.status !== 'absent').length;
+      document.getElementById('ready-count').textContent = ready;
+      if (!state.students.length) {
+        list.innerHTML = `<div class="text-xs text-slate-400 text-center py-8">Aucun étudiant. Importez un fichier Excel (.xlsx) ou ajoutez-en un depuis Barème &amp; API.</div>`;
+        return;
+      }
+      list.innerHTML = state.students.map((s, idx) => {
+        if (q && !(s.name || '').toLowerCase().includes(q) && !(s.code || '').toLowerCase().includes(q)) return '';
+        const isActive = idx === state.activeIndex;
+        const badge = s.status === 'graded'
+          ? `<span class="px-2 py-0.5 rounded-full bg-emerald/20 text-emerald-300 text-[10px] font-bold">${s.score ?? '—'}/${state.mode === 'tp' ? 15 : 20}</span>`
+          : s.status === 'absent'
+            ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-bold">ABS</span>`
+            : s.coverDataUrl
+              ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">Prête</span>`
+              : `<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[10px] font-bold">En attente</span>`;
+        return `
+          <button type="button" onclick="selectStudent(${idx})" class="w-full text-left px-3 py-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${isActive ? 'bg-emerald/15 border-emerald-400/60' : 'bg-[#0B192C] border-slate-800 hover:border-slate-700'}">
+            <div class="truncate">
+              <div class="text-xs font-bold text-white truncate">${s.name}</div>
+              <div class="text-[10px] text-slate-400">${s.code || '—'}</div>
+            </div>
+            ${badge}
+          </button>`;
+      }).join('');
+    }
+
+    function selectStudent(idx) {
+      state.activeIndex = idx;
+      renderStudentsList();
+      renderActiveStudent();
+    }
+
+    function renderActiveStudent() {
+      const s = state.students[state.activeIndex];
+      const nameEl = document.getElementById('active-name');
+      const codeEl = document.getElementById('active-code');
+      const statusEl = document.getElementById('active-status');
+      const pagesEl = document.getElementById('pages-count');
+      const fileBox = document.getElementById('loaded-file-box');
+      const fileNameEl = document.getElementById('loaded-file-name');
+      const grpBox = document.getElementById('active-group-box');
+      const critSum = document.getElementById('active-criteria-summary');
+
+      if (!s) {
+        nameEl.textContent = 'Aucun étudiant';
+        codeEl.textContent = 'Code Apogée : —';
+        statusEl.textContent = 'En attente';
+        pagesEl.textContent = '0';
+        fileBox.classList.add('hidden');
+        grpBox.classList.add('hidden');
+        critSum.classList.add('hidden');
+        return;
+      }
+      nameEl.textContent = s.name;
+      codeEl.textContent = `Code Apogée : ${s.code || '—'}`;
+      pagesEl.textContent = s.pages || (s.coverDataUrl ? 1 : 0);
+      if (s.status === 'graded') {
+        statusEl.textContent = `Noté ${s.score}/${state.mode === 'tp' ? 15 : 20}`;
+        statusEl.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300';
+      } else if (s.status === 'absent') {
+        statusEl.textContent = 'ABS';
+        statusEl.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300';
+      } else if (s.coverDataUrl) {
+        statusEl.textContent = 'Copie prête';
+        statusEl.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300';
+      } else {
+        statusEl.textContent = 'En attente';
+        statusEl.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-300';
+      }
+
+      if (s.fileName && s.coverDataUrl) {
+        fileNameEl.textContent = `Fichier chargé : ${s.fileName}`;
+        fileBox.classList.remove('hidden');
+      } else {
+        fileBox.classList.add('hidden');
+      }
+
+      if (state.mode === 'tp' && Array.isArray(s.groupMembers) && s.groupMembers.length > 0) {
+        grpBox.textContent = `Groupe TP : ${s.groupMembers.join(', ')}`;
+        grpBox.classList.remove('hidden');
+      } else {
+        grpBox.classList.add('hidden');
+      }
+
+      if (Array.isArray(s.criteriaScores) && s.criteriaScores.length > 0) {
+        critSum.innerHTML = `<div class="text-[11px] font-bold text-emerald-300 uppercase">Détail par critère</div>` +
+          s.criteriaScores.map(c => `<div class="flex justify-between text-slate-200"><span>${c.title}</span><strong class="text-emerald-300">${c.score}/${c.max}</strong></div>`).join('');
+        critSum.classList.remove('hidden');
+      } else {
+        critSum.classList.add('hidden');
+      }
+    }
+
+    function handleFilesSelected(e) {
+      const s = state.students[state.activeIndex];
+      if (!s) return showToast('Sélectionnez d\'abord un étudiant.');
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const first = files[0];
+      const reader = new FileReader();
+      reader.onload = () => {
+        s.coverDataUrl = reader.result;
+        s.fileName = first.name;
+        s.pages = files.length;
+        saveState();
+        renderActiveStudent();
+        renderStudentsList();
+        showToast(`Copie chargée : ${first.name}`);
+      };
+      reader.readAsDataURL(first);
+      e.target.value = '';
+    }
+
+    function clearCurrentPages() {
+      const s = state.students[state.activeIndex];
+      if (!s) return;
+      delete s.coverDataUrl;
+      delete s.fileName;
+      s.pages = 0;
+      saveState();
+      renderActiveStudent();
+      renderStudentsList();
+    }
+
+    function markAbsentNext() {
+      const s = state.students[state.activeIndex];
+      if (!s) return;
+      s.status = 'absent';
+      s.score = 0;
+      s.feedback = 'Absent';
+      saveState();
+      if (state.activeIndex < state.students.length - 1) state.activeIndex++;
+      renderStudentsList();
+      renderActiveStudent();
+      showToast('Marqué absent.');
+    }
+
+    function openFilePreview(idx) {
+      const i = (typeof idx === 'number' && idx >= 0) ? idx : state.activeIndex;
+      const s = state.students[i];
+      if (!s || !s.coverDataUrl) return showToast('Aucun fichier chargé pour cet étudiant.');
+      document.getElementById('preview-modal-title').textContent = s.fileName || s.name;
+      const body = document.getElementById('preview-modal-body');
+      if (String(s.coverDataUrl).startsWith('data:application/pdf')) {
+        body.innerHTML = `<iframe src="${s.coverDataUrl}" class="w-full h-full rounded-xl bg-white"></iframe>`;
+      } else {
+        body.innerHTML = `<img src="${s.coverDataUrl}" alt="Copie" class="max-w-full max-h-full rounded-xl object-contain" />`;
+      }
+      document.getElementById('preview-modal').classList.remove('hidden');
+    }
+
+    function closeFilePreview() {
+      document.getElementById('preview-modal').classList.add('hidden');
+    }
+
+    function renderCriteria() {
+      const list = document.getElementById('criteria-list');
+      if (!list) return;
+      const crits = CRITERIA_MAP[state.mode] || CRITERIA_MAP.tp;
+      list.innerHTML = crits.map(c => `
+        <div class="rounded-xl bg-[#0B192C] border border-slate-800 p-3 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-bold text-white">${c.title}</div>
+            <div class="text-slate-400">${c.desc}</div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-emerald/15 text-emerald-300 font-bold shrink-0">${c.pts}</span>
+        </div>`).join('');
+    }
+
+    function renderExamRefUI() {
+      const subEl = document.getElementById('exam-subject-name');
+      const corEl = document.getElementById('exam-correction-name');
+      const txtEl = document.getElementById('exam-correction-text');
+      const badge = document.getElementById('exam-corr-status-badge');
+      if (subEl) {
+        subEl.textContent = state.examSubjectFileName ? `Sujet : ${state.examSubjectFileName}` : '';
+        subEl.classList.toggle('hidden', !state.examSubjectFileName);
+      }
+      if (corEl) {
+        corEl.textContent = state.examCorrectionFileName ? `Corrigé : ${state.examCorrectionFileName}` : '';
+        corEl.classList.toggle('hidden', !state.examCorrectionFileName);
+      }
+      if (txtEl && document.activeElement !== txtEl) txtEl.value = state.examCorrectionText || '';
+      if (badge) {
+        const ok = Boolean((state.examCorrectionText || '').trim());
+        badge.textContent = ok ? 'Correction sauvegardée' : 'Aucune correction enregistrée';
+        badge.className = ok
+          ? 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald/20 text-emerald-300 border border-emerald-400/35'
+          : 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400';
+      }
+    }
+
+    function handleExamRefFile(e, type) {
+      const file = (e.target.files || [])[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (type === 'subject') {
+          state.examSubjectFileName = file.name;
+          state.examSubjectDataUrl = reader.result;
+        } else {
+          state.examCorrectionFileName = file.name;
+          state.examCorrectionDataUrl = reader.result;
+        }
+        saveState();
+        renderExamRefUI();
+        showToast(`Fichier ${type === 'subject' ? 'sujet' : 'corrigé'} chargé.`);
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+
+    async function extractExamCorrection() {
+      if (!state.examCorrectionDataUrl) return showToast('Importez d\'abord le fichier de correction d\'examen.');
+      showLoading('Extraction du corrigé type avec IA...');
+      try {
+        const prompt = `Extrais de façon structurée la correction type et le barème de cet examen de ${state.moduleName} en français.`;
+        const res = await callMultiApiAI(prompt, [state.examCorrectionDataUrl]);
+        state.examCorrectionText = res.text || '';
+        document.getElementById('exam-correction-text').value = state.examCorrectionText;
+        saveState();
+        renderExamRefUI();
+        showToast(`Correction extraite (${res.provider}).`);
+      } catch (err) {
+        showToast('Erreur extraction IA : ' + err.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function saveExamCorrection() {
+      state.examCorrectionText = (document.getElementById('exam-correction-text').value || '').trim();
+      saveState();
+      renderExamRefUI();
+      showToast('Correction sauvegardée dans le barème !');
+    }
+
+    function saveApiConfig() {
+      const cfg = {
+        ...getCfg(),
+        supaUrl: (document.getElementById('cfg-supa-url').value || '').trim(),
+        supaKey: (document.getElementById('cfg-supa-key').value || '').trim(),
+        geminiKey: (document.getElementById('cfg-gemini-key').value || '').trim(),
+        groqKey: (document.getElementById('cfg-groq-key').value || '').trim(),
+        openrouterKey: (document.getElementById('cfg-openrouter-key').value || '').trim(),
+        mistralKey: (document.getElementById('cfg-mistral-key').value || '').trim()
+      };
+      localStorage.setItem(KEY_CFG, JSON.stringify(cfg));
+      loadApiConfigInputs();
+      showToast('Configuration API enregistrée.');
+    }
+
+    async function callMultiApiAI(prompt, images) {
+      const cfg = getCfg();
+      if (cfg.supaUrl && cfg.supaKey) {
+        const r = await fetch(`${cfg.supaUrl.replace(/\/$/, '')}/functions/v1/grade-copy`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: cfg.supaKey, Authorization: `Bearer ${cfg.supaKey}` },
+          body: JSON.stringify({ prompt, images })
+        });
+        if (r.ok) {
+          const d = await r.json();
+          if (d && d.text) return { provider: d.provider || 'Supabase', text: d.text };
+        }
+      }
+      if (cfg.geminiKey) {
+        const parts = [{ text: prompt }];
+        images.forEach(dataUrl => {
+          const m = dataUrl.match(/^data:(.*?);base64/);
+          parts.push({ inline_data: { mime_type: m ? m[1] : 'image/jpeg', data: dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl } });
+        });
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts }] })
+        });
+        if (r.ok) {
+          const d = await r.json();
+          const t = d?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (t) return { provider: 'Gemini', text: t };
+        }
+      }
+      throw new Error('Aucun moteur IA disponible. Vérifiez Barème & API.');
+    }
+
+    async function extractGroupFromCover() {
+      const s = state.students[state.activeIndex];
+      if (!s || !s.coverDataUrl) return showToast('Chargez d\'abord la page de garde du TP.');
+      showLoading('Détection du binôme / trinôme...');
+      try {
+        const res = await callMultiApiAI('Liste uniquement les noms complets des étudiants présents sur cette page de garde, séparés par des virgules.', [s.coverDataUrl]);
+        const names = (res.text || '').split(',').map(x => x.trim()).filter(Boolean);
+        s.groupMembers = names;
+        saveState();
+        renderActiveStudent();
+        showToast(`Groupe détecté (${names.length} membre(s)).`);
+      } catch (err) {
+        showToast('Erreur extraction groupe : ' + err.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function gradeCurrentStudent() {
+      const s = state.students[state.activeIndex];
+      if (!s || !s.coverDataUrl) return showToast('Chargez d\'abord la copie de l\'étudiant.');
+      const crits = CRITERIA_MAP[state.mode] || CRITERIA_MAP.tp;
+      const minScore = state.mode === 'tp' ? 3 : 0;
+      const maxScore = state.mode === 'tp' ? 15 : 20;
+      const corrBlock = (state.mode === 'exam' && state.examCorrectionText) ? `\nCORRIGÉ TYPE DE RÉFÉRENCE :\n${state.examCorrectionText}\n` : '';
+      const prompt = `Tu es un enseignant universitaire corrigeant le module ${state.moduleName} (${state.sessionName}).\nBarème : ${JSON.stringify(crits)}.\nNote strictement bornée entre ${minScore} et ${maxScore}.${corrBlock}\nRéponds UNIQUEMENT en JSON : {"score": 12.5, "comment": "...", "criteriaScores": [{"title":"...","score":2.5,"max":3,"comment":"..."}]}`;
+      showLoading(`Correction IA de ${s.name}...`);
+      try {
+        const res = await callMultiApiAI(prompt, [s.coverDataUrl]);
+        const m = (res.text || '').match(/\{[\s\S]*\}/);
+        const parsed = m ? JSON.parse(m[0]) : { score: minScore, comment: res.text, criteriaScores: [] };
+        const score = Math.min(maxScore, Math.max(minScore, Number(parsed.score) || minScore));
+        s.score = score;
+        s.status = 'graded';
+        s.feedback = `[${res.provider}] ${parsed.comment || ''}`;
+        s.criteriaScores = Array.isArray(parsed.criteriaScores) ? parsed.criteriaScores : [];
+        s.gradedAt = new Date().toISOString();
+        saveState();
+        renderActiveStudent();
+        renderStudentsList();
+        showToast(`Note attribuée : ${score}/${maxScore}`);
+      } catch (err) {
+        showToast('Erreur correction IA : ' + err.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function gradeAllReady() {
+      for (let i = 0; i < state.students.length; i++) {
+        const s = state.students[i];
+        if (s.coverDataUrl && s.status !== 'graded' && s.status !== 'absent') {
+          state.activeIndex = i;
+          await gradeCurrentStudent();
+        }
+      }
+    }
+
+    function handleImportStudents(e) {
+      const file = (e.target.files || [])[0];
+      if (!file) return;
+      showLoading('Importation Excel...');
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+          const imported = [];
+          rows.slice(1).forEach(r => {
+            if (!r || !r.length) return;
+            const code = String(r[0] || '').trim();
+            const name = [r[1], r[2]].filter(Boolean).join(' ').trim() || String(r[0] || '').trim();
+            if (name && !name.startsWith('PK')) imported.push({ code, name, status: 'pending', score: null, feedback: '', pages: 0 });
+          });
+          if (imported.length) {
+            state.students = imported;
+            state.activeIndex = 0;
+            saveState();
+            renderAll();
+            showToast(`${imported.length} étudiant(s) importé(s).`);
+          }
+        } catch (err) {
+          showToast('Erreur import : ' + err.message);
+        } finally {
+          hideLoading();
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      e.target.value = '';
+    }
+
+    function promptAddStudent() {
+      const name = (prompt('Nom & Prénom de l\'étudiant :') || '').trim();
+      if (!name) return;
+      const code = (prompt('Code Apogée :') || '').trim();
+      state.students.push({ code, name, status: 'pending', score: null, feedback: '', pages: 0 });
+      saveState();
+      renderAll();
+    }
+
+    function renderNotes() {
+      const graded = state.students.filter(s => s.status === 'graded');
+      const absent = state.students.filter(s => s.status === 'absent');
+      const avg = graded.length ? (graded.reduce((a, b) => a + Number(b.score || 0), 0) / graded.length).toFixed(2) : '—';
+      document.getElementById('stat-graded').textContent = graded.length;
+      document.getElementById('stat-absent').textContent = absent.length;
+      document.getElementById('stat-avg').textContent = avg;
+      document.getElementById('stat-total').textContent = state.students.length;
+      const tbody = document.getElementById('notes-tbody');
+      tbody.innerHTML = state.students.map((s, idx) => `
+        <tr>
+          <td class="py-2 pr-3 text-slate-400">${s.code || '—'}</td>
+          <td class="py-2 pr-3 font-semibold text-white">${s.name}</td>
+          <td class="py-2 pr-3">${s.status === 'graded' ? 'Corrigé' : s.status === 'absent' ? 'ABS' : 'En attente'}</td>
+          <td class="py-2 pr-3 font-bold text-emerald-300">${s.score ?? '—'}</td>
+          <td class="py-2 text-right"><button onclick="openDetailModal(${idx})" class="px-3 py-1 rounded-lg bg-[#0B192C] border border-emerald-400/35 text-emerald-300 text-xs font-bold">Voir</button></td>
+        </tr>`).join('');
+    }
+
+    function openDetailModal(idx) {
+      modalStudentIndex = idx;
+      const s = state.students[idx];
+      if (!s) return;
+      document.getElementById('modal-student-name').textContent = s.name;
+      document.getElementById('modal-student-code').textContent = s.code || '—';
+      document.getElementById('modal-score-input').value = s.score ?? '';
+      document.getElementById('modal-feedback-input').value = s.feedback || '';
+      const box = document.getElementById('modal-criteria-box');
+      const list = document.getElementById('modal-criteria-list');
+      if (Array.isArray(s.criteriaScores) && s.criteriaScores.length) {
+        list.innerHTML = s.criteriaScores.map(c => `<div class="flex justify-between text-xs bg-[#0B192C] px-3 py-1.5 rounded-lg"><span>${c.title}</span><strong class="text-emerald-300">${c.score}/${c.max}</strong></div>`).join('');
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    function closeDetailModal() { document.getElementById('detail-modal').classList.add('hidden'); }
+
+    function saveDetailModal() {
+      const s = state.students[modalStudentIndex];
+      if (!s) return;
+      const val = document.getElementById('modal-score-input').value;
+      s.score = val === '' ? null : Number(val);
+      if (s.score !== null) s.status = 'graded';
+      s.feedback = document.getElementById('modal-feedback-input').value;
+      saveState();
+      closeDetailModal();
+      renderNotes();
+      renderActiveStudent();
+      renderStudentsList();
+      showToast('Modifications enregistrées.');
+    }
+
+    function downloadStudentReport(idx) {
+      const s = state.students[idx];
+      if (!s) return;
+      const html = `<html><head><meta charset="utf-8"><title>Rapport - ${s.name}</title></head><body style="font-family:Arial;padding:32px"><h1>Rapport de correction — ${state.moduleName}</h1><p><strong>Étudiant :</strong> ${s.name} (${s.code || '—'})</p><p><strong>Note :</strong> ${s.score ?? '—'}</p><p><strong>Justification :</strong> ${s.feedback || ''}</p></body></html>`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      a.download = `rapport_${(s.code || s.name).replace(/\s+/g, '_')}.html`;
+      a.click();
+    }
+
+    function exportAllReportsHtml() {
+      const rows = state.students.map(s => `<div style="border-bottom:1px solid #ccc;padding:12px 0"><h3>${s.name} (${s.code || '—'}) — Note : ${s.score ?? '—'}</h3><p>${s.feedback || ''}</p></div>`).join('');
+      const html = `<html><head><meta charset="utf-8"><title>Rapport Global - ${state.moduleName}</title></head><body style="font-family:Arial;padding:32px"><h1>Rapport global — ${state.sessionName} · ${state.moduleName}</h1>${rows}</body></html>`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      a.download = `rapport_global_${state.moduleName.replace(/\s+/g, '_')}.html`;
+      a.click();
+    }
+
+    function exportCsv() {
+      const header = 'Apogee;Nom;Statut;Note;Date;Detail_Criteres;Commentaire\n';
+      const lines = state.students.map(s => {
+        const crit = Array.isArray(s.criteriaScores) ? s.criteriaScores.map(c => `${c.title}:${c.score}/${c.max}`).join(' | ') : '';
+        return `${s.code || ''};${s.name};${s.status};${s.score ?? ''};${s.gradedAt || ''};"${crit}";"${(s.feedback || '').replace(/"/g, '""')}"`;
+      }).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + header + lines], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `notes_${state.moduleName.replace(/\s+/g, '_')}.csv`;
+      a.click();
+    }
+
+    function exportSessionJson() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' }));
+      a.download = `cmegc_session_${state.moduleName.replace(/\s+/g, '_')}.json`;
+      a.click();
+    }
+
+    function importSessionJson(e) {
+      const file = (e.target.files || [])[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (data && typeof data === 'object') {
+            state = { ...state, ...data };
+            saveState();
+            renderAll();
+            showToast('Session JSON chargée !');
+          }
+        } catch (err) {
+          showToast('JSON invalide : ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      loadApiConfigInputs();
+      const u = getSavedUser();
+      showAuthView(u ? 'login' : 'register');
+    });
+  </script>
+</body>
+</html>
