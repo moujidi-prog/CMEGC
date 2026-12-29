@@ -395,6 +395,18 @@
           </div>
         </div>
 
+        <!-- Bouton rapide visible sur mobile quand la liste est vide -->
+        <div id="empty-students-cta" class="card p-4 border-emerald-500/40 bg-emerald-950/20 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="text-center sm:text-left">
+            <p class="font-bold text-sm text-emerald-300">Liste d'étudiants vide</p>
+            <p class="text-[11px] text-slate-400">Importez votre fichier Excel (.xlsx, .csv) pour commencer.</p>
+          </div>
+          <label class="btn-primary text-xs cursor-pointer flex items-center justify-center gap-2 w-full sm:w-auto">
+            <i class="fa-solid fa-file-excel"></i>Importer Excel / CSV
+            <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelImport(event)" />
+          </label>
+        </div>
+
         <!-- Acquisition : Caméra multi-pages & PDF/Images -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label class="card p-4 flex flex-col items-center justify-center text-center gap-1.5 cursor-pointer hover:border-emerald-500 transition">
@@ -482,7 +494,7 @@
           <button onclick="exportSessionJson()" class="btn-sec text-xs"><i class="fa-solid fa-download mr-1"></i>Sauvegarder JSON</button>
           <label class="btn-sec text-xs cursor-pointer">
             <i class="fa-solid fa-upload mr-1"></i>Charger JSON
-            <input type="file" accept=".json" class="hidden" onchange="importSessionJson(event)" />
+            <input type="file" class="hidden" onchange="importSessionJson(event)" />
           </label>
         </div>
         <button onclick="resetAllScores()" class="btn-danger text-xs"><i class="fa-solid fa-trash mr-1"></i>Réinitialiser notes</button>
@@ -555,7 +567,7 @@
               <input type="file" accept="application/pdf,image/*" class="hidden" onchange="handleAddModelCopy(event)" />
             </label>
           </div>
-          <p class="text-[11px] text-slate-400">Importez 2 à 3 copies déjà corrigées pour calibrer la sévérité de l'IA.</p>
+          <p class="text-[11px] text-slate-400">Importez 2 à 3 copies déjà corrigées et choisissez leur niveau (Excellent, Moyen, Faible) + note.</p>
           <div id="model-copies-list" class="space-y-1.5 text-xs"></div>
         </div>
       </div>
@@ -578,11 +590,17 @@
           <p class="text-xs font-bold text-amber-300"><i class="fa-brands fa-google-drive mr-1"></i>Google Drive (Dossier auto par module)</p>
           <input id="cfg-gdrive-client-id" type="text" class="inp text-xs" placeholder="Google OAuth Client ID (ex: 1234...apps.googleusercontent.com)" />
           <button onclick="saveApiConfig()" class="btn-primary w-full text-sm">Enregistrer ma configuration API</button>
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button onclick="exportApiConfig()" class="btn-sec text-xs"><i class="fa-solid fa-share-nodes mr-1"></i>Exporter Config (PC→Tél)</button>
+
+          <p class="text-[11px] font-bold text-slate-300 pt-2"><i class="fa-solid fa-rotate mr-1 text-emerald-400"></i>Synchronisation PC ↔ Téléphone</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="copyApiConfigText()" class="btn-sec text-xs"><i class="fa-solid fa-copy mr-1"></i>Copier Config (Texte)</button>
+            <button onclick="pasteApiConfigText()" class="btn-sec text-xs"><i class="fa-solid fa-paste mr-1"></i>Coller Config (Texte)</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="exportApiConfig()" class="btn-sec text-xs"><i class="fa-solid fa-share-nodes mr-1"></i>Exporter JSON</button>
             <label class="btn-sec text-xs cursor-pointer text-center">
-              <i class="fa-solid fa-file-import mr-1"></i>Importer Config
-              <input id="cfg-import-upload" type="file" accept=".json" class="hidden" onchange="importApiConfig(event)" />
+              <i class="fa-solid fa-file-import mr-1"></i>Importer JSON
+              <input id="cfg-import-upload" type="file" class="hidden" onchange="importApiConfig(event)" />
             </label>
           </div>
         </div>
@@ -651,12 +669,10 @@
   </div>
 
   <script>
-    // Configuration PDF.js
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
-    // Constantes & État global
     const OWNER_EMAIL = 'm.oujidi@ump.ac.ma';
     let currentTeacherEmail = '';
     let state = {
@@ -677,7 +693,6 @@
     let detailEditIndex = -1;
     let gdriveAccessToken = null;
 
-    // Clés isolées par enseignant dans localStorage
     function getCurrentTeacherEmail() {
       return (currentTeacherEmail || localStorage.getItem('cmegc_active_email') || OWNER_EMAIL).toLowerCase();
     }
@@ -687,11 +702,8 @@
       try { return JSON.parse(localStorage.getItem(getCfgKey()) || '{}'); } catch { return {}; }
     }
     function saveState() {
-      try {
-        localStorage.setItem(getStateKey(), JSON.stringify(state));
-      } catch (e) {
-        console.warn('Quota localStorage atteint, sauvegarde allégée.');
-      }
+      try { localStorage.setItem(getStateKey(), JSON.stringify(state)); }
+      catch { console.warn('Quota localStorage atteint.'); }
     }
     function loadState() {
       try {
@@ -700,30 +712,26 @@
       } catch {}
     }
 
-    // Utilitaires UI
     function showToast(msg, type = 'info') {
       const c = document.getElementById('toast-container');
       const d = document.createElement('div');
       d.className = 'toast ' + type;
       d.textContent = msg;
       c.appendChild(d);
-      setTimeout(() => d.remove(), 3800);
+      setTimeout(() => d.remove(), 4000);
     }
     function showLoading(text) {
       document.getElementById('loading-text').textContent = text || 'Traitement en cours...';
       document.getElementById('loading-overlay').style.display = 'flex';
     }
-    function hideLoading() {
-      document.getElementById('loading-overlay').style.display = 'none';
-    }
+    function hideLoading() { document.getElementById('loading-overlay').style.display = 'none'; }
     function sanitizeFileName(str) {
       return (str || 'fichier').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_|_$/g, '');
     }
     function downloadTextFile(filename, content, mime = 'text/plain') {
       const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = filename; a.click();
+      const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
     function buildSavedCopyName(student, isCorrected) {
@@ -731,7 +739,6 @@
       return `${sanitizeFileName(student.name)}_${sanitizeFileName(student.code)}_${isCorrected ? 'CORRIGE' : 'NON_CORRIGE'}`;
     }
 
-    // Authentification simple avec hash SHA-256
     function togglePasswordVisibility() {
       const inp = document.getElementById('auth-pass');
       const eye = document.getElementById('auth-eye');
@@ -754,9 +761,7 @@
         if (stored && stored !== h) return showToast('Mot de passe incorrect.', 'err');
         if (!stored) localStorage.setItem(key, h);
       }
-      if (document.getElementById('auth-remember').checked) {
-        localStorage.setItem('cmegc_active_email', email);
-      }
+      if (document.getElementById('auth-remember').checked) localStorage.setItem('cmegc_active_email', email);
       loadState();
       document.getElementById('auth-screen').classList.add('hidden');
       document.getElementById('session-screen').classList.remove('hidden');
@@ -780,16 +785,10 @@
       document.getElementById('hdr-session').textContent = state.sessionName;
       document.getElementById('hdr-email').textContent = getCurrentTeacherEmail();
       document.getElementById('cfg-teacher-email').textContent = getCurrentTeacherEmail();
-      loadApiConfigInputs();
-      loadBaremeInputs();
-      renderStudentsList();
-      renderActiveStudent();
-      renderNotesTable();
-      renderModelCopies();
-      renderExamFilesStatus();
+      loadApiConfigInputs(); loadBaremeInputs();
+      renderStudentsList(); renderActiveStudent(); renderNotesTable(); renderModelCopies(); renderExamFilesStatus();
     }
 
-    // Navigation entre onglets (PC & Mobile)
     function switchTab(tab) {
       ['scan', 'notes', 'config'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
@@ -802,7 +801,6 @@
       document.getElementById('students-panel').classList.toggle('mobile-open', !!open);
     }
 
-    // Gestion des étudiants
     function handleExcelImport(ev) {
       const f = ev.target.files[0]; if (!f) return;
       showLoading('Lecture du fichier Excel...');
@@ -822,21 +820,12 @@
             added.push({ code: c0 || String(idx), name: c1 || c0, status: 'NON_CORRIGE', score: null, feedback: '', stamps: [], scannedPages: [] });
           });
           if (added.length) {
-            state.students = added;
-            state.activeIndex = 0;
-            saveState();
-            renderStudentsList();
-            renderActiveStudent();
+            state.students = added; state.activeIndex = 0; saveState();
+            renderStudentsList(); renderActiveStudent();
             showToast(`${added.length} étudiant(s) importé(s).`, 'ok');
-          } else {
-            showToast('Aucun étudiant détecté dans le fichier.', 'err');
-          }
-        } catch (err) {
-          showToast('Erreur lecture Excel : ' + err.message, 'err');
-        } finally {
-          hideLoading();
-          ev.target.value = '';
-        }
+          } else showToast('Aucun étudiant détecté dans le fichier.', 'err');
+        } catch (err) { showToast('Erreur lecture Excel : ' + err.message, 'err'); }
+        finally { hideLoading(); ev.target.value = ''; }
       };
       reader.readAsArrayBuffer(f);
     }
@@ -846,9 +835,7 @@
       const code = String(2600000 + state.students.length + 1);
       state.students.push({ code, name: studentName, status: 'NON_CORRIGE', score: null, feedback: '', stamps: [], scannedPages: [] });
       state.activeIndex = state.students.length - 1;
-      saveState();
-      renderStudentsList();
-      renderActiveStudent();
+      saveState(); renderStudentsList(); renderActiveStudent();
       showToast('Étudiant ajouté : ' + studentName, 'ok');
     }
     function renderStudentsList() {
@@ -861,27 +848,22 @@
         const div = document.createElement('div');
         div.className = 'student-item flex items-center justify-between gap-2' + (i === state.activeIndex ? ' active' : '');
         div.onclick = () => { state.activeIndex = i; saveState(); renderStudentsList(); renderActiveStudent(); toggleMobileStudentsDrawer(false); };
-        div.innerHTML = `
-          <div class="min-w-0">
-            <div class="font-bold text-xs truncate">${s.name}</div>
-            <div class="text-[10px] text-slate-400">${s.code} · ${s.status || 'NON_CORRIGE'}</div>
-          </div>
-          <div class="font-extrabold text-xs ${s.score != null ? 'text-emerald-400' : 'text-slate-500'}">${s.score != null ? s.score : '--'}</div>
-        `;
+        div.innerHTML = `<div class="min-w-0"><div class="font-bold text-xs truncate">${s.name}</div><div class="text-[10px] text-slate-400">${s.code} · ${s.status || 'NON_CORRIGE'}</div></div>
+          <div class="font-extrabold text-xs ${s.score != null ? 'text-emerald-400' : 'text-slate-500'}">${s.score != null ? s.score : '--'}</div>`;
         box.appendChild(div);
       });
     }
     function navigateStudent(delta) {
       if (!state.students.length) return;
       state.activeIndex = (state.activeIndex + delta + state.students.length) % state.students.length;
-      saveState();
-      renderStudentsList();
-      renderActiveStudent();
+      saveState(); renderStudentsList(); renderActiveStudent();
     }
     function getActiveStudent() { return state.students[state.activeIndex] || null; }
 
     function renderActiveStudent() {
       const s = getActiveStudent();
+      const emptyCta = document.getElementById('empty-students-cta');
+      if (emptyCta) emptyCta.classList.toggle('hidden', state.students.length > 0);
       document.getElementById('lbl-max-score').textContent = state.maxScore || 20;
       document.getElementById('active-name').textContent = s ? s.name : 'Aucun étudiant';
       document.getElementById('active-code').textContent = s ? s.code : '—';
@@ -897,18 +879,13 @@
         document.getElementById('active-saved-label').textContent = buildSavedCopyName(s, s.status === 'CORRIGE');
         const st = s.stamps || [];
         document.getElementById('active-stamp-count').textContent = `${st.filter(x => x.type === 'V').length} V / ${st.filter(x => x.type === '0').length} 0`;
-      } else {
-        fileBox.classList.add('hidden');
-      }
+      } else fileBox.classList.add('hidden');
 
       const fbBox = document.getElementById('active-feedback-box');
       if (s && s.feedback) {
         fbBox.classList.remove('hidden');
         document.getElementById('active-feedback-text').textContent = s.feedback;
-      } else {
-        fbBox.classList.add('hidden');
-      }
-
+      } else fbBox.classList.add('hidden');
       renderScannedPages();
     }
 
@@ -919,14 +896,11 @@
       saveState();
     }
 
-    // Compression image
     function compressImageFile(file, maxW = 1400, quality = 0.72) {
       return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = reject;
+        const reader = new FileReader(); reader.onerror = reject;
         reader.onload = () => {
-          const img = new Image();
-          img.onerror = () => resolve(reader.result);
+          const img = new Image(); img.onerror = () => resolve(reader.result);
           img.onload = () => {
             const scale = Math.min(1, maxW / img.width);
             const canvas = document.createElement('canvas');
@@ -941,7 +915,6 @@
       });
     }
 
-    // Scan multi-pages caméra
     async function handleCameraPageAdd(ev) {
       const f = ev.target.files[0]; if (!f) return;
       const s = getActiveStudent(); if (!s) return showToast('Importez ou sélectionnez un étudiant.', 'err');
@@ -950,17 +923,10 @@
         const dataUrl = await compressImageFile(f, 1400, 0.72);
         s.scannedPages = s.scannedPages || [];
         s.scannedPages.push(dataUrl);
-        if (!s.coverDataUrl) {
-          s.coverDataUrl = dataUrl;
-          s.fileName = `${sanitizeFileName(s.name)}_NC.jpg`;
-        }
-        saveState();
-        renderActiveStudent();
+        if (!s.coverDataUrl) { s.coverDataUrl = dataUrl; s.fileName = `${sanitizeFileName(s.name)}_NC.jpg`; }
+        saveState(); renderActiveStudent();
         showToast(`Page ${s.scannedPages.length} ajoutée.`, 'ok');
-      } finally {
-        hideLoading();
-        ev.target.value = '';
-      }
+      } finally { hideLoading(); ev.target.value = ''; }
     }
     function renderScannedPages() {
       const s = getActiveStudent();
@@ -981,18 +947,13 @@
     }
     function removeScannedPage(idx) {
       const s = getActiveStudent(); if (!s || !s.scannedPages) return;
-      s.scannedPages.splice(idx, 1);
-      saveState();
-      renderScannedPages();
+      s.scannedPages.splice(idx, 1); saveState(); renderScannedPages();
     }
     function clearScannedPages() {
       const s = getActiveStudent(); if (!s) return;
-      s.scannedPages = [];
-      saveState();
-      renderScannedPages();
+      s.scannedPages = []; saveState(); renderScannedPages();
     }
 
-    // Génération PDF multi-pages Nom_Etudiant_NC.pdf
     async function generatePdfFromPages(pages, filename) {
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
@@ -1002,14 +963,10 @@
       }
       return { blob: pdf.output('blob'), filename };
     }
-
-    // Google Drive OAuth & Upload
     function requestGoogleDriveToken(clientId) {
       return new Promise((resolve, reject) => {
         if (gdriveAccessToken) return resolve(gdriveAccessToken);
-        if (!window.google || !google.accounts || !google.accounts.oauth2) {
-          return reject(new Error('Google Identity Services non chargé.'));
-        }
+        if (!window.google || !google.accounts || !google.accounts.oauth2) return reject(new Error('Google Identity Services non chargé.'));
         const tokenClient = google.accounts.oauth2.initTokenClient({
           client_id: clientId,
           scope: 'https://www.googleapis.com/auth/drive.file',
@@ -1024,18 +981,14 @@
     }
     async function getOrCreateDriveFolder(token, folderName) {
       const q = encodeURIComponent(`mimeType='application/vnd.google-apps.folder' and name='${folderName}' and trashed=false`);
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
-        headers: { Authorization: 'Bearer ' + token }
-      });
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, { headers: { Authorization: 'Bearer ' + token } });
       const data = await res.json();
       if (data.files && data.files.length) return data.files[0].id;
       const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: folderName, mimeType: 'application/vnd.google-apps.folder' })
       });
-      const created = await createRes.json();
-      return created.id;
+      return (await createRes.json()).id;
     }
     async function uploadBlobToDriveFolder(token, folderId, blob, filename) {
       const meta = { name: filename, parents: [folderId] };
@@ -1043,9 +996,7 @@
       form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
       form.append('file', blob);
       const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + token },
-        body: form
+        method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: form
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.json();
@@ -1072,14 +1023,10 @@
           await uploadBlobToDriveFolder(token, folderId, blob, filename);
           showToast(`Envoyé sur Google Drive/${folderName}/${filename} !`, 'ok');
         }
-      } catch (e) {
-        showToast('Erreur PDF/Drive : ' + e.message, 'err');
-      } finally {
-        hideLoading();
-      }
+      } catch (e) { showToast('Erreur PDF/Drive : ' + e.message, 'err'); }
+      finally { hideLoading(); }
     }
 
-    // Import fichiers PDF / Images classiques
     async function handleFilesSelected(ev) {
       const files = Array.from(ev.target.files || []);
       const s = getActiveStudent(); if (!s || !files.length) return;
@@ -1088,34 +1035,21 @@
         const f = files[0];
         if (f.type === 'application/pdf') {
           const r = new FileReader();
-          r.onload = () => {
-            s.coverDataUrl = r.result;
-            s.fileName = f.name;
-            saveState(); renderActiveStudent(); hideLoading();
-            showToast('PDF chargé : ' + f.name, 'ok');
-          };
+          r.onload = () => { s.coverDataUrl = r.result; s.fileName = f.name; saveState(); renderActiveStudent(); hideLoading(); showToast('PDF chargé : ' + f.name, 'ok'); };
           r.readAsDataURL(f);
         } else {
           const dataUrl = await compressImageFile(f);
-          s.coverDataUrl = dataUrl;
-          s.fileName = f.name;
-          s.scannedPages = s.scannedPages || [];
-          s.scannedPages.push(dataUrl);
-          saveState(); renderActiveStudent(); hideLoading();
-          showToast('Image chargée : ' + f.name, 'ok');
+          s.coverDataUrl = dataUrl; s.fileName = f.name; s.scannedPages = s.scannedPages || []; s.scannedPages.push(dataUrl);
+          saveState(); renderActiveStudent(); hideLoading(); showToast('Image chargée : ' + f.name, 'ok');
         }
-      } catch (e) {
-        hideLoading(); showToast('Erreur chargement : ' + e.message, 'err');
-      }
+      } catch (e) { hideLoading(); showToast('Erreur chargement : ' + e.message, 'err'); }
       ev.target.value = '';
     }
     function clearActiveFile() {
       const s = getActiveStudent(); if (!s) return;
-      s.coverDataUrl = null; s.fileName = ''; s.stamps = [];
-      saveState(); renderActiveStudent();
+      s.coverDataUrl = null; s.fileName = ''; s.stamps = []; saveState(); renderActiveStudent();
     }
 
-    // Conversion PDF -> images (pour l'IA Vision)
     async function pdfDataUrlToImages(dataUrl, maxPages = 6) {
       const base64 = dataUrl.split(',')[1];
       const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
@@ -1137,26 +1071,18 @@
       for (const entry of fileEntries) {
         if (!entry || !entry.dataUrl) continue;
         const limit = entry.maxPages || defaultMax;
-        if (entry.dataUrl.startsWith('data:application/pdf')) {
-          const pages = await pdfDataUrlToImages(entry.dataUrl, limit);
-          out.push(...pages);
-        } else {
-          out.push(entry.dataUrl);
-        }
+        if (entry.dataUrl.startsWith('data:application/pdf')) out.push(...await pdfDataUrlToImages(entry.dataUrl, limit));
+        else out.push(entry.dataUrl);
       }
       return out;
     }
 
-    // Sujet & Correction séparés (3 pages sujet + 7 pages correction)
     function handleExamSubjectFile(ev) {
       const files = Array.from(ev.target.files || []);
       state.examSubjectFiles = [];
       files.forEach(f => {
         const r = new FileReader();
-        r.onload = () => {
-          state.examSubjectFiles.push({ name: f.name, dataUrl: r.result, maxPages: 3 });
-          renderExamFilesStatus();
-        };
+        r.onload = () => { state.examSubjectFiles.push({ name: f.name, dataUrl: r.result, maxPages: 3 }); renderExamFilesStatus(); };
         r.readAsDataURL(f);
       });
       ev.target.value = '';
@@ -1166,10 +1092,7 @@
       state.examRefFiles = [];
       files.forEach(f => {
         const r = new FileReader();
-        r.onload = () => {
-          state.examRefFiles.push({ name: f.name, dataUrl: r.result, maxPages: 7 });
-          renderExamFilesStatus();
-        };
+        r.onload = () => { state.examRefFiles.push({ name: f.name, dataUrl: r.result, maxPages: 7 }); renderExamFilesStatus(); };
         r.readAsDataURL(f);
       });
       ev.target.value = '';
@@ -1178,45 +1101,47 @@
       const box = document.getElementById('exam-files-status');
       let html = '';
       state.examSubjectFiles.forEach((f, i) => {
-        html += `<div class="p-2 rounded-lg bg-amber-950/30 border border-amber-500/40 flex justify-between items-center">
-          <span class="text-amber-300 truncate"><i class="fa-solid fa-file-lines mr-1"></i>Sujet : ${f.name}</span>
-          <button onclick="state.examSubjectFiles.splice(${i},1);renderExamFilesStatus()" class="text-rose-400 font-bold px-2">×</button>
-        </div>`;
+        html += `<div class="p-2 rounded-lg bg-amber-950/30 border border-amber-500/40 flex justify-between items-center"><span class="text-amber-300 truncate"><i class="fa-solid fa-file-lines mr-1"></i>Sujet : ${f.name}</span><button onclick="state.examSubjectFiles.splice(${i},1);renderExamFilesStatus()" class="text-rose-400 font-bold px-2">×</button></div>`;
       });
       state.examRefFiles.forEach((f, i) => {
-        html += `<div class="p-2 rounded-lg bg-emerald-950/30 border border-emerald-500/40 flex justify-between items-center">
-          <span class="text-emerald-300 truncate"><i class="fa-solid fa-file-circle-check mr-1"></i>Correction : ${f.name}</span>
-          <button onclick="state.examRefFiles.splice(${i},1);renderExamFilesStatus()" class="text-rose-400 font-bold px-2">×</button>
-        </div>`;
+        html += `<div class="p-2 rounded-lg bg-emerald-950/30 border border-emerald-500/40 flex justify-between items-center"><span class="text-emerald-300 truncate"><i class="fa-solid fa-file-circle-check mr-1"></i>Correction : ${f.name}</span><button onclick="state.examRefFiles.splice(${i},1);renderExamFilesStatus()" class="text-rose-400 font-bold px-2">×</button></div>`;
       });
       box.innerHTML = html;
     }
 
-    // Copies modèles
     function handleAddModelCopy(ev) {
       const f = ev.target.files[0]; if (!f) return;
       if (state.modelCopies.length >= 3) return showToast('Maximum 3 copies modèles.', 'err');
       const r = new FileReader();
       r.onload = () => {
-        state.modelCopies.push({ name: f.name, dataUrl: r.result });
+        const defaultLevels = ['Excellent', 'Moyen', 'Faible'];
+        state.modelCopies.push({ name: f.name, dataUrl: r.result, level: defaultLevels[state.modelCopies.length] || 'Moyen', score: '' });
         saveState(); renderModelCopies();
       };
-      r.readAsDataURL(f);
-      ev.target.value = '';
+      r.readAsDataURL(f); ev.target.value = '';
+    }
+    function updateModelCopy(i, field, value) {
+      if (!state.modelCopies[i]) return;
+      state.modelCopies[i][field] = value; saveState();
     }
     function removeModelCopy(i) { state.modelCopies.splice(i, 1); saveState(); renderModelCopies(); }
     function renderModelCopies() {
       const box = document.getElementById('model-copies-list');
       if (!state.modelCopies.length) { box.innerHTML = '<p class="text-slate-500">Aucune copie modèle ajoutée.</p>'; return; }
       box.innerHTML = state.modelCopies.map((m, i) => `
-        <div class="flex items-center justify-between bg-slate-900/60 p-2 rounded-lg border border-slate-700">
-          <span class="truncate">${m.name}</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 p-2 rounded-lg border border-slate-700">
+          <span class="truncate flex-1 min-w-[120px]">${m.name}</span>
+          <select onchange="updateModelCopy(${i},'level',this.value)" class="bg-slate-950 border border-slate-600 rounded px-2 py-1 text-xs text-slate-100">
+            <option value="Excellent" ${m.level === 'Excellent' ? 'selected' : ''}>Excellent</option>
+            <option value="Moyen" ${(m.level === 'Moyen' || !m.level) ? 'selected' : ''}>Moyen</option>
+            <option value="Faible" ${m.level === 'Faible' ? 'selected' : ''}>Faible</option>
+          </select>
+          <input type="number" step="0.25" value="${m.score ?? ''}" placeholder="Note" onchange="updateModelCopy(${i},'score',this.value)" class="w-16 bg-slate-950 border border-slate-600 rounded px-2 py-1 text-xs text-slate-100" />
           <button onclick="removeModelCopy(${i})" class="text-rose-400 font-bold px-2">×</button>
         </div>`).join('');
     }
 
-    // Chaîne Multi-API (Supabase + 6 fournisseurs directs)
-    async function fetchWithTimeout(url, init, ms = 12000) {
+    async function fetchWithTimeout(url, init, ms = 30000) {
       const c = new AbortController();
       const t = setTimeout(() => c.abort(), ms);
       try { return await fetch(url, { ...init, signal: c.signal }); } finally { clearTimeout(t); }
@@ -1229,7 +1154,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, ...extraHeaders },
         body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.1 })
-      }, 12000);
+      }, 30000);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       return data?.choices?.[0]?.message?.content || '';
@@ -1238,34 +1163,27 @@
       const cfg = getCfg();
       const errs = [];
 
-      // 0. Supabase Edge Function
       if (cfg.supaUrl && cfg.supaKey) {
         try {
           const res = await fetchWithTimeout(`${cfg.supaUrl.replace(/\/$/, '')}/functions/v1/grade-copy`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.supaKey, 'apikey': cfg.supaKey },
             body: JSON.stringify({ prompt, images })
-          }, 15000);
-          if (res.ok) {
-            const d = await res.json();
-            if (d.text) return { provider: d.provider || 'Supabase', text: d.text };
-          } else errs.push('Supabase HTTP ' + res.status);
+          }, 45000);
+          if (res.ok) { const d = await res.json(); if (d.text) return { provider: d.provider || 'Supabase', text: d.text }; }
+          else errs.push('Supabase HTTP ' + res.status);
         } catch (e) { errs.push('Supabase ' + e.message); }
       }
 
-      // 1. OpenRouter (Gratuit Vision)
       if (cfg.openrouterKey) {
         for (const m of ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'openrouter/free']) {
           try {
-            const text = await callOpenAICompatibleDirect('https://openrouter.ai/api/v1/chat/completions', cfg.openrouterKey, m, prompt, images, {
-              'HTTP-Referer': location.href, 'X-Title': 'CMEGC'
-            });
+            const text = await callOpenAICompatibleDirect('https://openrouter.ai/api/v1/chat/completions', cfg.openrouterKey, m, prompt, images, { 'HTTP-Referer': location.href, 'X-Title': 'CMEGC' });
             if (text) return { provider: 'OpenRouter', text };
           } catch (e) { errs.push(`OpenRouter:${e.message}`); }
         }
       }
 
-      // 2. Google Gemini
       if (cfg.geminiKey) {
         for (const m of ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']) {
           try {
@@ -1277,17 +1195,12 @@
             const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ contents: [{ parts }] })
-            }, 15000);
-            if (res.ok) {
-              const data = await res.json();
-              const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-              if (text) return { provider: 'Gemini', text };
-            }
+            }, 35000);
+            if (res.ok) { const data = await res.json(); const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || ''; if (text) return { provider: 'Gemini', text }; }
           } catch (e) { errs.push(`Gemini:${e.message}`); }
         }
       }
 
-      // 3. GitHub Models
       if (cfg.githubToken) {
         for (const m of ['gpt-4o-mini', 'Llama-3.2-90B-Vision-Instruct', 'Llama-3.2-11B-Vision-Instruct']) {
           try {
@@ -1297,7 +1210,6 @@
         }
       }
 
-      // 4. Hugging Face Router
       if (cfg.hfKey) {
         for (const m of ['Qwen/Qwen2.5-VL-72B-Instruct', 'meta-llama/Llama-3.2-11B-Vision-Instruct']) {
           try {
@@ -1307,7 +1219,6 @@
         }
       }
 
-      // 5. Groq
       if (cfg.groqKey) {
         for (const m of ['qwen/qwen3.8-27b', 'llama-3.3-70b-versatile']) {
           try {
@@ -1317,7 +1228,6 @@
         }
       }
 
-      // 6. Mistral AI
       if (cfg.mistralKey) {
         try {
           const text = await callOpenAICompatibleDirect('https://api.mistral.ai/v1/chat/completions', cfg.mistralKey, 'pixtral-12b-2409', prompt, images);
@@ -1328,7 +1238,6 @@
       throw new Error(errs.join(' | ') || 'Aucune clé API configurée.');
     }
 
-    // Extraction Réponses & Barème IA (3 pages Sujet + 7 pages Correction)
     async function extractExamCorrection() {
       const entries = [...state.examSubjectFiles, ...state.examRefFiles];
       if (!entries.length) return showToast('Importez le sujet et/ou la correction d\'abord.', 'err');
@@ -1341,14 +1250,10 @@
         document.getElementById('cfg-bareme-text').value = res.text;
         saveState();
         showToast(`Barème extrait avec succès (${res.provider}) !`, 'ok');
-      } catch (e) {
-        showToast(e.message, 'err');
-      } finally {
-        hideLoading();
-      }
+      } catch (e) { showToast(e.message, 'err'); }
+      finally { hideLoading(); }
     }
 
-    // Correction IA de l'étudiant actif
     async function gradeActiveStudent() {
       const s = getActiveStudent();
       if (!s) return showToast('Aucun étudiant sélectionné.', 'err');
@@ -1361,23 +1266,46 @@
           if (item.startsWith('data:application/pdf')) prepared.push(...await pdfDataUrlToImages(item, 6));
           else prepared.push(item);
         }
+
+        const calibrationText = state.modelCopies.length
+          ? state.modelCopies.map(m => `- Copie modèle (${m.level || 'Moyen'}) : ${m.name}${m.score !== '' && m.score != null ? ` → Note attribuée : ${m.score}/${state.maxScore}` : ''}`).join('\n')
+          : '(Aucune copie modèle renseignée)';
+
+        const modeInstruction = state.gradingMode === 'count'
+          ? `MÉTHODE DE NOTATION OBLIGATOIRE : PAR NOMBRE DE RÉPONSES JUSTES (sur ${state.totalQuestions} questions au total). Compte précisément le nombre de réponses justes (nb_v) et fausses/absentes (nb_0), puis calcule la note = (nb_v / ${state.totalQuestions}) * ${state.maxScore}.`
+          : `MÉTHODE DE NOTATION OBLIGATOIRE : PAR BARÈME DÉTAILLÉ sur /${state.maxScore}. Estime aussi nb_v (bonnes réponses) et nb_0 (erreurs).`;
+
         const prompt = `Tu es un professeur de géologie. Corrige cette copie d'examen du module "${state.moduleName}" sur /${state.maxScore}.
+${modeInstruction}
+
+Copies modèles / tampons de référence de l'enseignant :
+${calibrationText}
+
 Barème et corrigé officiel :
 ${state.baremeText || '(Non fourni — évalue selon les standards universitaires)'}
-Réponds UNIQUEMENT en JSON valide : {"score": 12.5, "comment": "Résumé court en français"}`;
+
+Réponds UNIQUEMENT en JSON valide :
+{"score": 12.5, "nb_v": 6, "nb_0": 4, "niveau": "Moyen", "comment": "Résumé court en français"}`;
         const res = await callMultiApiAI(prompt, prepared);
         const match = res.text.match(/\{[\s\S]*\}/);
         const parsed = match ? JSON.parse(match[0]) : { score: null, comment: res.text };
-        if (parsed.score != null) s.score = Math.max(0, Math.min(state.maxScore, Number(parsed.score)));
+
+        if (state.gradingMode === 'count' && parsed.nb_v != null) {
+          const calcScore = (Number(parsed.nb_v) / (state.totalQuestions || 10)) * (state.maxScore || 20);
+          s.score = Math.max(0, Math.min(state.maxScore, Math.round(calcScore * 4) / 4));
+        } else if (parsed.score != null) {
+          s.score = Math.max(0, Math.min(state.maxScore, Number(parsed.score)));
+        }
+
+        const nbV = Number(parsed.nb_v || 0);
+        const nb0 = Number(parsed.nb_0 || 0);
+        s.aiCounts = { nbV, nb0 };
         s.status = 'CORRIGE';
-        s.feedback = `[${res.provider}] ${parsed.comment || ''}`;
+        s.feedback = `[${res.provider}${parsed.niveau ? ' · ' + parsed.niveau : ''}] (V: ${nbV} / 0: ${nb0}) ${parsed.comment || ''}`;
         saveState(); renderStudentsList(); renderActiveStudent();
         showToast(`Note attribuée : ${s.score} / ${state.maxScore}`, 'ok');
-      } catch (e) {
-        showToast(e.message, 'err');
-      } finally {
-        hideLoading();
-      }
+      } catch (e) { showToast(e.message, 'err'); }
+      finally { hideLoading(); }
     }
     function markAbsentAndNext() {
       const s = getActiveStudent(); if (!s) return;
@@ -1385,7 +1313,6 @@ Réponds UNIQUEMENT en JSON valide : {"score": 12.5, "comment": "Résumé court 
       saveState(); renderStudentsList(); navigateStudent(1);
     }
 
-    // Visionneur & Tampons V / 0
     function openFilePreview() {
       const s = getActiveStudent(); if (!s || !s.coverDataUrl) return;
       previewScale = 1;
@@ -1393,18 +1320,12 @@ Réponds UNIQUEMENT en JSON valide : {"score": 12.5, "comment": "Résumé court 
       document.getElementById('preview-title').textContent = s.fileName || s.name;
       const img = document.getElementById('preview-img');
       const ifr = document.getElementById('preview-iframe');
-      if (s.coverDataUrl.startsWith('data:application/pdf')) {
-        img.classList.add('hidden'); ifr.classList.remove('hidden'); ifr.src = s.coverDataUrl;
-      } else {
-        ifr.classList.add('hidden'); img.classList.remove('hidden'); img.src = s.coverDataUrl;
-      }
+      if (s.coverDataUrl.startsWith('data:application/pdf')) { img.classList.add('hidden'); ifr.classList.remove('hidden'); ifr.src = s.coverDataUrl; }
+      else { ifr.classList.add('hidden'); img.classList.remove('hidden'); img.src = s.coverDataUrl; }
       renderStamps();
       document.getElementById('preview-modal').classList.remove('hidden');
     }
-    function closePreviewModal() {
-      document.getElementById('preview-modal').classList.add('hidden');
-      renderActiveStudent();
-    }
+    function closePreviewModal() { document.getElementById('preview-modal').classList.add('hidden'); renderActiveStudent(); }
     function setStampTool(t) {
       activeStampTool = t;
       document.getElementById('tool-v').classList.toggle('active', t === 'V');
@@ -1415,13 +1336,11 @@ Réponds UNIQUEMENT en JSON valide : {"score": 12.5, "comment": "Résumé court 
       document.getElementById('preview-stage').style.transform = `scale(${previewScale})`;
     }
     function handleStageClick(ev) {
-      const s = getActiveStudent(); if (!s) return;
-      if (ev.target.tagName === 'IFRAME') return;
+      const s = getActiveStudent(); if (!s || ev.target.tagName === 'IFRAME') return;
       const rect = document.getElementById('preview-stage').getBoundingClientRect();
       const x = ((ev.clientX - rect.left) / rect.width) * 100;
       const y = ((ev.clientY - rect.top) / rect.height) * 100;
-      s.stamps = s.stamps || [];
-      s.stamps.push({ type: activeStampTool, x, y });
+      s.stamps = s.stamps || []; s.stamps.push({ type: activeStampTool, x, y });
       if (navigator.vibrate) navigator.vibrate(25);
       saveState(); renderStamps();
     }
@@ -1432,15 +1351,12 @@ Réponds UNIQUEMENT en JSON valide : {"score": 12.5, "comment": "Résumé court 
       layer.innerHTML = stamps.map((st, idx) =>
         `<div class="stamp-mark ${st.type === 'V' ? 'stamp-v' : 'stamp-0'}" style="left:${st.x}%;top:${st.y}%;pointer-events:auto;" onclick="event.stopPropagation();removeStamp(${idx})">${st.type}</div>`
       ).join('');
-      const v = stamps.filter(x => x.type === 'V').length;
-      const z = stamps.filter(x => x.type === '0').length;
-      document.getElementById('preview-counters').textContent = `V: ${v} | 0: ${z}`;
+      document.getElementById('preview-counters').textContent = `V: ${stamps.filter(x => x.type === 'V').length} | 0: ${stamps.filter(x => x.type === '0').length}`;
     }
     function removeStamp(i) { const s = getActiveStudent(); if (!s) return; s.stamps.splice(i, 1); saveState(); renderStamps(); }
     function undoLastStamp() { const s = getActiveStudent(); if (!s || !s.stamps) return; s.stamps.pop(); saveState(); renderStamps(); }
     function clearAllStamps() { const s = getActiveStudent(); if (!s) return; s.stamps = []; saveState(); renderStamps(); }
 
-    // Onglet Notes & Archives
     function renderNotesTable() {
       const body = document.getElementById('notes-table-body');
       let graded = 0, absent = 0, sum = 0;
@@ -1449,14 +1365,11 @@ Réponds UNIQUEMENT en JSON valide : {"score": 12.5, "comment": "Résumé court 
         if (s.status === 'ABS') absent++;
         if (s.score != null && s.status !== 'ABS') sum += Number(s.score);
         const st = s.stamps || [];
-        const v = st.filter(x => x.type === 'V').length;
-        const z = st.filter(x => x.type === '0').length;
         return `<tr class="border-b border-slate-800 hover:bg-slate-800/40">
-          <td class="p-3 font-mono text-xs">${s.code}</td>
-          <td class="p-3 font-semibold">${s.name}</td>
+          <td class="p-3 font-mono text-xs">${s.code}</td><td class="p-3 font-semibold">${s.name}</td>
           <td class="p-3 text-xs">${s.status || 'NON_CORRIGE'}</td>
           <td class="p-3 font-extrabold text-emerald-400">${s.score != null ? s.score : '--'}</td>
-          <td class="p-3 text-xs">${v} / ${z}</td>
+          <td class="p-3 text-xs">${st.filter(x => x.type === 'V').length} / ${st.filter(x => x.type === '0').length}</td>
           <td class="p-3 text-right"><button onclick="openDetailModal(${i})" class="btn-sec !py-1 !px-2.5 text-xs !min-h-[34px]">Voir</button></td>
         </tr>`;
       }).join('');
@@ -1466,8 +1379,7 @@ Réponds UNIQUEMENT en JSON valide : {"score": 12.5, "comment": "Résumé court 
       document.getElementById('stat-avg').textContent = graded ? (sum / graded).toFixed(2) : '--';
     }
     function openDetailModal(i) {
-      detailEditIndex = i;
-      const s = state.students[i];
+      detailEditIndex = i; const s = state.students[i];
       document.getElementById('detail-name').textContent = `${s.name} (${s.code})`;
       document.getElementById('detail-score').value = s.score != null ? s.score : '';
       document.getElementById('detail-feedback').value = s.feedback || '';
@@ -1492,9 +1404,7 @@ Réponds UNIQUEMENT en JSON valide : {"score": 12.5, "comment": "Résumé court 
       const lines = ['Apogee;Nom;Statut;Note;Nb_V;Nb_0;Commentaire'];
       state.students.forEach(s => {
         const st = s.stamps || [];
-        const v = st.filter(x => x.type === 'V').length;
-        const z = st.filter(x => x.type === '0').length;
-        lines.push(`${s.code};${s.name};${s.status};${s.score ?? ''};${v};${z};${(s.feedback || '').replace(/[\r\n;]+/g, ' ')}`);
+        lines.push(`${s.code};${s.name};${s.status};${s.score ?? ''};${st.filter(x => x.type === 'V').length};${st.filter(x => x.type === '0').length};${(s.feedback || '').replace(/[\r\n;]+/g, ' ')}`);
       });
       downloadTextFile(`notes_${sanitizeFileName(state.moduleName)}.csv`, '\uFEFF' + lines.join('\n'), 'text/csv;charset=utf-8');
     }
@@ -1510,16 +1420,12 @@ Réponds UNIQUEMENT en JSON valide : {"score": 12.5, "comment": "Résumé court 
       const f = ev.target.files[0]; if (!f) return;
       const r = new FileReader();
       r.onload = () => {
-        try {
-          state = Object.assign(state, JSON.parse(r.result));
-          saveState(); renderStudentsList(); renderActiveStudent(); renderNotesTable();
-          showToast('Session restaurée !', 'ok');
-        } catch { showToast('Fichier JSON invalide.', 'err'); }
+        try { state = Object.assign(state, JSON.parse(r.result)); saveState(); renderStudentsList(); renderActiveStudent(); renderNotesTable(); showToast('Session restaurée !', 'ok'); }
+        catch { showToast('Fichier JSON invalide.', 'err'); }
       };
       r.readAsText(f); ev.target.value = '';
     }
 
-    // Configuration Barème & API + Synchro PC ↔ Téléphone
     function loadBaremeInputs() {
       document.getElementById('cfg-max-score').value = state.maxScore || 20;
       document.getElementById('cfg-total-q').value = state.totalQuestions || 10;
@@ -1559,11 +1465,33 @@ Réponds UNIQUEMENT en JSON valide : {"score": 12.5, "comment": "Résumé court 
       localStorage.setItem(getCfgKey(), JSON.stringify(cfg));
       showToast('Configuration API enregistrée.', 'ok');
     }
+    async function copyApiConfigText() {
+      saveApiConfig();
+      const txt = JSON.stringify({ type: 'CMEGC_API_CONFIG', email: getCurrentTeacherEmail(), cfg: getCfg() });
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('Config copiée ! Collez-la dans WhatsApp → Téléphone.', 'ok');
+      } catch {
+        prompt('Copiez ce texte de configuration :', txt);
+      }
+    }
+    async function pasteApiConfigText() {
+      let txt = '';
+      try { txt = await navigator.clipboard.readText(); } catch {}
+      if (!txt || !txt.includes('{')) txt = prompt('Collez ici le texte de configuration API :') || '';
+      if (!txt.trim()) return;
+      try {
+        const data = JSON.parse(txt);
+        localStorage.setItem(getCfgKey(), JSON.stringify(data.cfg || data));
+        loadApiConfigInputs();
+        showToast('Toutes vos clés API & Google Drive sont synchronisées !', 'ok');
+      } catch { showToast('Texte de configuration invalide.', 'err'); }
+    }
     function exportApiConfig() {
       saveApiConfig();
       const payload = { type: 'CMEGC_API_CONFIG', email: getCurrentTeacherEmail(), cfg: getCfg() };
       downloadTextFile(`cmegc_config_api_${sanitizeFileName(getCurrentTeacherEmail())}.json`, JSON.stringify(payload, null, 2), 'application/json');
-      showToast('Fichier config exporté ! Envoyez-le sur votre téléphone.', 'ok');
+      showToast('Fichier config exporté !', 'ok');
     }
     function importApiConfig(ev) {
       const f = ev.target.files[0]; if (!f) return;
@@ -1574,9 +1502,7 @@ Réponds UNIQUEMENT en JSON valide : {"score": 12.5, "comment": "Résumé court 
           localStorage.setItem(getCfgKey(), JSON.stringify(data.cfg || data));
           loadApiConfigInputs();
           showToast('Toutes les clés API & Google Drive sont synchronisées !', 'ok');
-        } catch {
-          showToast('Fichier de configuration invalide.', 'err');
-        }
+        } catch { showToast('Fichier de configuration invalide.', 'err'); }
       };
       r.readAsText(f); ev.target.value = '';
     }
