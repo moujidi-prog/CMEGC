@@ -169,6 +169,9 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
+    .mask-box { position: absolute; background: #000; color: #fff; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    #mask-stage .mask-box { cursor: pointer; outline: 2px solid #fbbf24; }
+    #mask-stage.drawing .copy-page { touch-action: none; cursor: crosshair; }
     .stamp-mark {
       position: absolute;
       transform: translate(-50%, -50%);
@@ -264,7 +267,7 @@
       <div class="space-y-3">
         <div>
           <label class="block text-sm font-semibold text-slate-300 mb-1">Email académique</label>
-          <input id="auth-email" type="email" class="inp" placeholder="ex: m.oujidi@ump.ac.ma" value="m.oujidi@ump.ac.ma" />
+          <input id="auth-email" type="email" class="inp" placeholder="prenom.nom@ump.ac.ma" />
         </div>
         <div>
           <label class="block text-sm font-semibold text-slate-300 mb-1">Mot de passe</label>
@@ -274,6 +277,11 @@
               <i id="auth-eye" class="fa-solid fa-eye"></i>
             </button>
           </div>
+        </div>
+        <div id="auth-confirm-box" class="hidden space-y-1">
+          <label class="block text-sm font-semibold text-slate-300">Première connexion : confirmez le mot de passe</label>
+          <input id="auth-pass2" type="password" class="inp" autocomplete="new-password" placeholder="Même mot de passe (8 caractères minimum)" />
+          <p class="text-xs text-amber-300">Notez-le : il est propre à cet appareil et ne peut pas être récupéré.</p>
         </div>
         <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
           <input id="auth-remember" type="checkbox" checked class="accent-emerald-500 w-4 h-4" />
@@ -305,7 +313,7 @@
         </div>
         <div>
           <label class="block text-sm font-semibold text-slate-300 mb-1">Module (sert aussi de dossier Google Drive)</label>
-          <input id="session-module" type="text" class="inp" value="SÉDIMENTOLOGIE" />
+          <input id="session-module" type="text" class="inp" value="" placeholder="ex : Géologie de l'Ingénieur S3" />
         </div>
       </div>
 
@@ -355,7 +363,7 @@
             </button>
           </div>
         </div>
-        <input id="student-search" type="text" class="inp text-sm" placeholder="Rechercher nom ou Apogée..." oninput="renderStudentsList()" />
+        <input id="student-search" type="text" class="inp text-sm" placeholder="Rechercher nom, Apogée ou code copie..." oninput="renderStudentsList()" />
         <div id="students-list" class="space-y-2"></div>
       </aside>
 
@@ -436,11 +444,13 @@
             <div class="min-w-0">
               <p class="font-bold text-base truncate"><i class="fa-solid fa-file-lines text-emerald-400 mr-1.5"></i><span id="active-file-name"></span></p>
               <p class="text-xs text-amber-300">Indice fichier : <span id="active-saved-label"></span></p>
+              <p id="active-mask-status" class="text-xs font-bold"></p>
             </div>
             <div class="flex flex-wrap gap-2">
               <button onclick="openFilePreview()" class="btn-primary text-sm">
                 <i class="fa-solid fa-eye mr-1"></i>Visionner & Tamponner (<span id="active-stamp-count">V / 0</span>)
               </button>
+              <button onclick="openMaskEditor({ student: state.activeIndex })" class="btn-sec text-sm"><i class="fa-solid fa-user-secret mr-1"></i>Masquer le nom</button>
               <button onclick="clearActiveFile()" class="btn-danger text-sm">Effacer</button>
             </div>
           </div>
@@ -481,6 +491,8 @@
           <button id="btn-batch-stop" onclick="stopBatchGrade()" class="hidden btn-danger text-sm"><i class="fa-solid fa-stop mr-1"></i>Arrêter le lot</button>
           <button onclick="pushSessionToCloud()" class="btn-sec text-sm"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>Envoyer → Cloud</button>
           <button onclick="pullSessionFromCloud()" class="btn-sec text-sm"><i class="fa-solid fa-cloud-arrow-down mr-1"></i>Récupérer ← Cloud</button>
+          <button onclick="startMaskQueue()" class="btn-sec text-sm"><i class="fa-solid fa-user-secret mr-1"></i>Masquer les noms</button>
+          <button onclick="exportCodeTable()" class="btn-sec text-sm"><i class="fa-solid fa-key mr-1"></i>Table des codes</button>
           <button onclick="exportCsv()" class="btn-sec text-sm"><i class="fa-solid fa-file-csv mr-1"></i>Export CSV Excel</button>
           <button onclick="exportAllReportsHtml()" class="btn-sec text-sm"><i class="fa-solid fa-file-lines mr-1"></i>Rapport global HTML</button>
           <button onclick="exportSessionJson()" class="btn-sec text-sm"><i class="fa-solid fa-download mr-1"></i>Sauvegarder JSON</button>
@@ -500,6 +512,7 @@
         <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
           <div id="batch-progress-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width:0%"></div>
         </div>
+        <ul id="batch-errors" class="hidden text-xs text-rose-300 space-y-1 max-h-40 overflow-y-auto"></ul>
       </div>
 
       <div class="card overflow-x-auto max-h-[70vh] overflow-y-auto">
@@ -508,6 +521,7 @@
             <tr>
               <th class="py-3.5 px-4 font-bold">Apogée</th>
               <th class="py-3.5 px-4 font-bold">Nom & Prénom</th>
+              <th class="py-3.5 px-4 font-bold">Code copie</th>
               <th class="py-3.5 px-4 font-bold">Statut</th>
               <th class="py-3.5 px-4 font-bold">Note</th>
               <th class="py-3.5 px-4 font-bold">V / 0</th>
@@ -526,17 +540,17 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-sm text-slate-300 mb-1">Note maximale (ex: 20)</label>
-            <input id="cfg-max-score" type="number" step="0.5" class="inp" value="20" />
+            <input id="cfg-max-score" oninput="autosaveBareme()" type="number" step="0.5" class="inp" value="20" />
           </div>
           <div>
             <label class="block text-sm text-slate-300 mb-1">Nb total questions (mode nb justes)</label>
-            <input id="cfg-total-q" type="number" class="inp" value="10" />
+            <input id="cfg-total-q" oninput="autosaveBareme()" type="number" class="inp" value="10" />
           </div>
         </div>
 
         <div>
           <label class="block text-sm text-slate-300 mb-1">Réponses attendues & Barème détaillé de l'examen</label>
-          <textarea id="cfg-bareme-text" rows="8" class="inp text-sm" placeholder="Collez ou extrayez ici le sujet, le corrigé type et le barème..."></textarea>
+          <textarea id="cfg-bareme-text" oninput="autosaveBareme()" rows="8" class="inp text-sm" placeholder="Collez ou extrayez ici le sujet, le corrigé type et le barème..."></textarea>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -568,6 +582,10 @@
           </div>
           <p class="text-xs text-slate-400">Importez 2 à 3 copies déjà corrigées et choisissez leur niveau (Excellent, Moyen, Faible) + note.</p>
           <div id="model-copies-list" class="space-y-2 text-sm"></div>
+          <label class="flex items-start gap-2 text-xs text-slate-300 cursor-pointer pt-2">
+            <input id="cfg-require-mask" type="checkbox" class="accent-emerald-500 w-4 h-4 mt-0.5 shrink-0" onchange="state.requireMask = this.checked; saveState()" />
+            <span>Exiger que le nom soit masqué sur chaque copie avant de l'envoyer à l'IA (recommandé).</span>
+          </label>
         </div>
       </div>
 
@@ -580,12 +598,16 @@
 
         <input id="cfg-supa-url" type="text" class="inp text-sm" placeholder="URL Supabase (https://xxxx.supabase.co)" />
         <input id="cfg-supa-key" type="password" class="inp text-sm" placeholder="Clé Supabase Anon Key" />
-        <input id="cfg-openrouter-key" type="password" class="inp text-sm" placeholder="Clé API OpenRouter (priorité #1)" />
-        <input id="cfg-gemini-key" type="password" class="inp text-sm" placeholder="Clé API Gemini (secours #1 — images + PDF)" />
-        <input id="cfg-github-token" type="password" class="inp text-sm" placeholder="Token GitHub Models (secours #2 — ghp_...)" />
-        <input id="cfg-hf-key" type="password" class="inp text-sm" placeholder="Clé API Hugging Face (secours #3 — hf_...)" />
-        <input id="cfg-groq-key" type="password" class="inp text-sm" placeholder="Clé API Groq (secours #4)" />
-        <input id="cfg-mistral-key" type="password" class="inp text-sm" placeholder="Clé API Mistral (secours #5)" />
+        <input id="cfg-gemini-key" type="password" class="inp text-sm" placeholder="Clé API Gemini (priorité #1 — images + PDF)" />
+        <input id="cfg-openrouter-key" type="password" class="inp text-sm" placeholder="Clé API OpenRouter (secours #1)" />
+        <input id="cfg-hf-key" type="password" class="inp text-sm" placeholder="Clé API Hugging Face (secours #2 — hf_...)" />
+        <input id="cfg-groq-key" type="password" class="inp text-sm" placeholder="Clé API Groq (secours #3)" />
+        <input id="cfg-mistral-key" type="password" class="inp text-sm" placeholder="Clé API Mistral (secours #4)" />
+
+        <label class="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
+          <input id="cfg-allow-logging" type="checkbox" class="accent-emerald-500 w-4 h-4 mt-0.5 shrink-0" />
+          <span>Autoriser OpenRouter à utiliser des services gratuits qui peuvent enregistrer les copies (noms compris). Décoché : seuls les services qui ne collectent pas les données sont utilisés, et OpenRouter peut alors être indisponible.</span>
+        </label>
 
         <div class="border-t border-slate-700/70 pt-3 space-y-2">
           <p class="text-sm font-bold text-amber-300"><i class="fa-brands fa-google-drive mr-1"></i>Google Drive (Dossier auto par module)</p>
@@ -632,12 +654,8 @@
       <button onclick="closePreviewModal()" class="btn-danger !py-1.5 !px-3.5 text-sm !min-h-[40px]">Fermer</button>
     </div>
 
-    <div class="flex-1 overflow-auto bg-slate-900 rounded-xl flex items-center justify-center relative p-2">
-      <div id="preview-stage" class="relative inline-block origin-top-left" onclick="handleStageClick(event)">
-        <img id="preview-img" class="hidden max-w-full rounded-lg select-none" alt="Copie" />
-        <iframe id="preview-iframe" class="hidden w-[90vw] h-[72vh] rounded-lg bg-white"></iframe>
-        <div id="stamps-layer" class="absolute inset-0 pointer-events-none"></div>
-      </div>
+    <div class="flex-1 overflow-auto bg-slate-900 rounded-xl relative p-2">
+      <div id="preview-stage" class="mx-auto space-y-3"></div>
     </div>
 
     <div id="preview-toolbar" class="flex flex-wrap items-center justify-center gap-2">
@@ -656,8 +674,11 @@
       <h3 id="detail-name" class="font-extrabold text-xl"></h3>
       <div>
         <label class="block text-sm text-slate-300 mb-1">Note finale</label>
-        <input id="detail-score" type="number" step="0.25" class="inp" />
+        <input id="detail-score" type="number" step="0.25" min="0" class="inp" oninput="document.getElementById('detail-absent').checked = false" />
       </div>
+      <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
+        <input id="detail-absent" type="checkbox" class="accent-emerald-500 w-4 h-4" />Absent
+      </label>
       <div>
         <label class="block text-sm text-slate-300 mb-1">Commentaire</label>
         <textarea id="detail-feedback" rows="4" class="inp text-sm"></textarea>
@@ -669,16 +690,50 @@
     </div>
   </div>
 
+  <!-- Modale de masquage du nom et du code Apogée -->
+  <div id="mask-modal" class="hidden fixed inset-0 z-[125] bg-slate-950/95 flex flex-col p-3 gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h3 id="mask-title" class="font-bold text-base truncate"></h3>
+        <p id="mask-help" class="text-xs text-amber-300"></p>
+      </div>
+      <button onclick="closeMaskEditor()" class="btn-danger !py-1.5 !px-3.5 text-sm !min-h-[40px]">Fermer</button>
+    </div>
+    <div id="mask-scroll" class="flex-1 overflow-auto bg-slate-900 rounded-xl relative p-2">
+      <div id="mask-stage" class="mx-auto space-y-3 drawing" style="width:min(100%, 900px)"></div>
+    </div>
+    <div class="flex flex-wrap items-center justify-center gap-2">
+      <button id="mask-mode" onclick="toggleMaskMode()" class="btn-sec !py-1.5 !px-3.5 text-sm">Faire défiler</button>
+      <button onclick="undoMask()" class="btn-sec !py-1.5 !px-3.5 text-sm">Retirer la dernière zone</button>
+      <button id="mask-pdf" onclick="downloadMaskedPdf()" class="btn-sec !py-1.5 !px-3.5 text-sm">PDF masqué</button>
+      <button onclick="validateMasks(false)" class="btn-sec !py-1.5 !px-3.5 text-sm">Valider</button>
+      <button onclick="validateMasks(true)" class="btn-primary !py-1.5 !px-3.5 text-sm">Valider et copie suivante</button>
+    </div>
+  </div>
+
+  <!-- Modale de choix (remplacer / ajouter / annuler) -->
+  <div id="choice-modal" class="hidden fixed inset-0 z-[140] bg-slate-950/90 flex items-center justify-center p-4">
+    <div class="card w-full max-w-md p-5 space-y-3">
+      <h3 id="choice-title" class="font-extrabold text-xl"></h3>
+      <p id="choice-text" class="text-sm text-slate-300"></p>
+      <input id="choice-input" type="password" autocomplete="off" class="hidden inp" />
+      <div id="choice-buttons" class="flex flex-col gap-2"></div>
+    </div>
+  </div>
+
   <script>
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
-    const OWNER_EMAIL = 'm.oujidi@ump.ac.ma';
     let currentTeacherEmail = '';
     let state = {
       sessionName: 'EXAMEN 2026',
-      moduleName: 'SÉDIMENTOLOGIE',
+      moduleName: '',
+      moduleConfirmed: false,
+      examId: '',
+      requireMask: true,
+      maskTemplate: [],
       gradingMode: 'bareme',
       maxScore: 20,
       totalQuestions: 10,
@@ -689,6 +744,8 @@
       examSubjectFiles: [],
       examRefFiles: []
     };
+    const DEFAULT_STATE = structuredClone(state);
+    let batchRunning = false;
     let previewScale = 1;
     let activeStampTool = 'V';
     let detailEditIndex = -1;
@@ -716,6 +773,71 @@
       document.getElementById('loading-text').textContent = text;
       el.style.display = 'flex';
     }
+    // Affiche plusieurs choix et renvoie la valeur choisie (null = annuler).
+    function askChoice(title, text, choices) {
+      return new Promise(resolve => {
+        const modal = document.getElementById('choice-modal');
+        document.getElementById('choice-input').classList.add('hidden');
+        document.getElementById('choice-title').textContent = title;
+        document.getElementById('choice-text').textContent = text;
+        const box = document.getElementById('choice-buttons');
+        box.innerHTML = '';
+        [...choices, { label: 'Annuler', value: null, cls: 'btn-sec' }].forEach(c => {
+          const b = document.createElement('button');
+          b.className = (c.cls || 'btn-primary') + ' text-sm w-full';
+          b.textContent = c.label;
+          b.addEventListener('click', () => { modal.classList.add('hidden'); resolve(c.value); });
+          box.appendChild(b);
+        });
+        modal.classList.remove('hidden');
+      });
+    }
+    async function askSecret(title, text) {
+      const input = document.getElementById('choice-input');
+      const answer = askChoice(title, text, [{ label: 'Continuer', value: true }]);
+      input.value = ''; input.classList.remove('hidden'); input.focus();
+      const ok = await answer;
+      const value = input.value;
+      input.value = ''; input.classList.add('hidden');
+      return ok ? value : null;
+    }
+    async function configAesKey(secret, salt) {
+      return crypto.subtle.importKey('raw', await deriveBits(secret, salt), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    }
+    // Les clés API ne quittent jamais l'appareil en clair : elles sont chiffrées avec un code choisi par l'enseignant.
+    async function buildEncryptedConfig() {
+      const secret = await askSecret('Protéger vos clés API', 'Choisissez un code d\'au moins 8 caractères. Il sera demandé sur l\'autre appareil. Ne l\'envoyez pas avec la configuration.');
+      if (secret == null) return null;
+      if (secret.length < 8) { showToast('Code trop court : 8 caractères minimum.', 'err'); return null; }
+      const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+      const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await configAesKey(secret, salt), new TextEncoder().encode(JSON.stringify(getCfg())));
+      return JSON.stringify({ type: 'CMEGC_API_CONFIG_ENC', salt: b64(salt), iv: b64(iv), data: b64(data) });
+    }
+    // Lit une configuration chiffrée, ou une ancienne configuration en clair. Renvoie false si annulé.
+    async function applyConfigText(txt) {
+      const parsed = JSON.parse(txt);
+      let cfg = parsed.cfg || parsed;
+      if (parsed.type === 'CMEGC_API_CONFIG_ENC') {
+        const secret = await askSecret('Code de la configuration', 'Entrez le code choisi sur l\'autre appareil.');
+        if (secret == null) return false;
+        try {
+          const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(parsed.iv) }, await configAesKey(secret, unb64(parsed.salt)), unb64(parsed.data));
+          cfg = JSON.parse(new TextDecoder().decode(plain));
+        } catch { throw new Error('code incorrect ou texte incomplet'); }
+      }
+      localStorage.setItem(getCfgKey(), JSON.stringify(cfg));
+      loadApiConfigInputs();
+      return true;
+    }
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(r.error || new Error('Lecture impossible'));
+        r.readAsDataURL(file);
+      });
+    }
+    function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
     function hideLoading() {
       document.getElementById('loading-overlay').style.display = 'none';
     }
@@ -734,7 +856,7 @@
       eye.className = isPass ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
     }
     function getCurrentTeacherEmail() {
-      return (currentTeacherEmail || localStorage.getItem('cmegc_active_email') || OWNER_EMAIL).toLowerCase();
+      return (currentTeacherEmail || localStorage.getItem('cmegc_active_email') || '').toLowerCase();
     }
     function getCfgKey() { return 'cmegc_cfg_v3__' + getCurrentTeacherEmail(); }
     function getStateKey() { return 'cmegc_exam_v4__' + getCurrentTeacherEmail(); }
@@ -748,23 +870,62 @@
     }
 
     // --- Auth & Session ---
-    function handleLogin() {
+    document.getElementById('auth-email').value = localStorage.getItem('cmegc_active_email') || '';
+    document.getElementById('auth-email').addEventListener('input', () => document.getElementById('auth-confirm-box').classList.add('hidden'));
+    const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+    const unb64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+    async function deriveBits(secret, salt) {
+      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveBits']);
+      return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 310000 }, key, 256);
+    }
+    function passKey(email) { return 'cmegc_pass_v1__' + email; }
+    function resetMemoryState() { state = structuredClone(DEFAULT_STATE); gdriveAccessToken = null; }
+    async function handleLogin() {
       const email = (document.getElementById('auth-email').value || '').trim().toLowerCase();
+      const pass = document.getElementById('auth-pass').value;
       if (!email) return showToast('Entrez votre email académique.', 'err');
+      if (!pass) return showToast('Entrez votre mot de passe.', 'err');
+      try {
+        const saved = JSON.parse(localStorage.getItem(passKey(email)) || 'null');
+        if (saved) {
+          if (b64(await deriveBits(pass, unb64(saved.salt))) !== saved.hash) return showToast('Mot de passe incorrect.', 'err');
+        } else {
+          const box = document.getElementById('auth-confirm-box');
+          const again = document.getElementById('auth-pass2');
+          if (box.classList.contains('hidden')) {
+            box.classList.remove('hidden'); again.value = ''; again.focus();
+            return showToast('Aucun mot de passe sur cet appareil pour ce compte : confirmez-le pour le créer.', 'info');
+          }
+          if (pass.length < 8) return showToast('Choisissez au moins 8 caractères.', 'err');
+          if (pass !== again.value) return showToast('Les deux mots de passe sont différents.', 'err');
+          const salt = crypto.getRandomValues(new Uint8Array(16));
+          localStorage.setItem(passKey(email), JSON.stringify({ salt: b64(salt), hash: b64(await deriveBits(pass, salt)) }));
+        }
+      } catch (e) { return showToast('Connexion impossible : ' + e.message, 'err'); }
+      document.getElementById('auth-pass').value = ''; document.getElementById('auth-pass2').value = '';
+      document.getElementById('auth-confirm-box').classList.add('hidden');
+      openAccount(email);
+    }
+    function openAccount(email) {
+      resetMemoryState();
       currentTeacherEmail = email;
-      if (document.getElementById('auth-remember').checked) {
-        localStorage.setItem('cmegc_active_email', email);
-      }
+      if (document.getElementById('auth-remember').checked) localStorage.setItem('cmegc_active_email', email);
+      else localStorage.removeItem('cmegc_active_email');
       loadState();
       document.getElementById('session-teacher-label').textContent = email;
       document.getElementById('session-name').value = state.sessionName || 'EXAMEN 2026';
-      document.getElementById('session-module').value = state.moduleName || 'SÉDIMENTOLOGIE';
+      // L'ancienne valeur par défaut n'est jamais reprise sans confirmation de l'enseignant.
+      const oldDefault = !state.moduleConfirmed && state.moduleName === 'SÉDIMENTOLOGIE';
+      document.getElementById('session-module').value = oldDefault ? '' : (state.moduleName || '');
       document.getElementById('auth-screen').classList.add('hidden');
       document.getElementById('session-screen').classList.remove('hidden');
     }
     function enterApp() {
+      const moduleInput = document.getElementById('session-module').value.trim();
+      if (!moduleInput) { showToast('Indiquez le nom du module : il est transmis à l\'IA.', 'err'); return; }
       state.sessionName = (document.getElementById('session-name').value || 'EXAMEN 2026').trim();
-      state.moduleName = (document.getElementById('session-module').value || 'SÉDIMENTOLOGIE').trim();
+      state.moduleName = moduleInput;
+      state.moduleConfirmed = true;
       saveState();
       document.getElementById('hdr-module').textContent = '· ' + state.moduleName;
       document.getElementById('hdr-session').textContent = state.sessionName;
@@ -780,8 +941,15 @@
       renderStudentsList();
       renderActiveStudent();
       renderNotesTable();
+      hydrateExamFiles().then(renderExamFilesStatus);
+      hydrateModelCopiesMedia().then(renderModelCopies);
     }
     function logout() {
+      if (batchRunning) return showToast('Arrêtez d\'abord la correction par lot.', 'err');
+      if (!document.getElementById('app-screen').classList.contains('hidden')) saveState();
+      resetMemoryState();
+      currentTeacherEmail = '';
+      loadApiConfigInputs(true);
       document.getElementById('app-screen').classList.add('hidden');
       document.getElementById('session-screen').classList.add('hidden');
       document.getElementById('auth-screen').classList.remove('hidden');
@@ -838,11 +1006,12 @@
       } catch (e) { console.warn('IndexedDB get error:', e); return null; }
     }
     function mediaKeyFor(student) {
-      return `${getCurrentTeacherEmail()}__${sanitizeFileName(student.code || student.name)}`;
+      // examId vide = examen créé avant cette version : on garde l'ancienne clé pour retrouver ses copies.
+      const exam = state.examId ? `exam_${state.examId}__` : '';
+      return `${getCurrentTeacherEmail()}__${exam}${sanitizeFileName(student.code || student.name)}`;
     }
-    function modelMediaKeyFor(idx) {
-      return `${getCurrentTeacherEmail()}__model_copy_${idx}`;
-    }
+    function modelMediaKeyFor(m) { return `${getCurrentTeacherEmail()}__model_${m.id}`; }
+    function examFileMediaKeyFor(f) { return `${getCurrentTeacherEmail()}__examfile_${f.id}`; }
     async function persistStudentMedia(student) {
       if (!student) return;
       await idbSet(mediaKeyFor(student), {
@@ -860,22 +1029,67 @@
         }
       }
     }
-    async function persistModelCopyMedia(idx, dataUrl) {
-      await idbSet(modelMediaKeyFor(idx), { dataUrl: dataUrl || '' });
+    async function persistModelCopyMedia(m) {
+      if (!m.id) m.id = newId();
+      await idbSet(modelMediaKeyFor(m), { dataUrl: m.dataUrl || '' });
     }
     async function hydrateModelCopiesMedia() {
-      for (let i = 0; i < (state.modelCopies || []).length; i++) {
-        const m = state.modelCopies[i];
-        if (!m.dataUrl) {
-          const saved = await idbGet(modelMediaKeyFor(i));
+      for (const m of state.modelCopies || []) {
+        // Sans id : ancien modèle rangé par position, son image peut être celle d'un autre. À réimporter.
+        if (!m.dataUrl && m.id) {
+          const saved = await idbGet(modelMediaKeyFor(m));
           if (saved && saved.dataUrl) m.dataUrl = saved.dataUrl;
         }
       }
     }
+    async function persistExamFile(f) {
+      if (!f.id) f.id = newId();
+      await idbSet(examFileMediaKeyFor(f), { dataUrl: f.dataUrl || '' });
+    }
+    async function hydrateExamFiles() {
+      for (const f of [...(state.examSubjectFiles || []), ...(state.examRefFiles || [])]) {
+        if (!f.dataUrl && f.id) {
+          const saved = await idbGet(examFileMediaKeyFor(f));
+          if (saved && saved.dataUrl) f.dataUrl = saved.dataUrl;
+        }
+      }
+    }
+    // Répare les états enregistrés par l'ancienne version : « corrigé » sans note, ou 0 issu d'une réponse IA illisible.
+    function normalizeState() {
+      ensureAnonCodes();
+      let fixed = 0;
+      (state.students || []).forEach(s => {
+        if (s.status !== 'CORRIGE') return;
+        const noScore = s.score == null || !Number.isFinite(Number(s.score));
+        const c = s.aiCounts || {};
+        const fakeZero = s.gradedBy === 'IA' && Number(s.score) === 0 && s.aiCounts && !c.checked && !c.nbV && !c.nb0;
+        if (noScore || fakeZero) { s.status = 'NON_CORRIGE'; s.score = null; s.gradedBy = ''; s.feedback = ''; fixed++; }
+      });
+      if (fixed) showToast(`${fixed} copie(s) sans note fiable remise(s) en « non corrigé ».`, 'info');
+    }
+    // État reçu du Cloud ou d'un fichier : mêmes clés d'examen, et médias inclus enregistrés sur cet appareil.
+    async function adoptState(incoming) {
+      state = Object.assign(state, incoming);
+      state.examId = incoming.examId || '';
+      normalizeState();
+      try {
+        for (const s of state.students || []) if (s.coverDataUrl || (s.scannedPages && s.scannedPages.length)) await persistStudentMedia(s);
+        for (const m of state.modelCopies || []) if (m.dataUrl && m.id) await persistModelCopyMedia(m);
+        for (const f of [...(state.examSubjectFiles || []), ...(state.examRefFiles || [])]) if (f.dataUrl) await persistExamFile(f);
+      } catch (e) { showToast('Copies non enregistrées sur cet appareil : ' + e.message, 'err'); }
+      saveState();
+    }
 
     function saveState() {
+      ensureAnonCodes();
+      if (!currentTeacherEmail) return; // personne n'est connecté : ne rien écraser
       try {
-        const lightState = {
+        localStorage.setItem(getStateKey(), JSON.stringify(getLightState()));
+      } catch { showToast('Enregistrement impossible : mémoire du navigateur pleine. Faites « Sauvegarder JSON ».', 'err'); }
+    }
+    // État sans les images : notes, barème, réglages.
+    function getLightState() {
+      return {
           ...state,
           students: (state.students || []).map(s => {
             const copy = { ...s };
@@ -884,16 +1098,14 @@
             return copy;
           }),
           modelCopies: (state.modelCopies || []).map(m => ({ ...m, dataUrl: '' })),
-          examSubjectFiles: (state.examSubjectFiles || []).map(f => ({ name: f.name, maxPages: f.maxPages })),
-          examRefFiles: (state.examRefFiles || []).map(f => ({ name: f.name, maxPages: f.maxPages }))
-        };
-        localStorage.setItem(getStateKey(), JSON.stringify(lightState));
-      } catch { console.warn('Quota localStorage atteint.'); }
+          examSubjectFiles: (state.examSubjectFiles || []).map(f => ({ id: f.id, name: f.name, maxPages: f.maxPages })),
+          examRefFiles: (state.examRefFiles || []).map(f => ({ id: f.id, name: f.name, maxPages: f.maxPages }))
+      };
     }
     function loadState() {
       try {
         const raw = localStorage.getItem(getStateKey());
-        if (raw) state = Object.assign(state, JSON.parse(raw));
+        if (raw) { state = Object.assign(state, JSON.parse(raw)); normalizeState(); }
       } catch {}
     }
 
@@ -901,7 +1113,7 @@
     function handleExcelImport(ev) {
       const f = ev.target.files[0]; if (!f) return;
       const r = new FileReader();
-      r.onload = () => {
+      r.onload = async () => {
         try {
           const wb = XLSX.read(new Uint8Array(r.result), { type: 'array' });
           const sheet = wb.Sheets[wb.SheetNames[0]];
@@ -915,7 +1127,7 @@
             if (!c0 && !c1) continue;
             if (i === 0 && /apog|code|nom|name/i.test(c0 + ' ' + c1)) continue;
             list.push({
-              code: c1 ? c0 : `E${i + 1}`,
+              code: c1 && c0 ? c0 : `E${i + 1}`,
               name: c1 ? c1 : c0,
               status: 'NON_CORRIGE',
               score: null,
@@ -926,13 +1138,36 @@
             });
           }
           if (!list.length) return showToast('Aucun étudiant trouvé dans ce fichier.', 'err');
-          state.students = list;
-          state.activeIndex = 0;
+          let added = list.length;
+          if (state.students.length) {
+            const choice = await askChoice('Importer une liste',
+              `Une liste de ${state.students.length} étudiants est déjà ouverte pour « ${state.moduleName} ».`, [
+                { label: 'Même examen : ajouter les nouveaux, garder notes et copies', value: 'merge' },
+                { label: 'Nouvel examen : repartir sans notes ni copies', value: 'new', cls: 'btn-danger' }
+              ]);
+            if (!choice) return;
+            if (choice === 'merge') {
+              const autoCode = c => /^E\d+$/.test(c);
+              const key = x => sanitizeFileName(x.name).toLowerCase();
+              const fresh = list.filter(n => !state.students.some(o => autoCode(n.code) ? key(o) === key(n) : o.code === n.code));
+              added = fresh.length;
+              const used = new Set(state.students.map(o => o.code));
+              fresh.forEach(n => {
+                if (autoCode(n.code)) { let k = state.students.length + 1; while (used.has('E' + k)) k++; n.code = 'E' + k; }
+                used.add(n.code); state.students.push(n);
+              });
+            } else {
+              state.students = list; state.activeIndex = 0; state.examId = newId();
+              showToast('Nouvel examen : vérifiez le module, le barème et les copies modèles.', 'info');
+            }
+          } else {
+            state.students = list; state.activeIndex = 0; state.examId = newId();
+          }
           saveState();
           renderStudentsList();
           renderActiveStudent();
           renderNotesTable();
-          showToast(`${list.length} étudiants importés !`, 'ok');
+          showToast(`${added} étudiant(s) importé(s) !`, 'ok');
         } catch (e) { showToast('Erreur Excel : ' + e.message, 'err'); }
       };
       r.readAsArrayBuffer(f);
@@ -952,7 +1187,7 @@
       document.getElementById('students-count').textContent = state.students.length;
       document.getElementById('empty-students-cta').classList.toggle('hidden', state.students.length > 0);
       listEl.innerHTML = state.students.map((s, i) => {
-        if (q && !`${s.name} ${s.code}`.toLowerCase().includes(q)) return '';
+        if (q && !`${s.name} ${s.code} ${s.anonCode || ''}`.toLowerCase().includes(q)) return '';
         const activeCls = i === state.activeIndex ? 'active' : '';
         const dot = s.status === 'CORRIGE' ? 'text-emerald-400' : (s.status === 'ABS' ? 'text-rose-400' : 'text-slate-500');
         return `<div class="student-item ${activeCls} flex items-center justify-between gap-2" onclick="selectStudent(${i})">
@@ -1026,7 +1261,13 @@
       if (s.coverDataUrl || s.fileName) {
         fileBox.classList.remove('hidden');
         document.getElementById('active-file-name').textContent = s.fileName || `${sanitizeFileName(s.name)}_NC`;
-        document.getElementById('active-saved-label').textContent = `${sanitizeFileName(s.name)}_NC.pdf`;
+        const maskEl = document.getElementById('active-mask-status');
+        const masked = isMaskChecked(s);
+        maskEl.textContent = `Code copie : ${s.anonCode} · ${masked ? 'nom masqué' : 'nom non masqué'}`;
+        maskEl.classList.toggle('text-emerald-400', masked); maskEl.classList.toggle('text-rose-300', !masked);
+        const nbScans = (s.scannedPages || []).length;
+        document.getElementById('active-saved-label').textContent = `${sanitizeFileName(s.name)}_NC.pdf` +
+          (isPdfUrl(s.coverDataUrl) && nbScans ? ` · seront notés : le PDF + ${nbScans} page(s) image` : '');
         const st = s.stamps || [];
         document.getElementById('active-stamp-count').textContent = `${st.filter(x => x.type === 'V').length} V / ${st.filter(x => x.type === '0').length} 0`;
       } else {
@@ -1042,7 +1283,222 @@
       }
     }
 
+    // --- Anonymat : code de copie et masquage ---
+    // Code tiré au hasard, sans lien avec le nom ni l'Apogée. Le lien code ↔ étudiant reste dans la liste de l'enseignant.
+    function ensureAnonCodes() {
+      const used = new Set((state.students || []).map(s => s.anonCode).filter(Boolean));
+      const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      (state.students || []).forEach(s => {
+        if (s.anonCode) return;
+        let code;
+        do { code = 'C-' + Array.from(crypto.getRandomValues(new Uint8Array(4)), b => letters[b % 32]).join(''); } while (used.has(code));
+        used.add(code); s.anonCode = code;
+      });
+    }
+    function exportCodeTable() {
+      if (!state.students.length) return showToast('Aucun étudiant dans la liste.', 'info');
+      const lines = ['Code_copie;Apogee;Nom', ...state.students.map(s => [s.anonCode, csvCell(s.code), csvCell(s.name)].join(';'))];
+      downloadTextFile(`codes_copies_${sanitizeFileName(state.moduleName)}.csv`, '\uFEFF' + lines.join('\n'), 'text/csv;charset=utf-8');
+      showToast('Table des codes exportée. Gardez-la pour vous : elle relie chaque code à un nom.', 'ok');
+    }
+    // Empreinte de la copie : si une page est ajoutée, retirée ou remplacée, le masquage doit être revérifié.
+    function copyFingerprint(inputs) {
+      let h = 2166136261;
+      for (const d of inputs) { for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d.charCodeAt(i), 16777619); h = Math.imul(h ^ 10, 16777619); }
+      return `${inputs.length}-${(h >>> 0).toString(36)}`;
+    }
+    const inputsOf = target => target.status ? getGradingInputs(target) : (target.dataUrl ? [target.dataUrl] : []);
+    function isMaskChecked(target) {
+      const inputs = inputsOf(target);
+      return !!target.maskCheck && inputs.length > 0 && target.maskCheck === copyFingerprint(inputs);
+    }
+    // Pages d'une copie, avec une clé stable : « pdf-1 » (page du PDF) ou « img-0 » (page image).
+    async function renderCopyPages(inputs, label, maxPdfPages = 6) {
+      const pages = [];
+      let img = 0;
+      pages.missing = [];
+      for (const item of inputs) {
+        if (isPdfUrl(item)) {
+          const list = await pdfDataUrlToImages(item, maxPdfPages, label);
+          if (list.totalPages > list.length) pages.missing.push(`pages ${list.length + 1} à ${list.totalPages} du PDF non lues`);
+          list.forEach((src, i) => pages.push({ key: `pdf-${i + 1}`, src }));
+        } else pages.push({ key: `img-${img++}`, src: item });
+      }
+      return pages;
+    }
+    // Dessine les zones noires dans l'image elle-même : le nom n'existe plus dans ce qui est envoyé.
+    // Chaque image est recréée, ce qui retire aussi les informations cachées du fichier photo.
+    async function burnMasks(pages, masks, code) {
+      const out = [];
+      for (const p of pages) {
+        const im = new Image();
+        await new Promise((res, rej) => { im.onload = res; im.onerror = () => rej(new Error('page illisible')); im.src = p.src; });
+        const c = document.createElement('canvas');
+        c.width = im.naturalWidth; c.height = im.naturalHeight;
+        const g = c.getContext('2d');
+        g.drawImage(im, 0, 0);
+        (masks || []).filter(m => m.page === p.key).forEach(m => {
+          const x = Math.floor(m.x / 100 * c.width), y = Math.floor(m.y / 100 * c.height);
+          const w = Math.ceil(m.w / 100 * c.width) + 1, h = Math.ceil(m.h / 100 * c.height) + 1;
+          g.fillStyle = '#000'; g.fillRect(x, y, w, h);
+          if (!code) return;
+          g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.font = `bold ${Math.max(8, Math.min(h * 0.6, w / (code.length * 0.7), 40))}px sans-serif`;
+          g.fillText(code, x + w / 2, y + h / 2, w);
+        });
+        out.push(c.toDataURL('image/jpeg', 0.85));
+      }
+      return out;
+    }
+    function maskBoxesHtml(masks, pageKey, code, removable) {
+      return (masks || []).map((m, i) => m.page !== pageKey ? '' :
+        `<div class="mask-box" ${removable ? `data-mask="${i}"` : ''} style="left:${m.x}%;top:${m.y}%;width:${m.w}%;height:${m.h}%">${code || ''}</div>`).join('');
+    }
+
+    let maskEdit = null; // { target, kind, code, pages, masks, suggested }
+    async function openMaskEditor(ref) {
+      const isModel = ref.model != null;
+      const target = isModel ? state.modelCopies[ref.model] : state.students[ref.student];
+      if (!target) return;
+      if (isModel) await hydrateModelCopiesMedia(); else await hydrateStudentMedia(target);
+      const inputs = inputsOf(target);
+      if (!inputs.length) return showToast('Aucune copie à masquer.', 'info');
+      showLoading('Ouverture de la copie...');
+      try {
+        const pages = await renderCopyPages(inputs, target.fileName || target.name, 40);
+        const known = (target.masks || []).filter(m => pages.some(p => p.key === m.page));
+        const suggested = !known.length && !isMaskChecked(target) && (state.maskTemplate || []).length > 0;
+        const masks = suggested
+          ? state.maskTemplate.filter(t => pages[t.index]).map(t => ({ page: pages[t.index].key, x: t.x, y: t.y, w: t.w, h: t.h }))
+          : known.map(m => ({ ...m }));
+        maskEdit = { target, kind: isModel ? 'model' : 'student', code: isModel ? '' : target.anonCode, pages, masks, suggested };
+        const stage = document.getElementById('mask-stage');
+        stage.innerHTML = '';
+        pages.forEach((p, i) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'relative copy-page'; wrap.dataset.page = p.key;
+          const im = document.createElement('img');
+          im.src = p.src; im.alt = `Page ${i + 1}`; im.draggable = false; im.className = 'w-full block rounded-lg select-none pointer-events-none';
+          const layer = document.createElement('div');
+          layer.className = 'mask-layer absolute inset-0';
+          wrap.append(im, layer);
+          wrap.addEventListener('pointerdown', ev => startMaskDraw(ev, wrap));
+          stage.appendChild(wrap);
+        });
+        document.getElementById('mask-title').textContent = isModel ? `Copie modèle : ${target.name}` : `${target.name} · code ${target.anonCode} · ${pages.length} page(s)`;
+        document.getElementById('mask-help').textContent = suggested
+          ? 'Zones reprises de la copie précédente : vérifiez qu\'elles couvrent bien le nom et le code Apogée, sur toutes les pages.'
+          : 'Tracez un rectangle sur le nom et le code Apogée, sur toutes les pages. Touchez une zone pour la retirer.';
+        setMaskDrawing(true);
+        document.getElementById('mask-modal').classList.remove('hidden');
+        document.getElementById('mask-scroll').scrollTop = 0;
+        renderMasks();
+      } catch (e) { showToast('Copie illisible : ' + ((e && e.message) || e), 'err'); }
+      finally { hideLoading(); }
+    }
+    function closeMaskEditor() {
+      maskEdit = null;
+      document.getElementById('mask-modal').classList.add('hidden');
+      document.getElementById('mask-stage').innerHTML = '';
+      renderActiveStudent(); renderModelCopies();
+    }
+    function setMaskDrawing(on) {
+      document.getElementById('mask-stage').classList.toggle('drawing', on);
+      document.getElementById('mask-mode').textContent = on ? 'Faire défiler' : 'Tracer une zone';
+    }
+    function toggleMaskMode() { setMaskDrawing(!document.getElementById('mask-stage').classList.contains('drawing')); }
+    function renderMasks() {
+      if (!maskEdit) return;
+      document.querySelectorAll('#mask-stage .copy-page').forEach(w => {
+        w.querySelector('.mask-layer').innerHTML = maskBoxesHtml(maskEdit.masks, w.dataset.page, maskEdit.code, true);
+      });
+    }
+    function startMaskDraw(ev, wrap) {
+      if (!maskEdit || (ev.button != null && ev.button > 0)) return;
+      const hit = ev.target.closest('[data-mask]');
+      const drawing = document.getElementById('mask-stage').classList.contains('drawing');
+      if (!drawing && !hit) return;
+      if (drawing) ev.preventDefault();
+      const rect = wrap.getBoundingClientRect();
+      const pos = e => ({
+        x: Math.max(0, Math.min(100, (e.clientX - rect.left) / rect.width * 100)),
+        y: Math.max(0, Math.min(100, (e.clientY - rect.top) / rect.height * 100))
+      });
+      const a = pos(ev);
+      const box = b => ({ page: wrap.dataset.page, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
+      const ghost = document.createElement('div');
+      ghost.className = 'mask-box'; ghost.style.opacity = '.6'; ghost.style.pointerEvents = 'none';
+      if (drawing) wrap.appendChild(ghost);
+      const move = e => { const r = box(pos(e)); Object.assign(ghost.style, { left: r.x + '%', top: r.y + '%', width: r.w + '%', height: r.h + '%' }); };
+      const stop = () => { ghost.remove(); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', stop); };
+      const up = e => {
+        stop();
+        if (!maskEdit) return;
+        const r = box(pos(e));
+        if (drawing && r.w > 1 && r.h > 0.5) maskEdit.masks.push(r);
+        else if (hit && r.w <= 1 && r.h <= 1) maskEdit.masks.splice(Number(hit.dataset.mask), 1);
+        renderMasks();
+      };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', stop);
+    }
+    function undoMask() { if (maskEdit) { maskEdit.masks.pop(); renderMasks(); } }
+    async function validateMasks(next) {
+      if (!maskEdit) return;
+      const { target, masks, pages, kind } = maskEdit;
+      if (!masks.length && !await askChoice('Aucune zone masquée', 'Confirmez que ni le nom ni le code Apogée ne sont visibles sur cette copie.', [{ label: 'Rien à masquer sur cette copie', value: true }])) return;
+      target.masks = masks;
+      target.maskCheck = copyFingerprint(inputsOf(target));
+      // La même zone est proposée pour la copie suivante, sans être validée à la place de l'enseignant.
+      if (kind === 'student' && masks.length) state.maskTemplate = masks.map(m => ({ index: pages.findIndex(p => p.key === m.page), x: m.x, y: m.y, w: m.w, h: m.h }));
+      saveState();
+      closeMaskEditor();
+      if (next) await startMaskQueue(); else showToast('Masquage validé.', 'ok');
+    }
+    async function downloadMaskedPdf() {
+      if (!maskEdit) return;
+      const { pages, masks, code } = maskEdit;
+      showLoading('Création du PDF masqué...');
+      try {
+        const { blob } = await generatePdfFromPages(await burnMasks(pages, masks, code));
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = `${code || 'copie_modele'}.pdf`; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (e) { showToast('PDF non créé : ' + e.message, 'err'); }
+      finally { hideLoading(); }
+    }
+    // Copies présentes sur cet appareil dont le masquage reste à vérifier.
+    async function findUnmasked() {
+      const list = [];
+      await hydrateModelCopiesMedia();
+      state.modelCopies.forEach((m, i) => { if (m.dataUrl && !isMaskChecked(m)) list.push({ model: i }); });
+      for (const [i, s] of state.students.entries()) {
+        if (s.status === 'ABS') continue;
+        await hydrateStudentMedia(s);
+        if (getGradingInputs(s).length && !isMaskChecked(s)) list.push({ student: i });
+      }
+      return list;
+    }
+    async function startMaskQueue() {
+      const list = await findUnmasked();
+      if (!list.length) return showToast('Toutes les copies présentes sont masquées et vérifiées.', 'ok');
+      showToast(`${list.length} copie(s) à masquer ou à vérifier.`, 'info');
+      await openMaskEditor(list[0]);
+    }
+
     // --- Compression & PDF ---
+    function isPdfUrl(d) { return !!d && d.startsWith('data:application/pdf'); }
+    // Tout ce qui sera noté pour un étudiant : le PDF, puis les pages images.
+    function getGradingInputs(s) {
+      const pages = s.scannedPages || [];
+      if (isPdfUrl(s.coverDataUrl)) return [s.coverDataUrl, ...pages];
+      return pages.length ? pages : (s.coverDataUrl ? [s.coverDataUrl] : []);
+    }
+    // L'aperçu suit la première page restante : une page supprimée ne doit plus être notée.
+    function syncCoverWithPages(s) {
+      if (isPdfUrl(s.coverDataUrl)) return;
+      s.coverDataUrl = (s.scannedPages && s.scannedPages[0]) || null;
+      if (!s.coverDataUrl) s.fileName = '';
+    }
     function compressImageFile(file, maxWidth = 1400, quality = 0.72) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -1091,7 +1547,24 @@
         await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
         imgs.push(canvas.toDataURL('image/jpeg', 0.72));
       }
+      imgs.totalPages = pdf.numPages;
       return imgs;
+    }
+    // Assemble les pages deux par deux, sans réduire leur taille, pour limiter le nombre d'images envoyées.
+    async function pairPages(pages) {
+      const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image illisible')); i.src = src; });
+      const out = [];
+      for (let i = 0; i < pages.length; i += 2) {
+        if (!pages[i + 1]) { out.push(pages[i]); continue; }
+        const [a, b] = [await load(pages[i]), await load(pages[i + 1])];
+        const c = document.createElement('canvas');
+        c.width = a.width + b.width; c.height = Math.max(a.height, b.height);
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(a, 0, 0); g.drawImage(b, a.width, 0);
+        out.push(c.toDataURL('image/jpeg', 0.72));
+      }
+      return out;
     }
     async function prepareImagesForAI(fileEntries, defaultMax = 4) {
       const out = [];
@@ -1124,64 +1597,134 @@
       const nb0Match = cleaned.match(/["']?nb_0["']?\s*[:=]\s*([0-9]+(?:[.,][0-9]+)?)/i);
       return {
         score: scoreMatch ? Number(scoreMatch[1].replace(',', '.')) : null,
-        nb_v: nbVMatch ? Number(nbVMatch[1].replace(',', '.')) : 0,
-        nb_0: nb0Match ? Number(nb0Match[1].replace(',', '.')) : 0,
+        nb_v: nbVMatch ? Number(nbVMatch[1].replace(',', '.')) : null,
+        nb_0: nb0Match ? Number(nb0Match[1].replace(',', '.')) : null,
         niveau: '',
         detail_q: '',
         comment: cleaned.slice(0, 350)
       };
     }
 
+    // Nombre écrit 13.5, "13,5" ou "13,5/20" ; null si ce n'est pas un nombre ou si l'échelle est différente.
+    function toNumber(v, max) {
+      if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+      const m = String(v ?? '').trim().match(/^(\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+(?:[.,]\d+)?))?$/);
+      if (!m || (m[2] && Number(m[2].replace(',', '.')) !== Number(max))) return null;
+      return Number(m[1].replace(',', '.'));
+    }
+    // Renvoie une note exploitable, ou lève une erreur : jamais de 0 par défaut.
+    function readAiGrade(text) {
+      const parsed = safeParseAiJson(text);
+      const maxScore = Number(state.maxScore) || 20, totalQ = Number(state.totalQuestions) || 10;
+      const nbV = toNumber(parsed.nb_v, totalQ), nb0 = toNumber(parsed.nb_0, totalQ);
+      let score;
+      if (state.gradingMode === 'count') {
+        if (nbV == null || nbV < 0 || nbV > totalQ) throw new Error('réponse IA sans nombre de réponses justes exploitable');
+        score = Math.round((nbV / totalQ) * maxScore * 4) / 4;
+      } else {
+        score = toNumber(parsed.score, maxScore);
+        if (score == null || score < 0 || score > maxScore) throw new Error('réponse IA sans note exploitable');
+      }
+      return { parsed, score, nbV: nbV ?? 0, nb0: nb0 ?? 0 };
+    }
+
     // --- Synchronisation Cloud Supabase ---
+    function getCloudSessionId() {
+      return `${getCurrentTeacherEmail()}__${sanitizeFileName(state.sessionName)}__${sanitizeFileName(state.moduleName)}`;
+    }
+    async function cloudSave(cfg, id, data, ms = 60000) {
+      const res = await fetchWithTimeout(`${cfg.supaUrl.replace(/\/$/, '')}/rest/v1/cmegc_sessions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + cfg.supaKey,
+          'apikey': cfg.supaKey,
+          'Prefer': 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          id, email: getCurrentTeacherEmail(), session_name: state.sessionName, module_name: state.moduleName,
+          data, updated_at: new Date().toISOString()
+        })
+      }, ms);
+      if (!res.ok) throw new Error(`HTTP ${res.status} (vérifiez que la table "cmegc_sessions" existe)`);
+    }
+    async function cloudLoad(cfg, id, ms = 60000) {
+      const res = await fetchWithTimeout(`${cfg.supaUrl.replace(/\/$/, '')}/rest/v1/cmegc_sessions?id=eq.${encodeURIComponent(id)}&select=data`, {
+        headers: { 'Authorization': 'Bearer ' + cfg.supaKey, 'apikey': cfg.supaKey }
+      }, ms);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rows = await res.json();
+      return rows && rows.length ? rows[0].data : null;
+    }
+    const studentCloudKey = s => `copie_${sanitizeFileName(s.code || s.name)}`;
+    const allExamFiles = () => [...(state.examSubjectFiles || []), ...(state.examRefFiles || [])];
     async function pushSessionToCloud() {
       const cfg = getCfg();
       if (!cfg.supaUrl || !cfg.supaKey) return showToast('Configurez URL Supabase + Clé Anon dans Config.', 'err');
+      const choice = await askChoice('Envoyer vers le Cloud', 'Les copies peuvent porter le nom des étudiants. Ne les envoyez que si l\'accès à votre table Supabase est protégé.', [
+        { label: 'Notes, commentaires et barème seulement', value: 'light' },
+        { label: 'Tout, avec les copies (plus long)', value: 'full', cls: 'btn-sec' }
+      ]);
+      if (!choice) return;
+      const base = getCloudSessionId();
       showLoading('Envoi de la session vers le Cloud Supabase...');
       try {
-        const sessionId = `${getCurrentTeacherEmail()}__${sanitizeFileName(state.sessionName)}__${sanitizeFileName(state.moduleName)}`;
-        const payload = {
-          id: sessionId,
-          email: getCurrentTeacherEmail(),
-          session_name: state.sessionName,
-          module_name: state.moduleName,
-          data: {
-            ...state,
-            students: state.students.map(s => { const c = { ...s }; delete c.coverDataUrl; delete c.scannedPages; return c; })
-          },
-          updated_at: new Date().toISOString()
-        };
-        const res = await fetchWithTimeout(`${cfg.supaUrl.replace(/\/$/, '')}/rest/v1/cmegc_sessions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + cfg.supaKey,
-            'apikey': cfg.supaKey,
-            'Prefer': 'resolution=merge-duplicates'
-          },
-          body: JSON.stringify(payload)
-        }, 20000);
-        if (!res.ok) throw new Error(`HTTP ${res.status} (vérifiez que la table "cmegc_sessions" existe)`);
-        showToast('Session & notes synchronisées vers le Cloud !', 'ok');
+        let sent = 0;
+        const light = getLightState();
+        if (choice === 'full') {
+          for (const s of state.students) {
+            await hydrateStudentMedia(s);
+            if (!getGradingInputs(s).length) continue;
+            showLoading(`Envoi de la copie ${++sent} (${s.name})...`);
+            await cloudSave(cfg, `${base}__${state.examId}__${studentCloudKey(s)}`, { coverDataUrl: s.coverDataUrl || null, scannedPages: s.scannedPages || [] });
+          }
+          await hydrateModelCopiesMedia(); await hydrateExamFiles();
+          for (const f of [...state.modelCopies, ...allExamFiles()]) {
+            if (f.dataUrl && f.id) await cloudSave(cfg, `${base}__${state.examId}__fichier_${f.id}`, { dataUrl: f.dataUrl });
+          }
+          light.cloudHasMedia = true;
+        }
+        // Les notes partent en dernier : une session visible dans le Cloud a déjà toutes ses copies.
+        await cloudSave(cfg, base, light);
+        state.cloudHasMedia = light.cloudHasMedia; saveState();
+        showToast(choice === 'full' ? `Session et ${sent} copie(s) envoyées vers le Cloud.` : 'Notes envoyées vers le Cloud, sans les copies.', 'ok');
       } catch (e) { showToast('Sync Cloud : ' + e.message, 'err'); }
       finally { hideLoading(); }
     }
     async function pullSessionFromCloud() {
       const cfg = getCfg();
       if (!cfg.supaUrl || !cfg.supaKey) return showToast('Configurez URL Supabase + Clé Anon dans Config.', 'err');
+      if (batchRunning) return showToast('Arrêtez d\'abord la correction par lot.', 'err');
+      if (state.students.length && !await askChoice('Récupérer depuis le Cloud ?', 'La liste, les notes et le barème de cet appareil seront remplacés par ceux du Cloud.', [{ label: 'Remplacer', value: true, cls: 'btn-danger' }])) return;
       showLoading('Récupération de la session depuis le Cloud...');
       try {
-        const sessionId = `${getCurrentTeacherEmail()}__${sanitizeFileName(state.sessionName)}__${sanitizeFileName(state.moduleName)}`;
-        const url = `${cfg.supaUrl.replace(/\/$/, '')}/rest/v1/cmegc_sessions?id=eq.${encodeURIComponent(sessionId)}&select=data`;
-        const res = await fetchWithTimeout(url, {
-          headers: { 'Authorization': 'Bearer ' + cfg.supaKey, 'apikey': cfg.supaKey }
-        }, 20000);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const rows = await res.json();
-        if (!rows || !rows.length || !rows[0].data) throw new Error('Aucune session trouvée pour ce module.');
-        state = Object.assign(state, rows[0].data);
-        saveState();
+        const base = getCloudSessionId();
+        const data = await cloudLoad(cfg, base);
+        if (!data) throw new Error('Aucune session trouvée pour ce module.');
+        await adoptState(data);
+        let got = 0, kept = 0;
+        if (data.cloudHasMedia) {
+          for (const [i, s] of state.students.entries()) {
+            await hydrateStudentMedia(s);
+            if (getGradingInputs(s).length) { kept++; continue; }
+            showLoading(`Récupération des copies (${i + 1} / ${state.students.length})...`);
+            const m = await cloudLoad(cfg, `${base}__${state.examId}__${studentCloudKey(s)}`);
+            if (!m) continue;
+            s.coverDataUrl = m.coverDataUrl; s.scannedPages = m.scannedPages || [];
+            await persistStudentMedia(s); got++;
+          }
+          await hydrateModelCopiesMedia(); await hydrateExamFiles();
+          for (const f of [...state.modelCopies, ...allExamFiles()]) {
+            if (f.dataUrl || !f.id) continue;
+            const m = await cloudLoad(cfg, `${base}__${state.examId}__fichier_${f.id}`);
+            if (m && m.dataUrl) f.dataUrl = m.dataUrl;
+          }
+          for (const m of state.modelCopies) if (m.dataUrl) await persistModelCopyMedia(m);
+          for (const f of allExamFiles()) if (f.dataUrl) await persistExamFile(f);
+        }
+        loadBaremeInputs(); setGradingMode(state.gradingMode); renderExamFilesStatus(); renderModelCopies();
         renderStudentsList(); renderActiveStudent(); renderNotesTable();
-        showToast('Session récupérée depuis le Cloud !', 'ok');
+        showToast(data.cloudHasMedia ? `Session récupérée : ${got} copie(s) reçue(s), ${kept} déjà présente(s) ici et gardée(s).` : 'Notes récupérées. Les copies n\'avaient pas été envoyées.', 'ok');
       } catch (e) { showToast('Sync Cloud : ' + e.message, 'err'); }
       finally { hideLoading(); }
     }
@@ -1192,6 +1735,7 @@
       const s = getActiveStudent(); if (!s) return showToast('Importez ou sélectionnez un étudiant.', 'err');
       showLoading('Compression de la page scannée...');
       try {
+        await hydrateStudentMedia(s);
         const dataUrl = await compressImageFile(f, 1400, 0.72);
         s.scannedPages = s.scannedPages || [];
         s.scannedPages.push(dataUrl);
@@ -1203,11 +1747,22 @@
     }
     function removeScannedPage(idx) {
       const s = getActiveStudent(); if (!s || !s.scannedPages) return;
-      s.scannedPages.splice(idx, 1); persistStudentMedia(s); saveState(); renderScannedPages();
+      // Les tampons de la page retirée partent avec elle ; ceux des pages suivantes suivent leur page.
+      s.stamps = (s.stamps || []).filter(t => t.page !== `img-${idx}`).map(t => {
+        const n = /^img-/.test(t.page || '') ? Number(t.page.slice(4)) : -1;
+        return n > idx ? { ...t, page: `img-${n - 1}` } : t;
+      });
+      s.masks = (s.masks || []).filter(t => t.page !== `img-${idx}`).map(t => {
+        const n = /^img-/.test(t.page) ? Number(t.page.slice(4)) : -1;
+        return n > idx ? { ...t, page: `img-${n - 1}` } : t;
+      });
+      s.scannedPages.splice(idx, 1); syncCoverWithPages(s); persistStudentMedia(s).then(renderActiveStudent); saveState();
     }
     function clearScannedPages() {
       const s = getActiveStudent(); if (!s) return;
-      s.scannedPages = []; persistStudentMedia(s); saveState(); renderScannedPages();
+      s.stamps = (s.stamps || []).filter(t => /^pdf-/.test(t.page || '') || (!t.page && isPdfUrl(s.coverDataUrl)));
+      s.masks = (s.masks || []).filter(t => /^pdf-/.test(t.page));
+      s.scannedPages = []; syncCoverWithPages(s); persistStudentMedia(s).then(renderActiveStudent); saveState();
     }
     function requestGoogleDriveToken(clientId) {
       return new Promise((resolve, reject) => {
@@ -1296,73 +1851,102 @@
 
     async function handleFilesSelected(ev) {
       const files = Array.from(ev.target.files || []);
+      ev.target.value = '';
       const s = getActiveStudent(); if (!s || !files.length) return;
+      await hydrateStudentMedia(s);
+      let replace = false;
+      if (getGradingInputs(s).length) {
+        const choice = await askChoice('Copie déjà présente', `${s.name} a déjà une copie enregistrée.`, [
+          { label: 'Ajouter ces fichiers à la copie', value: 'add' },
+          { label: 'Remplacer la copie', value: 'replace', cls: 'btn-danger' }
+        ]);
+        if (!choice) return;
+        replace = choice === 'replace';
+      }
       showLoading('Chargement de la copie...');
       try {
-        const f = files[0];
-        if (f.type === 'application/pdf') {
-          const r = new FileReader();
-          r.onload = async () => { s.coverDataUrl = r.result; s.fileName = f.name; await persistStudentMedia(s); saveState(); renderActiveStudent(); hideLoading(); showToast('PDF chargé (IndexedDB) : ' + f.name, 'ok'); };
-          r.readAsDataURL(f);
-        } else {
-          const dataUrl = await compressImageFile(f);
-          s.coverDataUrl = dataUrl; s.fileName = f.name; s.scannedPages = s.scannedPages || []; s.scannedPages.push(dataUrl);
-          await persistStudentMedia(s); saveState(); renderActiveStudent(); hideLoading(); showToast('Image chargée (IndexedDB) : ' + f.name, 'ok');
+        // Tout est lu avant de modifier la copie : un fichier illisible ne détruit rien.
+        let pdf = !replace && isPdfUrl(s.coverDataUrl) ? s.coverDataUrl : null;
+        let pdfName = pdf ? s.fileName : '';
+        const newPages = [];
+        for (const f of files) {
+          if (f.type === 'application/pdf') {
+            const dataUrl = await readFileAsDataUrl(f);
+            if (!pdf) { pdf = dataUrl; pdfName = f.name; }
+            else newPages.push(...await pdfDataUrlToImages(dataUrl, 6, f.name));
+          } else newPages.push(await compressImageFile(f));
         }
-      } catch (e) { hideLoading(); showToast('Erreur chargement : ' + e.message, 'err'); }
-      ev.target.value = '';
+        s.scannedPages = [...(replace ? [] : (s.scannedPages || [])), ...newPages];
+        if (replace) { s.stamps = []; s.masks = []; }
+        if (pdf) { s.coverDataUrl = pdf; s.fileName = pdfName; }
+        else { const keepName = !replace && s.fileName; s.coverDataUrl = s.scannedPages[0]; s.fileName = keepName || files[0].name; }
+        await persistStudentMedia(s);
+        saveState(); renderActiveStudent();
+        showToast(`${files.length} fichier(s) chargé(s) pour ${s.name}.`, 'ok');
+      } catch (e) { showToast('Erreur chargement : ' + ((e && e.message) || 'fichier illisible'), 'err'); }
+      finally { hideLoading(); }
     }
     async function clearActiveFile() {
       const s = getActiveStudent(); if (!s) return;
-      s.coverDataUrl = null; s.fileName = ''; s.stamps = []; s.scannedPages = [];
+      if (!await askChoice('Effacer cette copie ?', `La copie de ${s.name} et ses tampons seront supprimés de cet appareil.`, [{ label: 'Effacer', value: true, cls: 'btn-danger' }])) return;
+      s.coverDataUrl = null; s.fileName = ''; s.stamps = []; s.masks = []; s.maskCheck = ''; s.scannedPages = [];
       await persistStudentMedia(s); saveState(); renderActiveStudent();
     }
 
     // --- Sujet, Correction & Copies modèles ---
-    function handleExamSubjectFile(ev) {
+    async function importExamFiles(ev, field, maxPages) {
       const files = Array.from(ev.target.files || []);
-      state.examSubjectFiles = [];
-      files.forEach(f => {
-        const r = new FileReader();
-        r.onload = () => { state.examSubjectFiles.push({ name: f.name, dataUrl: r.result, maxPages: 3 }); renderExamFilesStatus(); };
-        r.readAsDataURL(f);
-      });
       ev.target.value = '';
+      if (!files.length) return;
+      try {
+        const list = [];
+        for (const f of files) list.push({ id: newId(), name: f.name, dataUrl: await readFileAsDataUrl(f), maxPages });
+        state[field] = list;
+        for (const f of list) await persistExamFile(f);
+      } catch (e) { showToast('Fichier non enregistré : ' + ((e && e.message) || e), 'err'); }
+      saveState(); renderExamFilesStatus();
     }
-    function handleExamRefFile(ev) {
-      const files = Array.from(ev.target.files || []);
-      state.examRefFiles = [];
-      files.forEach(f => {
-        const r = new FileReader();
-        r.onload = () => { state.examRefFiles.push({ name: f.name, dataUrl: r.result, maxPages: 7 }); renderExamFilesStatus(); };
-        r.readAsDataURL(f);
-      });
-      ev.target.value = '';
-    }
+    function handleExamSubjectFile(ev) { return importExamFiles(ev, 'examSubjectFiles', 3); }
+    function handleExamRefFile(ev) { return importExamFiles(ev, 'examRefFiles', 7); }
+    function removeExamFile(field, i) { state[field].splice(i, 1); saveState(); renderExamFilesStatus(); }
     function renderExamFilesStatus() {
       const box = document.getElementById('exam-files-status');
       let html = '';
       (state.examSubjectFiles || []).forEach((f, i) => {
-        html += `<div class="p-2 rounded-lg bg-amber-950/30 border border-amber-500/40 flex justify-between items-center"><span class="text-amber-300 truncate"><i class="fa-solid fa-file-lines mr-1"></i>Sujet : ${f.name}</span><button onclick="state.examSubjectFiles.splice(${i},1);renderExamFilesStatus()" class="text-rose-400 font-bold px-2">×</button></div>`;
+        html += `<div class="p-2 rounded-lg bg-amber-950/30 border border-amber-500/40 flex justify-between items-center"><span class="text-amber-300 truncate"><i class="fa-solid fa-file-lines mr-1"></i>Sujet : ${f.name}${f.dataUrl ? '' : ' (à réimporter)'}</span><button onclick="removeExamFile('examSubjectFiles', ${i})" class="text-rose-400 font-bold px-2">×</button></div>`;
       });
       (state.examRefFiles || []).forEach((f, i) => {
-        html += `<div class="p-2 rounded-lg bg-emerald-950/30 border border-emerald-500/40 flex justify-between items-center"><span class="text-emerald-300 truncate"><i class="fa-solid fa-file-circle-check mr-1"></i>Correction : ${f.name}</span><button onclick="state.examRefFiles.splice(${i},1);renderExamFilesStatus()" class="text-rose-400 font-bold px-2">×</button></div>`;
+        html += `<div class="p-2 rounded-lg bg-emerald-950/30 border border-emerald-500/40 flex justify-between items-center"><span class="text-emerald-300 truncate"><i class="fa-solid fa-file-circle-check mr-1"></i>Correction : ${f.name}${f.dataUrl ? '' : ' (à réimporter)'}</span><button onclick="removeExamFile('examRefFiles', ${i})" class="text-rose-400 font-bold px-2">×</button></div>`;
       });
       box.innerHTML = html;
     }
-    function handleAddModelCopy(ev) {
+    async function handleAddModelCopy(ev, replaceIndex = null) {
       const f = ev.target.files[0]; if (!f) return;
-      if (state.modelCopies.length >= 3) return showToast('Maximum 3 copies modèles.', 'err');
-      const r = new FileReader();
-      r.onload = async () => {
-        const defaultLevels = ['Excellent', 'Moyen', 'Faible'];
-        const idx = state.modelCopies.length;
-        state.modelCopies.push({ name: f.name, dataUrl: r.result, level: defaultLevels[idx] || 'Moyen', score: '' });
-        await persistModelCopyMedia(idx, r.result);
-        saveState(); renderModelCopies();
+      ev.target.value = '';
+      if (replaceIndex == null && state.modelCopies.length >= 3) return showToast('Maximum 3 copies modèles.', 'err');
+      try {
+        const dataUrl = await readFileAsDataUrl(f);
+        let m = replaceIndex != null ? state.modelCopies[replaceIndex] : null;
+        if (!m) {
+          m = { level: ['Excellent', 'Moyen', 'Faible'][state.modelCopies.length] || 'Moyen', score: '' };
+          state.modelCopies.push(m);
+        }
+        m.id = newId(); m.name = f.name; m.dataUrl = dataUrl; m.masks = []; m.maskCheck = '';
+        await persistModelCopyMedia(m);
         showToast('Copie modèle enregistrée dans IndexedDB.', 'ok');
-      };
-      r.readAsDataURL(f); ev.target.value = '';
+      } catch (e) { showToast('Copie modèle non enregistrée : ' + ((e && e.message) || e), 'err'); }
+      saveState(); renderModelCopies();
+    }
+    // Vrai si le modèle est la copie de cet étudiant (même fichier, ou nom de fichier formé de son nom ou de son code).
+    function isModelOfStudent(m, s) {
+      if (m.dataUrl && getGradingInputs(s).includes(m.dataUrl)) return true;
+      if (m.name && s.fileName && m.name === s.fileName) return true;
+      const tokens = str => sanitizeFileName(str).toLowerCase().split(/[_-]+/).filter(Boolean);
+      const file = tokens(String(m.name || '').replace(/\.[a-z0-9]+$/i, ''));
+      if (s.code && file.includes(String(s.code).toLowerCase())) return true;
+      const words = file.filter(w => /^[a-z]{3,}$/.test(w));
+      const name = tokens(s.name);
+      return words.length > 0 && words.every(w => name.includes(w));
     }
     function renderModelCopies() {
       const el = document.getElementById('model-copies-list');
@@ -1373,6 +1957,8 @@
       el.innerHTML = state.modelCopies.map((m, i) => `
         <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-700/70 flex flex-wrap items-center gap-2">
           <span class="font-semibold text-xs text-slate-200 truncate flex-1 min-w-[120px]">${m.name}</span>
+          ${m.dataUrl ? '' : `<label class="text-xs font-bold text-amber-300 cursor-pointer underline">À réimporter<input type="file" accept="application/pdf,image/*" class="hidden" onchange="handleAddModelCopy(event, ${i})" /></label>`}
+          ${m.dataUrl ? `<button onclick="openMaskEditor({ model: ${i} })" class="text-xs font-bold underline ${isMaskChecked(m) ? 'text-emerald-300' : 'text-rose-300'}">${isMaskChecked(m) ? 'Nom masqué' : 'Masquer le nom'}</button>` : ''}
           <select class="inp !w-auto !py-1 !px-2 text-xs" onchange="updateModelCopy(${i}, 'level', this.value)">
             <option value="Excellent" ${m.level === 'Excellent' ? 'selected' : ''}>Excellent</option>
             <option value="Moyen" ${m.level === 'Moyen' ? 'selected' : ''}>Moyen</option>
@@ -1394,6 +1980,7 @@
       showToast('Arrêt demandé après la copie en cours...', 'info');
     }
     async function batchGradeAll() {
+      if (batchRunning) return;
       const candidates = [];
       for (let i = 0; i < state.students.length; i++) {
         const s = state.students[i];
@@ -1402,6 +1989,18 @@
         if (hasMedia && s.status !== 'CORRIGE' && s.status !== 'ABS') candidates.push(i);
       }
       if (!candidates.length) return showToast('Aucune copie non corrigée prête pour le lot.', 'info');
+      if (state.requireMask !== false) {
+        const pending = (await findUnmasked()).filter(r => r.model != null || candidates.includes(r.student));
+        if (pending.length) {
+          const models = pending.filter(r => r.model != null).length, copies = pending.length - models;
+          const choices = [{ label: 'Masquer les noms maintenant', value: 'mask' }];
+          if (!models && copies < candidates.length) choices.push({ label: `Corriger seulement les ${candidates.length - copies} copie(s) déjà masquée(s)`, value: 'masked', cls: 'btn-sec' });
+          const choice = await askChoice('Noms à masquer', `${copies} copie(s) d'étudiants et ${models} copie(s) modèle(s) ne sont pas encore masquées. Elles ne seront pas envoyées à l'IA.`, choices);
+          if (choice === 'mask') return openMaskEditor(pending[0]);
+          if (choice !== 'masked') return;
+          for (const r of pending) candidates.splice(candidates.indexOf(r.student), 1);
+        }
+      }
       batchStopRequested = false;
       const box = document.getElementById('batch-progress-box');
       const bar = document.getElementById('batch-progress-bar');
@@ -1409,20 +2008,42 @@
       const cnt = document.getElementById('batch-progress-count');
       const btnStart = document.getElementById('btn-batch-grade');
       const btnStop = document.getElementById('btn-batch-stop');
+      const errBox = document.getElementById('batch-errors');
+      errBox.innerHTML = ''; errBox.classList.add('hidden');
+      const setBatchColor = warn => { bar.classList.toggle('bg-amber-500', warn); bar.classList.toggle('bg-emerald-500', !warn); lbl.classList.toggle('text-amber-300', warn); lbl.classList.toggle('text-emerald-300', !warn); };
+      setBatchColor(false);
+      bar.style.width = '0%';
       box.classList.remove('hidden'); btnStart.classList.add('hidden'); btnStop.classList.remove('hidden');
-      for (let k = 0; k < candidates.length; k++) {
+      const total = candidates.length;
+      let ok = 0, failed = 0;
+      batchRunning = true;
+      try {
+      for (const idx of candidates) {
         if (batchStopRequested) break;
-        const idx = candidates[k];
+        const s = state.students[idx];
+        if (!s) break;
         state.activeIndex = idx;
-        lbl.textContent = `Correction : ${state.students[idx].name}...`;
-        cnt.textContent = `${k + 1} / ${candidates.length}`;
-        bar.style.width = `${Math.round(((k + 1) / candidates.length) * 100)}%`;
-        await gradeActiveStudent(true);
+        lbl.textContent = `Correction : ${s.name}...`;
+        cnt.textContent = `${ok + failed + 1} / ${total}`;
+        const r = await gradeActiveStudent(true);
+        if (r.ok) ok++;
+        else {
+          failed++;
+          const li = document.createElement('li');
+          li.textContent = `${s.name} (${s.code}) : ${r.error}`;
+          errBox.appendChild(li); errBox.classList.remove('hidden');
+        }
+        bar.style.width = `${Math.round(((ok + failed) / total) * 100)}%`;
       }
+      } finally { batchRunning = false; }
       btnStart.classList.remove('hidden'); btnStop.classList.add('hidden');
-      lbl.textContent = batchStopRequested ? 'Lot interrompu (notes sauvegardées).' : 'Lot terminé avec succès !';
+      const left = total - ok - failed;
+      const summary = `${left ? 'Lot interrompu' : 'Lot terminé'} : ${ok} corrigée(s), ${failed} échec(s)${left ? `, ${left} non traitée(s)` : ''}.`;
+      lbl.textContent = summary;
+      cnt.textContent = `${ok} / ${total} corrigées`;
+      if (failed || left) setBatchColor(true);
       renderNotesTable();
-      showToast(batchStopRequested ? 'Lot interrompu.' : 'Correction par lot terminée !', 'ok');
+      showToast(summary, failed ? 'err' : 'ok');
     }
 
     // --- Moteur IA Multi-API ---
@@ -1431,46 +2052,67 @@
       const t = setTimeout(() => c.abort(), ms);
       try { return await fetch(url, { ...init, signal: c.signal }); } finally { clearTimeout(t); }
     }
-    async function callOpenAICompatibleDirect(endpoint, key, model, prompt, images, extraHeaders = {}) {
+    async function callOpenAICompatibleDirect(endpoint, key, model, prompt, images, extraHeaders = {}, extraBody = {}) {
       const onlyImgs = images.filter(d => !d.startsWith('data:application/pdf'));
       if (!onlyImgs.length) throw new Error('PDF non supporté par ce modèle');
       const content = [{ type: 'text', text: prompt }, ...onlyImgs.map(url => ({ type: 'image_url', image_url: { url } }))];
       const res = await fetchWithTimeout(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, ...extraHeaders },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.1 })
+        body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.1, ...extraBody })
       }, 30000);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       return data?.choices?.[0]?.message?.content || '';
     }
-    async function callMultiApiAI(prompt, images) {
+    async function callMultiApiAI(prompt, images, check, small) {
       const cfg = getCfg();
       const errs = [];
+      // check() lève une erreur si le texte est inexploitable : on passe alors au service suivant.
+      const usable = (provider, text) => {
+        if (!text) { errs.push(provider + ' : réponse vide'); return false; }
+        try { if (check) check(text); return true; } catch (e) { errs.push(`${provider} : ${e.message}`); return false; }
+      };
 
       if (cfg.supaUrl && cfg.supaKey) {
-        try {
+        const callFunction = async (payload) => {
           const res = await fetchWithTimeout(`${cfg.supaUrl.replace(/\/$/, '')}/functions/v1/grade-copy`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.supaKey, 'apikey': cfg.supaKey },
-            body: JSON.stringify({ prompt, images })
-          }, 45000);
-          if (res.ok) { const d = await res.json(); if (d.text) return { provider: d.provider || 'Supabase', text: d.text }; }
-          else errs.push('Supabase HTTP ' + res.status);
-        } catch (e) { errs.push('Supabase ' + e.message); }
-      }
-
-      if (cfg.openrouterKey) {
-        for (const m of ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'openrouter/free']) {
-          try {
-            const text = await callOpenAICompatibleDirect('https://openrouter.ai/api/v1/chat/completions', cfg.openrouterKey, m, prompt, images, { 'HTTP-Referer': location.href, 'X-Title': 'CMEGC' });
-            if (text) return { provider: 'OpenRouter', text };
-          } catch (e) { errs.push(`OpenRouter:${e.message}`); }
-        }
+            body: JSON.stringify({
+              ...payload,
+              allowLogging: !!cfg.allowLogging,
+              // La fonction passe au modèle suivant si ce nombre manque dans la réponse.
+              expect: !check ? undefined : (state.gradingMode === 'count'
+                ? { field: 'nb_v', max: Number(state.totalQuestions) || 10 }
+                : { field: 'score', max: Number(state.maxScore) || 20 })
+            })
+          }, 90000);
+          const d = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const why = Array.isArray(d.details) && d.details.length ? d.details.join(' ; ') : (d.error || '');
+            errs.push(`Supabase HTTP ${res.status}${why ? ' : ' + why.slice(0, 600) : ''}`);
+          }
+          return { ok: res.ok, d };
+        };
+        try {
+          const { ok, d } = await callFunction({ prompt, images });
+          if (ok && usable('Supabase', d.text)) return { provider: d.provider || 'Supabase', text: d.text };
+          if (!ok && d.needsLight && small) {
+            // Groq n'accepte que 3 images : second appel avec les pages par deux, sans copies modèles.
+            const light = await small();
+            if (light.images.length <= 3) {
+              const again = await callFunction({ prompt: light.prompt, images: light.images, only: ['groq'] });
+              if (again.ok && usable('Supabase', again.d.text)) {
+                return { provider: (again.d.provider || 'Supabase') + (light.note ? `, ${light.note}` : ''), text: again.d.text };
+              }
+            }
+          }
+        } catch (e) { errs.push('Supabase ' + (e.name === 'AbortError' ? 'sans réponse en 90 s' : e.message)); }
       }
 
       if (cfg.geminiKey) {
-        for (const m of ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash']) {
+        for (const m of ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash']) {
           try {
             const parts = [{ text: prompt }];
             images.forEach(d => {
@@ -1481,42 +2123,47 @@
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ contents: [{ parts }] })
             }, 35000);
-            if (res.ok) { const data = await res.json(); const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || ''; if (text) return { provider: 'Gemini', text }; }
+            if (res.ok) { const data = await res.json(); const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || ''; if (usable('Gemini', text)) return { provider: 'Gemini', text }; }
+            else errs.push(`Gemini HTTP ${res.status}`);
           } catch (e) { errs.push(`Gemini:${e.message}`); }
         }
       }
 
-      if (cfg.githubToken) {
-        for (const m of ['gpt-4o-mini', 'Llama-3.2-90B-Vision-Instruct', 'Llama-3.2-11B-Vision-Instruct']) {
+      if (cfg.openrouterKey) {
+        const orModels = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free'];
+        if (cfg.allowLogging) orModels.push('nvidia/nemotron-3.5-super-vl:free', 'openrouter/free');
+        const orBody = { provider: { data_collection: cfg.allowLogging ? 'allow' : 'deny' } };
+        for (const m of orModels) {
           try {
-            const text = await callOpenAICompatibleDirect('https://models.inference.ai.azure.com/chat/completions', cfg.githubToken, m, prompt, images);
-            if (text) return { provider: 'GitHub', text };
-          } catch (e) { errs.push(`GitHub:${e.message}`); }
+            const text = await callOpenAICompatibleDirect('https://openrouter.ai/api/v1/chat/completions', cfg.openrouterKey, m, prompt, images, { 'HTTP-Referer': location.origin, 'X-Title': 'CMEGC' }, orBody);
+            if (usable('OpenRouter', text)) return { provider: 'OpenRouter', text };
+          } catch (e) { errs.push(`OpenRouter:${e.message}`); }
         }
       }
 
       if (cfg.hfKey) {
-        for (const m of ['Qwen/Qwen2.5-VL-72B-Instruct', 'meta-llama/Llama-3.2-11B-Vision-Instruct']) {
+        for (const m of ['zai-org/GLM-4.5V', 'Qwen/Qwen2.5-VL-72B-Instruct']) {
           try {
             const text = await callOpenAICompatibleDirect('https://router.huggingface.co/v1/chat/completions', cfg.hfKey, m, prompt, images);
-            if (text) return { provider: 'HuggingFace', text };
+            if (usable('HuggingFace', text)) return { provider: 'HuggingFace', text };
           } catch (e) { errs.push(`HF:${e.message}`); }
         }
       }
 
       if (cfg.groqKey) {
-        for (const m of ['qwen/qwen3.8-27b', 'llama-3.3-70b-versatile']) {
-          try {
-            const text = await callOpenAICompatibleDirect('https://api.groq.com/openai/v1/chat/completions', cfg.groqKey, m, prompt, images);
-            if (text) return { provider: 'Groq', text };
-          } catch (e) { errs.push(`Groq:${e.message}`); }
-        }
+        // Groq accepte 3 images au plus : on lui envoie la version réduite (pages par deux, sans copies modèles).
+        try {
+          const light = images.length > 3 && small ? await small() : { prompt, images };
+          if (light.images.length > 3) throw new Error('trop de pages (3 images maximum)');
+          const text = await callOpenAICompatibleDirect('https://api.groq.com/openai/v1/chat/completions', cfg.groqKey, 'qwen/qwen3.8-27b', light.prompt, light.images);
+          if (usable('Groq', text)) return { provider: light.note ? `Groq, ${light.note}` : 'Groq', text };
+        } catch (e) { errs.push(`Groq:${e.message}`); }
       }
 
       if (cfg.mistralKey) {
         try {
-          const text = await callOpenAICompatibleDirect('https://api.mistral.ai/v1/chat/completions', cfg.mistralKey, 'pixtral-12b-2409', prompt, images);
-          if (text) return { provider: 'Mistral', text };
+          const text = await callOpenAICompatibleDirect('https://api.mistral.ai/v1/chat/completions', cfg.mistralKey, 'ministral-14b-2512', prompt, images);
+          if (usable('Mistral', text)) return { provider: 'Mistral', text };
         } catch (e) { errs.push(`Mistral:${e.message}`); }
       }
 
@@ -1526,11 +2173,19 @@
     async function extractExamCorrection() {
       const entries = [...(state.examSubjectFiles || []), ...(state.examRefFiles || [])];
       if (!entries.length) return showToast('Importez le sujet et/ou la correction d\'abord.', 'err');
+      await hydrateExamFiles();
+      const missing = entries.filter(f => !f.dataUrl);
+      if (missing.length) return showToast(`Réimportez d'abord : ${missing.map(f => f.name).join(', ')}. Son contenu n'est plus disponible.`, 'err');
+      if (document.getElementById('cfg-bareme-text').value.trim()) {
+        const go = await askChoice('Remplacer le barème ?', 'Le texte actuel du barème sera remplacé par le résultat de l\'extraction.', [{ label: 'Remplacer', value: true }]);
+        if (!go) return;
+      }
       showLoading('Extraction rapide des réponses attendues & du barème...');
       try {
         const images = await prepareImagesForAI(entries, 7);
+        if (!images.length) throw new Error('Aucune page lisible dans ces documents.');
         const prompt = `Analyse ces documents d'examen (${state.examSubjectFiles.length ? 'Sujet' : ''} ${state.examRefFiles.length ? '+ Corrigé officiel' : ''}). Extrais en français de façon structurée les réponses attendues et le barème détaillé sur /${state.maxScore || 20}.`;
-        const res = await callMultiApiAI(prompt, images);
+        const res = await callMultiApiAI(prompt, images, null, async () => ({ prompt: prompt + ' Certaines images montrent deux pages côte à côte.', images: await pairPages(images) }));
         state.baremeText = res.text;
         document.getElementById('cfg-bareme-text').value = res.text;
         saveState();
@@ -1540,97 +2195,131 @@
     }
 
     async function gradeActiveStudent(silent = false) {
+      // Renvoie { ok, error } : le lot compte ainsi les vraies réussites.
+      const fail = msg => { if (!silent) showToast(msg, 'err'); return { ok: false, error: msg }; };
       const s = getActiveStudent();
-      if (!s) return showToast('Aucun étudiant sélectionné.', 'err');
-      await hydrateStudentMedia(s);
-      await hydrateModelCopiesMedia();
-      const imgs = (s.scannedPages && s.scannedPages.length) ? s.scannedPages : (s.coverDataUrl ? [s.coverDataUrl] : []);
-      if (!imgs.length) return silent ? null : showToast('Scannez ou importez d\'abord la copie.', 'err');
-      if (!silent) showLoading(`Correction IA de ${s.name}...`);
+      if (!s) return fail('Aucun étudiant sélectionné.');
+      if (s.status === 'CORRIGE' && s.gradedBy === 'VALIDÉ') {
+        if (silent) return fail('note déjà validée');
+        const go = await askChoice('Remplacer une note validée ?', `Vous avez validé ${s.score} / ${state.maxScore} pour ${s.name}. La correction IA remplacera cette note.`, [{ label: 'Remplacer', value: true, cls: 'btn-danger' }]);
+        if (!go) return { ok: false, error: 'annulé' };
+      }
       try {
-        const prepared = [];
-        for (const item of imgs) {
-          if (item.startsWith('data:application/pdf')) prepared.push(...await pdfDataUrlToImages(item, 6, s.fileName || s.name));
-          else prepared.push(item);
-        }
+        await hydrateStudentMedia(s);
+        await hydrateModelCopiesMedia();
+        const imgs = getGradingInputs(s);
+        if (!imgs.length) return fail('Scannez ou importez d\'abord la copie.');
+        if (!silent) showLoading(`Correction IA de ${s.name}...`);
 
-        const modelImgs = [];
-        for (const m of state.modelCopies) {
-          if (!m.dataUrl) continue;
-          if (m.dataUrl.startsWith('data:application/pdf')) {
-            const mp = await pdfDataUrlToImages(m.dataUrl, 1, m.name);
-            if (mp.length) modelImgs.push(mp[0]);
-          } else {
-            modelImgs.push(m.dataUrl);
+        if (state.requireMask !== false) {
+          const model = state.modelCopies.findIndex(m => m.dataUrl && !isModelOfStudent(m, s) && !isMaskChecked(m));
+          const missing = model >= 0 ? { model } : (isMaskChecked(s) ? null : { student: state.students.indexOf(s) });
+          if (missing) {
+            if (!silent) { hideLoading(); await openMaskEditor(missing); }
+            return fail(model >= 0 ? 'nom à masquer sur une copie modèle avant l\'envoi à l\'IA' : 'nom à masquer sur la copie avant l\'envoi à l\'IA');
           }
         }
-        const allImages = [...modelImgs, ...prepared];
+        const copyPages = await renderCopyPages(imgs, s.fileName || s.name);
+        const warnings = copyPages.missing;
+        const prepared = await burnMasks(copyPages, s.masks, s.anonCode);
 
-        const calibrationText = state.modelCopies.length
-          ? state.modelCopies.map(m => `- Copie modèle (${m.level || 'Moyen'}) : ${m.name}${m.score !== '' && m.score != null ? ` → Note attribuée : ${m.score}/${state.maxScore}` : ''}`).join('\n')
-          : '(Aucune copie modèle renseignée)';
+        // Modèles : toutes les pages (6 max), jamais la copie de l'étudiant noté, jamais le nom du fichier.
+        const modelImgs = [], modelLines = [];
+        for (const m of state.modelCopies) {
+          if (!m.dataUrl || isModelOfStudent(m, s)) continue;
+          const pages = await burnMasks(await renderCopyPages([m.dataUrl], m.name), m.masks, '');
+          const sheets = await pairPages(pages);
+          const from = modelImgs.length + 1;
+          modelImgs.push(...sheets);
+          const range = sheets.length > 1 ? `images ${from} à ${modelImgs.length}` : `image ${from}`;
+          const note = m.score !== '' && m.score != null ? `note attribuée : ${m.score}/${state.maxScore}` : 'note non renseignée';
+          modelLines.push(`- Modèle ${modelLines.length + 1}, ${range} (${pages.length} page(s), deux pages côte à côte par image) : niveau ${m.level || 'Moyen'}, ${note}`);
+        }
+        const allImages = [...modelImgs, ...prepared];
+        const calibrationText = modelLines.length ? modelLines.join('\n') : '(Aucune copie modèle fournie)';
 
         const modeInstruction = state.gradingMode === 'count'
           ? `MÉTHODE DE NOTATION OBLIGATOIRE : PAR NOMBRE DE RÉPONSES JUSTES (sur ${state.totalQuestions} questions au total, demi-points autorisés : 1 = juste, 0.5 = partiel, 0 = faux/absent). Compte précisément nb_v (ex: 6.5) et nb_0, puis calcule la note = (nb_v / ${state.totalQuestions}) * ${state.maxScore}.`
           : `MÉTHODE DE NOTATION OBLIGATOIRE : PAR BARÈME DÉTAILLÉ sur /${state.maxScore}. Estime aussi nb_v (bonnes réponses, demi-points possibles) et nb_0 (erreurs).`;
 
-        const prompt = `Tu es un professeur de géologie. Corrige cette copie d'examen du module "${state.moduleName}" sur /${state.maxScore}.
-${modelImgs.length ? `Note : Les ${modelImgs.length} première(s) image(s) sont les copies modèles de référence de l'enseignant. Les ${prepared.length} image(s) suivante(s) sont la copie de l'étudiant à noter.` : ''}
+        const buildPrompt = (nbModels, nbPages, calibration) => `Tu es un professeur de géologie. Corrige cette copie d'examen du module "${state.moduleName}" sur /${state.maxScore}.
+Copie anonyme ${s.anonCode}. Les rectangles noirs masquent l'identité des étudiants : ignore-les et n'écris aucun nom dans ta réponse.
+${nbModels ? `Note : Les ${nbModels} première(s) image(s) sont les copies modèles de référence de l'enseignant. Les ${nbPages} image(s) suivante(s) sont la copie de l'étudiant à noter.` : ''}
 ${modeInstruction}
 
 Copies modèles / tampons de référence de l'enseignant :
-${calibrationText}
+${calibration}
 
 Barème et corrigé officiel :
 ${state.baremeText || '(Non fourni — évalue selon les standards universitaires)'}
 
 Réponds UNIQUEMENT en JSON valide :
-{"score": 13, "nb_v": 6.5, "nb_0": 3.5, "niveau": "Moyen", "detail_q": "Q1:1 Q2:0.5 Q3:0", "comment": "Résumé court en français"}`;
-        const res = await callMultiApiAI(prompt, allImages);
-        const parsed = safeParseAiJson(res.text);
+{"score": 13, "nb_v": 6.5, "nb_0": 3.5, "niveau": "Moyen", "detail_q": "Q1:1 Q2:0.5 Q3:0", "comment": "Résumé court en français"}
+Si la copie de l'étudiant est illisible, mets null pour score et nb_v, et explique pourquoi dans comment.`;
+        const res = await callMultiApiAI(buildPrompt(modelImgs.length, prepared.length, calibrationText), allImages, readAiGrade, async () => {
+          const images = await pairPages(prepared);
+          return {
+            prompt: buildPrompt(0, images.length, '(Aucune copie modèle fournie)') + '\nChaque image peut montrer deux pages de la copie côte à côte.',
+            images, note: modelImgs.length ? 'sans copies modèles' : ''
+          };
+        });
+        const { parsed, score, nbV, nb0 } = readAiGrade(res.text);
 
-        if (state.gradingMode === 'count' && parsed.nb_v != null) {
-          const calcScore = (Number(parsed.nb_v) / (state.totalQuestions || 10)) * (state.maxScore || 20);
-          s.score = Math.max(0, Math.min(state.maxScore, Math.round(calcScore * 4) / 4));
-        } else if (parsed.score != null) {
-          s.score = Math.max(0, Math.min(state.maxScore, Number(parsed.score)));
-        }
-
-        const nbV = Number(parsed.nb_v || 0);
-        const nb0 = Number(parsed.nb_0 || 0);
-        s.aiCounts = { nbV, nb0 };
+        s.score = score;
+        s.aiCounts = { nbV, nb0, checked: true };
         s.status = 'CORRIGE';
         s.gradedBy = 'IA';
         const detailPart = parsed.detail_q ? `\nDétail : ${parsed.detail_q}` : '';
-        s.feedback = `[${res.provider}${parsed.niveau ? ' · ' + parsed.niveau : ''}] (V: ${nbV} / 0: ${nb0}) ${parsed.comment || ''}${detailPart}`;
+        const warnPart = warnings.length ? `\nAttention : ${warnings.join(' ; ')}.` : '';
+        s.feedback = `[${res.provider}${parsed.niveau ? ' · ' + parsed.niveau : ''}] (V: ${nbV} / 0: ${nb0}) ${parsed.comment || ''}${detailPart}${warnPart}`;
         saveState(); renderStudentsList(); renderActiveStudent();
         if (!silent) showToast(`Note attribuée : ${s.score} / ${state.maxScore}`, 'ok');
-      } catch (e) { if (!silent) showToast(e.message, 'err'); }
+        return { ok: true };
+      } catch (e) { return fail((e && e.message) || 'Erreur inconnue'); }
       finally { if (!silent) hideLoading(); }
     }
 
     function markAbsentAndNext() {
       const s = getActiveStudent(); if (!s) return;
-      s.status = 'ABS'; s.score = 0; s.feedback = 'Absent.';
+      s.status = 'ABS'; s.score = 0; s.gradedBy = ''; s.feedback = 'Absent.';
       saveState(); renderStudentsList(); navigateStudent(1);
     }
 
     // --- Visionneur & Tampons V / 0 ---
+    // Chaque tampon garde sa page : « pdf-1 » (page du PDF) ou « img-0 » (page image). Sans page = première page (ancienne version).
     async function openFilePreview() {
       const s = getActiveStudent(); if (!s) return;
       await hydrateStudentMedia(s);
-      if (!s.coverDataUrl) return showToast('Aucun fichier chargé pour cet étudiant.', 'info');
-      previewScale = 1;
-      document.getElementById('preview-stage').style.transform = 'scale(1)';
-      document.getElementById('preview-title').textContent = s.fileName || s.name;
-      const img = document.getElementById('preview-img');
-      const ifr = document.getElementById('preview-iframe');
-      if (s.coverDataUrl.startsWith('data:application/pdf')) { img.classList.add('hidden'); ifr.classList.remove('hidden'); ifr.src = s.coverDataUrl; }
-      else { ifr.classList.add('hidden'); img.classList.remove('hidden'); img.src = s.coverDataUrl; }
-      renderStamps();
-      document.getElementById('preview-modal').classList.remove('hidden');
+      const inputs = getGradingInputs(s);
+      if (!inputs.length) return showToast('Aucun fichier chargé pour cet étudiant.', 'info');
+      showLoading('Ouverture de la copie...');
+      try {
+        const pages = await renderCopyPages(inputs, s.fileName || s.name, 40);
+        const stage = document.getElementById('preview-stage');
+        stage.innerHTML = '';
+        pages.forEach((p, i) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'relative preview-page';
+          wrap.dataset.page = p.key;
+          const im = document.createElement('img');
+          im.src = p.src; im.alt = `Page ${i + 1}`; im.className = 'w-full block rounded-lg select-none'; im.draggable = false;
+          const layer = document.createElement('div');
+          layer.className = 'stamps-layer absolute inset-0 pointer-events-none';
+          const hidden = document.createElement('div');
+          hidden.className = 'absolute inset-0 pointer-events-none';
+          hidden.innerHTML = maskBoxesHtml(s.masks, p.key, s.anonCode, false);
+          wrap.append(im, hidden, layer);
+          wrap.addEventListener('click', ev => handlePageClick(ev, wrap));
+          stage.appendChild(wrap);
+        });
+        previewScale = 1; applyPreviewZoom();
+        document.getElementById('preview-title').textContent = `${s.fileName || s.name} · ${pages.length} page(s)`;
+        renderStamps();
+        document.getElementById('preview-modal').classList.remove('hidden');
+      } catch (e) { showToast('Copie illisible : ' + ((e && e.message) || e), 'err'); }
+      finally { hideLoading(); }
     }
-    function closePreviewModal() { document.getElementById('preview-modal').classList.add('hidden'); renderActiveStudent(); }
+    function closePreviewModal() { document.getElementById('preview-modal').classList.add('hidden'); document.getElementById('preview-stage').innerHTML = ''; renderActiveStudent(); }
     function setStampTool(t) {
       activeStampTool = t;
       document.getElementById('tool-v').classList.toggle('active', t === 'V');
@@ -1638,24 +2327,29 @@ Réponds UNIQUEMENT en JSON valide :
     }
     function zoomPreview(delta) {
       previewScale = Math.max(0.6, Math.min(2.6, +(previewScale + delta).toFixed(2)));
-      document.getElementById('preview-stage').style.transform = `scale(${previewScale})`;
+      applyPreviewZoom();
     }
-    function handleStageClick(ev) {
-      const s = getActiveStudent(); if (!s || ev.target.tagName === 'IFRAME') return;
-      const rect = document.getElementById('preview-stage').getBoundingClientRect();
+    function applyPreviewZoom() {
+      document.getElementById('preview-stage').style.width = `calc(min(100%, 900px) * ${previewScale})`;
+    }
+    function handlePageClick(ev, wrap) {
+      const s = getActiveStudent(); if (!s) return;
+      const rect = wrap.getBoundingClientRect();
       const x = ((ev.clientX - rect.left) / rect.width) * 100;
       const y = ((ev.clientY - rect.top) / rect.height) * 100;
-      s.stamps = s.stamps || []; s.stamps.push({ type: activeStampTool, x, y });
+      s.stamps = s.stamps || []; s.stamps.push({ type: activeStampTool, x, y, page: wrap.dataset.page });
       if (navigator.vibrate) navigator.vibrate(25);
       saveState(); renderStamps();
     }
     function renderStamps() {
       const s = getActiveStudent(); if (!s) return;
-      const layer = document.getElementById('stamps-layer');
       const stamps = s.stamps || [];
-      layer.innerHTML = stamps.map((st, idx) =>
-        `<div class="stamp-mark ${st.type === 'V' ? 'stamp-v' : 'stamp-0'}" style="left:${st.x}%;top:${st.y}%;pointer-events:auto;" onclick="event.stopPropagation();removeStamp(${idx})">${st.type}</div>`
-      ).join('');
+      document.querySelectorAll('#preview-stage .preview-page').forEach((wrap, i) => {
+        wrap.querySelector('.stamps-layer').innerHTML = stamps.map((st, idx) =>
+          (st.page ? st.page === wrap.dataset.page : i === 0)
+            ? `<div class="stamp-mark ${st.type === 'V' ? 'stamp-v' : 'stamp-0'}" style="left:${st.x}%;top:${st.y}%;pointer-events:auto;" onclick="event.stopPropagation();removeStamp(${idx})">${st.type}</div>` : ''
+        ).join('');
+      });
       document.getElementById('preview-counters').textContent = `V: ${stamps.filter(x => x.type === 'V').length} | 0: ${stamps.filter(x => x.type === '0').length}`;
     }
     function removeStamp(i) { const s = getActiveStudent(); if (!s) return; s.stamps.splice(i, 1); saveState(); renderStamps(); }
@@ -1663,6 +2357,11 @@ Réponds UNIQUEMENT en JSON valide :
     function clearAllStamps() { const s = getActiveStudent(); if (!s) return; s.stamps = []; saveState(); renderStamps(); }
 
     // --- Notes & Exports ---
+    function getCounts(s) {
+      const st = s.stamps || [];
+      if (st.length) return { v: st.filter(x => x.type === 'V').length, z: st.filter(x => x.type === '0').length };
+      return { v: (s.aiCounts && s.aiCounts.nbV) || 0, z: (s.aiCounts && s.aiCounts.nb0) || 0 };
+    }
     function renderNotesTable() {
       const body = document.getElementById('notes-table-body');
       let graded = 0, absent = 0, sum = 0;
@@ -1670,7 +2369,7 @@ Réponds UNIQUEMENT en JSON valide :
         if (s.status === 'CORRIGE') graded++;
         if (s.status === 'ABS') absent++;
         if (s.score != null && s.status !== 'ABS') sum += Number(s.score);
-        const st = s.stamps || [];
+        const counts = getCounts(s);
         const statusBadge = s.status === 'CORRIGE'
           ? (s.gradedBy === 'VALIDÉ'
             ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40">VALIDÉ</span>'
@@ -1682,9 +2381,10 @@ Réponds UNIQUEMENT en JSON valide :
         return `<tr class="${rowBg} border-b border-slate-800/80 hover:bg-emerald-950/30 transition">
           <td class="py-4 px-4 font-mono text-sm text-slate-300">${s.code}</td>
           <td class="py-4 px-4 font-bold text-base text-slate-100">${s.name}</td>
+          <td class="py-4 px-4 font-mono text-sm text-amber-300">${s.anonCode || ''}</td>
           <td class="py-4 px-4">${statusBadge}</td>
           <td class="py-4 px-4 font-extrabold text-lg text-emerald-400">${s.score != null ? s.score : '--'}</td>
-          <td class="py-4 px-4 text-sm text-slate-300">${st.filter(x => x.type === 'V').length} / ${st.filter(x => x.type === '0').length}</td>
+          <td class="py-4 px-4 text-sm text-slate-300">${counts.v} / ${counts.z}</td>
           <td class="py-4 px-4 text-right"><button onclick="openDetailModal(${i})" class="btn-sec !py-1.5 !px-3.5 text-sm !min-h-[38px]">Voir</button></td>
         </tr>`;
       }).join('');
@@ -1696,33 +2396,48 @@ Réponds UNIQUEMENT en JSON valide :
     function openDetailModal(i) {
       detailEditIndex = i; const s = state.students[i];
       document.getElementById('detail-name').textContent = `${s.name} (${s.code})`;
-      document.getElementById('detail-score').value = s.score != null ? s.score : '';
+      document.getElementById('detail-absent').checked = s.status === 'ABS';
+      document.getElementById('detail-score').value = s.status !== 'ABS' && s.score != null ? s.score : '';
       document.getElementById('detail-feedback').value = s.feedback || '';
       document.getElementById('detail-modal').classList.remove('hidden');
     }
     function saveStudentDetail() {
       const s = state.students[detailEditIndex]; if (!s) return;
       const v = document.getElementById('detail-score').value;
-      s.score = v === '' ? null : Number(v);
-      s.feedback = document.getElementById('detail-feedback').value;
-      if (s.score != null && s.status !== 'ABS') {
-        s.status = 'CORRIGE';
-        s.gradedBy = 'VALIDÉ';
+      const absent = document.getElementById('detail-absent').checked;
+      const max = Number(state.maxScore) || 20;
+      if (!absent && v !== '' && (Number(v) < 0 || Number(v) > max)) return showToast(`La note doit être entre 0 et ${max}.`, 'err');
+      const feedback = document.getElementById('detail-feedback').value;
+      if (absent) { s.status = 'ABS'; s.score = 0; s.gradedBy = ''; s.feedback = feedback || 'Absent.'; }
+      else {
+        s.feedback = feedback === 'Absent.' ? '' : feedback;
+        s.score = v === '' ? null : Number(v);
+        s.status = v === '' ? 'NON_CORRIGE' : 'CORRIGE';
+        s.gradedBy = v === '' ? '' : 'VALIDÉ';
       }
       saveState(); renderNotesTable(); renderStudentsList(); renderActiveStudent();
       document.getElementById('detail-modal').classList.add('hidden');
-      showToast('Note validée par l\'enseignant.', 'ok');
+      showToast(absent ? 'Étudiant marqué absent.' : (v === '' ? 'Note retirée : copie non corrigée.' : 'Note validée par l\'enseignant.'), 'ok');
     }
-    function resetAllScores() {
-      state.students.forEach(s => { s.score = null; s.status = 'NON_CORRIGE'; s.feedback = ''; s.stamps = []; s.gradedBy = ''; });
+    async function resetAllScores() {
+      const n = state.students.filter(s => s.status !== 'NON_CORRIGE').length;
+      const go = await askChoice('Réinitialiser toutes les notes ?', `${n} résultat(s), les commentaires et les tampons seront effacés, y compris les notes validées et les absences. Les copies sont gardées. Cette action est définitive.`, [{ label: 'Tout effacer', value: true, cls: 'btn-danger' }]);
+      if (!go) return;
+      state.students.forEach(s => { s.score = null; s.status = 'NON_CORRIGE'; s.feedback = ''; s.stamps = []; s.gradedBy = ''; delete s.aiCounts; });
       saveState(); renderNotesTable(); renderStudentsList(); renderActiveStudent();
       showToast('Notes réinitialisées.', 'info');
     }
+    function csvCell(v) {
+      let t = String(v ?? '').replace(/[\r\n]+/g, ' ');
+      if (/^[=+@-]/.test(t)) t = "'" + t;
+      return /[;"]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    }
     function exportCsv() {
-      const lines = ['Apogee;Nom;Statut;Note;Nb_V;Nb_0;Commentaire'];
+      const lines = ['Apogee;Nom;Statut;Note;Nb_V;Nb_0;Commentaire;Code_copie'];
+      const num = v => v == null || v === '' ? '' : String(v).replace('.', ',');
       state.students.forEach(s => {
-        const st = s.stamps || [];
-        lines.push(`${s.code};${s.name};${s.status};${s.score ?? ''};${st.filter(x => x.type === 'V').length};${st.filter(x => x.type === '0').length};${(s.feedback || '').replace(/[\r\n;]+/g, ' ')}`);
+        const c = getCounts(s);
+        lines.push([csvCell(s.code), csvCell(s.name), s.status, s.status === 'ABS' ? 'ABS' : num(s.score), num(c.v), num(c.z), csvCell(s.feedback), s.anonCode].join(';'));
       });
       downloadTextFile(`notes_${sanitizeFileName(state.moduleName)}.csv`, '\uFEFF' + lines.join('\n'), 'text/csv;charset=utf-8');
     }
@@ -1737,8 +2452,8 @@ Réponds UNIQUEMENT en JSON valide :
     function importSessionJson(ev) {
       const f = ev.target.files[0]; if (!f) return;
       const r = new FileReader();
-      r.onload = () => {
-        try { state = Object.assign(state, JSON.parse(r.result)); saveState(); renderStudentsList(); renderActiveStudent(); renderNotesTable(); showToast('Session restaurée !', 'ok'); }
+      r.onload = async () => {
+        try { await adoptState(JSON.parse(r.result)); renderStudentsList(); renderActiveStudent(); renderNotesTable(); showToast('Session restaurée !', 'ok'); }
         catch { showToast('Fichier JSON invalide.', 'err'); }
       };
       r.readAsText(f); ev.target.value = '';
@@ -1749,21 +2464,25 @@ Réponds UNIQUEMENT en JSON valide :
       document.getElementById('cfg-max-score').value = state.maxScore || 20;
       document.getElementById('cfg-total-q').value = state.totalQuestions || 10;
       document.getElementById('cfg-bareme-text').value = state.baremeText || '';
+      document.getElementById('cfg-require-mask').checked = state.requireMask !== false;
     }
     function saveBaremeConfig() {
+      autosaveBareme(); renderActiveStudent();
+      showToast('Barème sauvegardé.', 'ok');
+    }
+    function autosaveBareme() {
       state.maxScore = Number(document.getElementById('cfg-max-score').value) || 20;
       state.totalQuestions = Number(document.getElementById('cfg-total-q').value) || 10;
       state.baremeText = document.getElementById('cfg-bareme-text').value;
-      saveState(); renderActiveStudent();
-      showToast('Barème sauvegardé.', 'ok');
+      saveState();
     }
-    function loadApiConfigInputs() {
-      const cfg = getCfg();
+    function loadApiConfigInputs(empty = false) {
+      const cfg = empty ? {} : getCfg();
       document.getElementById('cfg-supa-url').value = cfg.supaUrl || '';
       document.getElementById('cfg-supa-key').value = cfg.supaKey || '';
       document.getElementById('cfg-openrouter-key').value = cfg.openrouterKey || '';
       document.getElementById('cfg-gemini-key').value = cfg.geminiKey || '';
-      document.getElementById('cfg-github-token').value = cfg.githubToken || '';
+      document.getElementById('cfg-allow-logging').checked = !!cfg.allowLogging;
       document.getElementById('cfg-hf-key').value = cfg.hfKey || '';
       document.getElementById('cfg-groq-key').value = cfg.groqKey || '';
       document.getElementById('cfg-mistral-key').value = cfg.mistralKey || '';
@@ -1775,7 +2494,7 @@ Réponds UNIQUEMENT en JSON valide :
         supaKey: document.getElementById('cfg-supa-key').value.trim(),
         openrouterKey: document.getElementById('cfg-openrouter-key').value.trim(),
         geminiKey: document.getElementById('cfg-gemini-key').value.trim(),
-        githubToken: document.getElementById('cfg-github-token').value.trim(),
+        allowLogging: document.getElementById('cfg-allow-logging').checked,
         hfKey: document.getElementById('cfg-hf-key').value.trim(),
         groqKey: document.getElementById('cfg-groq-key').value.trim(),
         mistralKey: document.getElementById('cfg-mistral-key').value.trim(),
@@ -1786,10 +2505,11 @@ Réponds UNIQUEMENT en JSON valide :
     }
     async function copyApiConfigText() {
       saveApiConfig();
-      const txt = JSON.stringify({ type: 'CMEGC_API_CONFIG', email: getCurrentTeacherEmail(), cfg: getCfg() });
+      const txt = await buildEncryptedConfig();
+      if (!txt) return;
       try {
         await navigator.clipboard.writeText(txt);
-        showToast('Config copiée ! Collez-la dans WhatsApp → Téléphone.', 'ok');
+        showToast('Configuration chiffrée copiée. Collez-la sur l\'autre appareil.', 'ok');
       } catch {
         prompt('Copiez ce texte de configuration :', txt);
       }
@@ -1797,33 +2517,23 @@ Réponds UNIQUEMENT en JSON valide :
     async function pasteApiConfigText() {
       let txt = '';
       try { txt = await navigator.clipboard.readText(); } catch {}
-      if (!txt || !txt.includes('{')) txt = prompt('Collez ici le texte de configuration API :') || '';
+      if (!txt || !txt.includes('CMEGC_API_CONFIG')) txt = prompt('Collez ici le texte de configuration API :') || '';
       if (!txt.trim()) return;
-      try {
-        const data = JSON.parse(txt);
-        localStorage.setItem(getCfgKey(), JSON.stringify(data.cfg || data));
-        loadApiConfigInputs();
-        showToast('Toutes vos clés API & Google Drive sont synchronisées !', 'ok');
-      } catch { showToast('Texte de configuration invalide.', 'err'); }
+      try { if (await applyConfigText(txt)) showToast('Configuration API importée.', 'ok'); }
+      catch (e) { showToast('Configuration refusée : ' + e.message, 'err'); }
     }
-    function exportApiConfig() {
+    async function exportApiConfig() {
       saveApiConfig();
-      const payload = { type: 'CMEGC_API_CONFIG', email: getCurrentTeacherEmail(), cfg: getCfg() };
-      downloadTextFile(`cmegc_config_api_${sanitizeFileName(getCurrentTeacherEmail())}.json`, JSON.stringify(payload, null, 2), 'application/json');
-      showToast('Fichier config exporté !', 'ok');
+      const txt = await buildEncryptedConfig();
+      if (!txt) return;
+      downloadTextFile(`cmegc_config_api_${sanitizeFileName(getCurrentTeacherEmail())}.json`, txt, 'application/json');
+      showToast('Fichier de configuration chiffré exporté.', 'ok');
     }
-    function importApiConfig(ev) {
+    async function importApiConfig(ev) {
       const f = ev.target.files[0]; if (!f) return;
-      const r = new FileReader();
-      r.onload = () => {
-        try {
-          const data = JSON.parse(r.result);
-          localStorage.setItem(getCfgKey(), JSON.stringify(data.cfg || data));
-          loadApiConfigInputs();
-          showToast('Toutes les clés API & Google Drive sont synchronisées !', 'ok');
-        } catch { showToast('Fichier de configuration invalide.', 'err'); }
-      };
-      r.readAsText(f); ev.target.value = '';
+      ev.target.value = '';
+      try { if (await applyConfigText(await f.text())) showToast('Configuration API importée.', 'ok'); }
+      catch (e) { showToast('Configuration refusée : ' + e.message, 'err'); }
     }
   </script>
 </body>
