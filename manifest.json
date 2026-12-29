@@ -1,17 +1,218 @@
-{
-"name": "CMEGC — Correction IA",
-"short_name": "CMEGC",
-"description": "Plateforme d'appel, scan et correction d'examens manuscrits, TP et PFE avec IA.",
-"start_url": "./index.html",
-"display": "standalone",
-"background_color": "#050C16",
-"theme_color": "#050C16",
-"icons": [
-{
-"src": "./icon_cmegc.svg",
-"sizes": "any",
-"type": "image/svg+xml",
-"purpose": "any maskable"
+// Supabase Edge Function « grade-copy » — CMEGC (à utiliser avec la version corrigée de index.html)
+//
+// Corps attendu (POST, JSON) :
+//   prompt, images        obligatoires
+//   allowLogging          true = OpenRouter peut utiliser des services qui enregistrent les copies (faux par défaut)
+//   expect                { field: "score" | "nb_v", max } : une réponse sans ce nombre est refusée, on passe au modèle suivant
+//   only                  ["groq", ...] : limite les fournisseurs essayés
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+// L'application attend 90 s : la fonction doit toujours répondre avant.
+const TOTAL_BUDGET_MS = 80000;
+const REQUEST_TIMEOUT_MS = 35000;
+const MIN_ATTEMPT_MS = 5000;
+const GROQ_MAX_IMAGES = 3;
+
+const OPENROUTER_MODELS = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free"];
+// Ces modèles peuvent enregistrer les envois : essayés seulement si l'enseignant l'autorise.
+const OPENROUTER_LOGGING_MODELS = ["nvidia/nemotron-3.5-super-vl:free", "openrouter/free"];
+const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+const HF_MODELS = ["zai-org/GLM-4.5V", "Qwen/Qwen2.5-VL-72B-Instruct"];
+const GROQ_MODELS = ["qwen/qwen3.8-27b"];
+const MISTRAL_MODELS = ["ministral-14b-2512"];
+
+type Expect = { field: "score" | "nb_v"; max: number };
+type Attempt = { provider: string; model: string; run: (timeoutMs: number) => Promise<string> };
+
+function jsonResponse(payload: unknown, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
 }
-]
+
+// Le délai couvre aussi la lecture de la réponse, pas seulement l'arrivée des en-têtes.
+async function postJson(url: string, headers: Record<string, string>, body: unknown, timeoutMs: number): Promise<any> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.replace(/\s+/g, " ").slice(0, 220)}`);
+    return JSON.parse(text);
+  } catch (e) {
+    if (controller.signal.aborted) throw new Error(`pas de réponse en ${Math.round(timeoutMs / 1000)} s`);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
+
+async function callGemini(apiKey: string, model: string, prompt: string, images: string[], timeoutMs: number) {
+  const parts: unknown[] = [{ text: prompt }];
+  for (const dataUrl of images) {
+    const mime = dataUrl.match(/^data:(.*?);base64/)?.[1] || "image/jpeg";
+    parts.push({ inline_data: { mime_type: mime, data: dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl } });
+  }
+  const data = await postJson(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    { "x-goog-api-key": apiKey },
+    { contents: [{ parts }] },
+    timeoutMs,
+  );
+  const out: any[] = data?.candidates?.[0]?.content?.parts || [];
+  return out.filter((p) => !p.thought).map((p) => p.text || "").join("");
+}
+
+async function callOpenAICompatible(
+  endpoint: string,
+  apiKey: string,
+  model: string,
+  prompt: string,
+  images: string[],
+  timeoutMs: number,
+  extraHeaders: Record<string, string> = {},
+  extraBody: Record<string, unknown> = {},
+) {
+  const onlyImages = images.filter((d) => !d.startsWith("data:application/pdf"));
+  if (!onlyImages.length) throw new Error("PDF non supporté par ce modèle");
+  const content = [
+    { type: "text", text: prompt },
+    ...onlyImages.map((url) => ({ type: "image_url", image_url: { url } })),
+  ];
+  const data = await postJson(
+    endpoint,
+    { Authorization: "Bearer " + apiKey, ...extraHeaders },
+    { model, messages: [{ role: "user", content }], temperature: 0.1, ...extraBody },
+    timeoutMs,
+  );
+  return data?.choices?.[0]?.message?.content || "";
+}
+
+function toNumber(v: unknown, max: number): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  const m = String(v ?? "").trim().match(/^(\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+(?:[.,]\d+)?))?$/);
+  if (!m || (m[2] && Number(m[2].replace(",", ".")) !== max)) return null;
+  return Number(m[1].replace(",", "."));
+}
+
+// Vrai si la réponse contient le nombre attendu, entre 0 et max. L'application refait ce contrôle avant de noter.
+function hasExpectedNumber(text: string, expect: Expect): boolean {
+  const cleaned = text.replace(/```json\s*/gi, "").replace(/```\s*/g, "");
+  const block = cleaned.match(/\{[\s\S]*\}/)?.[0];
+  let value: unknown = undefined;
+  if (block) {
+    for (const candidate of [block, block.replace(/,\s*([}\]])/g, "$1").replace(/[\u201C\u201D]/g, '"')]) {
+      try {
+        value = JSON.parse(candidate)[expect.field];
+        const n = toNumber(value, expect.max);
+        return n !== null && n >= 0 && n <= expect.max;
+      } catch { /* on essaie la forme suivante */ }
+    }
+  }
+  value = cleaned.match(new RegExp(`["']?${expect.field}["']?\\s*[:=]\\s*([0-9]+(?:[.,][0-9]+)?)`, "i"))?.[1];
+  const n = toNumber(value, expect.max);
+  return n !== null && n >= 0 && n <= expect.max;
+}
+
+function readExpect(raw: any): Expect | null {
+  const max = Number(raw?.max);
+  return (raw?.field === "score" || raw?.field === "nb_v") && max > 0 ? { field: raw.field, max } : null;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return jsonResponse({ error: "Méthode non autorisée. Utilisez POST." }, 405);
+
+  try {
+    const deadline = Date.now() + TOTAL_BUDGET_MS;
+    const body = await req.json();
+    const prompt: string = typeof body?.prompt === "string" ? body.prompt.trim() : "";
+    const images: string[] = Array.isArray(body?.images)
+      ? body.images.filter((d: unknown) => typeof d === "string" && d.length > 0)
+      : [];
+    if (!prompt || !images.length) {
+      return jsonResponse({ error: "Le prompt et au moins une image sont requis." }, 400);
+    }
+    const allowLogging = body?.allowLogging === true;
+    const expect = readExpect(body?.expect);
+    const only: string[] | null = Array.isArray(body?.only) ? body.only : null;
+
+    const secret = (name: string) => (Deno.env.get(name) || "").trim();
+    const attempts: Attempt[] = [];
+    const errors: string[] = [];
+    let needsLight = false;
+
+    // Gemini en premier : le plus solide sur les copies, il lit images et PDF.
+    const geminiKey = secret("GEMINI_API_KEY");
+    if (geminiKey) {
+      for (const model of GEMINI_MODELS) {
+        attempts.push({ provider: "gemini", model, run: (ms) => callGemini(geminiKey, model, prompt, images, ms) });
+      }
+    }
+
+    const openrouterKey = secret("OPENROUTER_API_KEY");
+    if (openrouterKey) {
+      for (const model of [...OPENROUTER_MODELS, ...(allowLogging ? OPENROUTER_LOGGING_MODELS : [])]) {
+        attempts.push({
+          provider: "openrouter", model,
+          run: (ms) => callOpenAICompatible(
+            "https://openrouter.ai/api/v1/chat/completions", openrouterKey, model, prompt, images, ms,
+            { "HTTP-Referer": "https://moujidi-prog.github.io/CMEGC/", "X-Title": "CMEGC" },
+            { provider: { data_collection: allowLogging ? "allow" : "deny" } },
+          ),
+        });
+      }
+    }
+
+    const addCompatible = (provider: string, endpoint: string, key: string, models: string[]) => {
+      if (!key) return;
+      for (const model of models) {
+        attempts.push({ provider, model, run: (ms) => callOpenAICompatible(endpoint, key, model, prompt, images, ms) });
+      }
+    };
+    addCompatible("huggingface", "https://router.huggingface.co/v1/chat/completions", secret("HF_API_KEY"), HF_MODELS);
+    const groqKey = secret("GROQ_API_KEY");
+    if (groqKey && images.length > GROQ_MAX_IMAGES) {
+      needsLight = true; // l'application rappellera la fonction avec une version réduite de la copie
+      errors.push(`[groq] ${images.length} images, ${GROQ_MAX_IMAGES} maximum`);
+    } else {
+      addCompatible("groq", "https://api.groq.com/openai/v1/chat/completions", groqKey, GROQ_MODELS);
+    }
+    addCompatible("mistral", "https://api.mistral.ai/v1/chat/completions", secret("MISTRAL_API_KEY"), MISTRAL_MODELS);
+
+    const selected = attempts.filter((a) => !only || only.includes(a.provider));
+    if (!selected.length && !needsLight) {
+      return jsonResponse({ error: "Aucune clé API utilisable dans Supabase Secrets.", details: errors }, 503);
+    }
+
+    for (const a of selected) {
+      const left = deadline - Date.now();
+      if (left < MIN_ATTEMPT_MS) {
+        errors.push("Temps écoulé : les modèles suivants n'ont pas été essayés");
+        break;
+      }
+      try {
+        const text = await a.run(Math.min(REQUEST_TIMEOUT_MS, left));
+        if (!text) throw new Error("réponse vide");
+        if (expect && !hasExpectedNumber(text, expect)) throw new Error("réponse sans note exploitable");
+        return jsonResponse({ provider: a.provider, model: a.model, text });
+      } catch (e) {
+        errors.push(`[${a.model}] ${(e as Error).message}`);
+      }
+    }
+    return jsonResponse({ error: "Aucun service d'IA n'a donné de réponse exploitable.", details: errors, needsLight }, 503);
+  } catch (err) {
+    return jsonResponse({ error: (err as Error).message }, 500);
+  }
+});
